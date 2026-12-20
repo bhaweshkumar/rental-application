@@ -114,7 +114,7 @@ rental-application/
 
 ### Prerequisites
 
-- Python 3.9+
+- Python 3.13 for the backend; Python 3.9+ for the frontend
 - Git
 
 ### Installation
@@ -130,7 +130,7 @@ rental-application/
 
    ```bash
    cd backend
-   python3 -m venv .venv
+   python3.13 -m venv .venv
    source .venv/bin/activate
    pip install -r requirements.txt
    # Run database migrations if needed
@@ -155,7 +155,7 @@ rental-application/
    ```bash
    cd backend
    source .venv/bin/activate
-   uvicorn app.main:create_app --reload --host 0.0.0.0 --port 8000
+   uvicorn app.main:create_app --factory --reload --host 0.0.0.0 --port 8000
    ```
 
    The API will be available at `http://localhost:8000` with documentation at `http://localhost:8000/docs`.
