@@ -8,6 +8,8 @@
   Phase 3 subproject specification.
 - [Phase 3 Refinance and Tax](phase-3-refinance-tax-spec.md): approved second
   Phase 3 subproject specification.
+- [Phase 3 Profit First](phase-3-profit-first-spec.md): approved final
+  Phase 3 subproject specification.
 - [Phase 2 market, rehab, and comparison](phase-2-market-rehab-comparison-spec.md):
   approved Phase 2 specification.
 
