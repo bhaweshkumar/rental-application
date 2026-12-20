@@ -36,6 +36,8 @@ def show_acquisition_rehab_modeler() -> None:
         arv = st.number_input("After Repair Value (ARV) ($)", min_value=0,
             value=acq.arv, step=5000,
             help="Estimated value of the property after all repairs are complete.")
+        if arv == 0:
+            st.warning("ARV is zero. Check the estimated value after repairs.")
 
     with st.container(border=True):
         st.subheader("Rehab Estimation")

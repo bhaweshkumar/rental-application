@@ -106,6 +106,25 @@ def test_unknown_arv_leaves_dependent_metrics_unavailable():
     assert metrics["Equity Captured"] == "Unavailable"
     assert metrics["Refi Loan Amount"] == "Unavailable"
     assert metrics["Cash Out"] == "Unavailable"
+    assert not any("arv" in item.value.lower() for item in at.warning)
+
+
+def test_zero_arv_warns_and_is_retained_in_profile():
+    deal = DealProfile()
+    at = _page(deal).run()
+    assert not any("arv" in item.value.lower() for item in at.warning)
+
+    next(widget for widget in at.number_input if "ARV" in widget.label).set_value(0).run()
+
+    assert not at.exception
+    assert any("arv" in item.value.lower() and "zero" in item.value.lower() for item in at.warning)
+    assert deal.acquisition_details.arv == 0
+    assert _metrics(at)["Refi Loan Amount"] == "$0"
+
+    at.run()
+    next(widget for widget in at.number_input if "ARV" in widget.label).set_value(350000).run()
+    assert not at.exception
+    assert not any("arv" in item.value.lower() for item in at.warning)
 
 
 @pytest.mark.parametrize(
