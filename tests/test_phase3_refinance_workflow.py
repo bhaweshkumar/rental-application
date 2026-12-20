@@ -1,0 +1,165 @@
+from dataclasses import asdict, replace
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from rental_platform.models import DealProfile, RefinanceAssumptions
+from rental_platform.services.crm_service import _deal_from_record
+
+
+def page(deal):
+    app = AppTest.from_file(__file__)
+    app.session_state["deal_profile"] = deal
+    return app.run()
+
+
+def deal_with_refinance(**changes):
+    deal = DealProfile()
+    assumptions = RefinanceAssumptions(
+        arv=300_000, refinance_ltv_pct=75, refinance_interest_rate_pct=7,
+        stabilization_months=12, original_loan_payoff=150_000,
+        closing_costs=5_000, initial_cash_invested=100_000,
+    )
+    deal.refinance_assumptions = replace(assumptions, **changes)
+    return deal
+
+
+@pytest.mark.parametrize(
+    ("field", "unavailable"),
+    [
+        ("arv", ("New Loan Amount", "Cash Pulled Out", "Capital Remaining")),
+        ("original_loan_payoff", ("Cash Pulled Out", "Capital Remaining")),
+        ("closing_costs", ("Cash Pulled Out", "Capital Remaining")),
+        ("initial_cash_invested", ("Capital Remaining",)),
+    ],
+)
+def test_missing_inputs_render_dependent_results_unavailable(field, unavailable):
+    app = page(deal_with_refinance(**{field: None}))
+    assert not app.exception
+    metrics = {m.label: m.value for m in app.metric}
+    for label in unavailable:
+        assert metrics[label] == "Unavailable"
+    assert app.warning
+
+
+def test_explicit_zeros_are_known_and_saved():
+    deal = deal_with_refinance(
+        arv=0, original_loan_payoff=0, closing_costs=0, initial_cash_invested=0
+    )
+    app = page(deal)
+    assert not app.exception
+    metrics = {m.label: m.value for m in app.metric}
+    assert metrics["New Loan Amount"] == "$0.00"
+    assert metrics["Cash Pulled Out"] == "$0.00"
+    assert metrics["Capital Remaining"] == "No capital remaining"
+    assert deal.refinance_outputs.capital_remaining == 0
+
+
+def test_inputs_outputs_and_crm_round_trip():
+    deal = deal_with_refinance()
+    app = page(deal)
+    assert not app.exception
+    metrics = {m.label: m.value for m in app.metric}
+    assert metrics["New Loan Amount"] == "$225,000.00"
+    assert metrics["Cash Pulled Out"] == "$70,000.00"
+    assert metrics["Capital Remaining"] == "$30,000.00"
+    next(w for w in app.number_input if w.label == "Refinance Closing Costs ($)").set_value(0.0).run()
+    assert deal.refinance_assumptions.closing_costs == 0
+    assert deal.refinance_outputs.cash_pulled_out == 75_000
+    restored = _deal_from_record(asdict(deal))
+    assert restored.refinance_assumptions == deal.refinance_assumptions
+    assert restored.refinance_outputs == deal.refinance_outputs
+    reopened = page(restored)
+    assert next(w for w in reopened.number_input if w.label == "Refinance Closing Costs ($)").value == 0
+
+
+@pytest.mark.parametrize("cash", [70_000, 55_000])
+def test_no_capital_remaining_for_zero_or_negative(cash):
+    app = page(deal_with_refinance(initial_cash_invested=cash))
+    assert {m.label: m.value for m in app.metric}["Capital Remaining"] == "No capital remaining"
+
+
+def test_negative_cash_out_floor_and_missing_purchase_keep_refinance_visible():
+    deal = deal_with_refinance(original_loan_payoff=300_000)
+    deal.acquisition_details.purchase_price = None
+    app = page(deal)
+    assert not app.exception
+    metrics = {m.label: m.value for m in app.metric}
+    assert metrics["Cash Pulled Out"] == "$0.00"
+    assert metrics["Total Year 1 Depreciation"] == "Unavailable"
+    assert any("floored at zero" in w.value for w in app.warning)
+
+
+def test_original_payoff_estimate_can_be_selected_and_is_persisted():
+    deal = deal_with_refinance(original_loan_payoff=None)
+    deal.capital_markets_details.loan_amount = 120_000
+    deal.capital_markets_details.interest_rate_pct = 0
+    deal.capital_markets_details.term_years = 10
+    app = page(deal)
+    assert any("$108,000.00" in caption.value for caption in app.caption)
+    next(w for w in app.button if w.label == "Use Estimated Original Payoff").click().run()
+    assert not app.exception
+    assert deal.refinance_assumptions.original_loan_payoff == 108_000
+    app.run()
+    assert deal.refinance_assumptions.original_loan_payoff == 108_000
+
+
+def test_fractional_year_payoff_estimate_is_not_silently_rounded():
+    app = page(deal_with_refinance(stabilization_months=18, original_loan_payoff=None))
+    assert next(w for w in app.button if w.label == "Use Estimated Original Payoff").disabled
+    assert {m.label: m.value for m in app.metric}["Cash Pulled Out"] == "Unavailable"
+
+
+def test_invalid_ltv_is_explained():
+    app = page(deal_with_refinance(refinance_ltv_pct=101))
+    assert not app.exception
+    assert {m.label: m.value for m in app.metric}["New Loan Amount"] == "Invalid"
+    assert any("refinance_ltv_pct" in w.value for w in app.warning)
+
+
+def test_controls_survive_navigation_and_reseed_for_another_deal():
+    deal = deal_with_refinance()
+    app = page(deal)
+    next(w for w in app.number_input if w.label == "Refinance LTV (%)").set_value(80.0).run()
+    next(w for w in app.number_input if w.label == "Refinance Interest Rate (%)").set_value(8.0).run()
+    next(w for w in app.number_input if w.label == "Stabilization Timeline (Months)").set_value(24).run()
+    assert deal.refinance_assumptions.refinance_ltv_pct == 80
+    assert deal.refinance_assumptions.refinance_interest_rate_pct == 8
+    assert deal.refinance_assumptions.stabilization_months == 24
+    app.session_state["test_page"] = "elsewhere"
+    app.run()
+    other_deal = deal_with_refinance(arv=100_000, closing_costs=None)
+    app.session_state["deal_profile"] = other_deal
+    app.session_state["test_page"] = "refinance"
+    app.run()
+    assert not app.exception
+    assert next(w for w in app.number_input if w.label == "After Repair Value ($)").value == 100_000
+    assert next(w for w in app.number_input if w.label == "Refinance Closing Costs ($)").value is None
+
+
+def test_invalid_cost_seg_allocation_has_no_depreciation_values():
+    app = page(deal_with_refinance())
+    next(w for w in app.checkbox if w.label.startswith("Enable Cost Segregation")).check().run()
+    next(w for w in app.slider if w.label == "5-Year Property (%)").set_value(90).run()
+    next(w for w in app.slider if w.label == "15-Year Property (%)").set_value(20).run()
+    assert not app.exception
+    assert {m.label: m.value for m in app.metric}["Total Year 1 Depreciation"] == "Unavailable"
+    assert any("must sum to at most 100" in w.value for w in app.warning)
+
+
+def test_estimates_and_disclaimers_are_visible():
+    app = page(deal_with_refinance())
+    text = " ".join(x.value for xs in (app.markdown, app.caption, app.info, app.warning) for x in xs).lower()
+    assert "estimate" in text
+    assert "not tax advice" in text
+    assert not any(word in text for word in ("infinite", "tax-free", "guarantee"))
+
+
+if __name__ == "__main__":
+    import streamlit as st
+    from rental_platform.pages.tax_optimizer import show_tax_optimizer
+
+    if st.session_state.get("test_page") == "elsewhere":
+        st.write("Another page")
+    else:
+        show_tax_optimizer()

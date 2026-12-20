@@ -5,7 +5,7 @@ All application code should import from this module (or from rental_platform.mod
 Do NOT import from src.logic.models, src.shared.models, or the root models.py.
 """
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional
 
 
@@ -287,6 +287,36 @@ class DealProfile:
     profit_first_outputs: ProfitFirstOutputs = field(default_factory=ProfitFirstOutputs)
     other_details: Dict[str, Any] = field(default_factory=dict)
     market_assumptions: Optional["MarketAssumptions"] = None
+
+    @property
+    def refinance_assumptions(self) -> RefinanceAssumptions:
+        stored = self.other_details.get("refinance_assumptions")
+        if isinstance(stored, RefinanceAssumptions):
+            return stored
+        if isinstance(stored, dict):
+            return RefinanceAssumptions(**stored)
+        return RefinanceAssumptions(
+            arv=self.acquisition_details.arv,
+            refinance_ltv_pct=self.acquisition_details.refi_ltv_pct,
+            initial_cash_invested=self.underwriting_outputs.total_cash_invested,
+        )
+
+    @refinance_assumptions.setter
+    def refinance_assumptions(self, value: RefinanceAssumptions) -> None:
+        self.other_details["refinance_assumptions"] = asdict(value)
+
+    @property
+    def refinance_outputs(self) -> RefinanceOutputs:
+        stored = self.other_details.get("refinance_outputs")
+        if isinstance(stored, RefinanceOutputs):
+            return stored
+        if isinstance(stored, dict):
+            return RefinanceOutputs(**stored)
+        return RefinanceOutputs()
+
+    @refinance_outputs.setter
+    def refinance_outputs(self, value: RefinanceOutputs) -> None:
+        self.other_details["refinance_outputs"] = asdict(value)
 
     @property
     def dcf_assumptions(self) -> DcfAssumptions:
