@@ -187,6 +187,33 @@ class ProformaYear:
 
 
 @dataclass
+class DcfAssumptions:
+    holding_period_years: Optional[int] = 5
+    discount_rate_pct: Optional[float] = 5.0
+    exit_cap_rate_pct: Optional[float] = 5.0
+
+
+@dataclass
+class DcfYear:
+    year: int
+    cash_flow_before_tax: Optional[float] = None
+    terminal_proceeds: Optional[float] = None
+    present_value: Optional[float] = None
+
+
+@dataclass
+class DcfOutputs:
+    years: List[DcfYear] = field(default_factory=list)
+    terminal_sale_value: Optional[float] = None
+    outstanding_loan_principal: Optional[float] = None
+    terminal_proceeds: Optional[float] = None
+    net_present_value: Optional[float] = None
+    irr_pct: Optional[float] = None
+    status: str = "unavailable"
+    reasons: List[str] = field(default_factory=list)
+
+
+@dataclass
 class TaxOptimizationInputs:
     enable_cost_segregation: bool = False
     cost_seg_5_year_pct: int = 15
@@ -236,3 +263,23 @@ class DealProfile:
     profit_first_outputs: ProfitFirstOutputs = field(default_factory=ProfitFirstOutputs)
     other_details: Dict[str, Any] = field(default_factory=dict)
     market_assumptions: Optional["MarketAssumptions"] = None
+
+    @property
+    def dcf_assumptions(self) -> DcfAssumptions:
+        # Keep this in the existing extensible payload for CRM round-trip compatibility.
+        stored = self.other_details.get("dcf_assumptions")
+        if isinstance(stored, DcfAssumptions):
+            return stored
+        if isinstance(stored, dict):
+            return DcfAssumptions(**stored)
+        return DcfAssumptions(
+            holding_period_years=self.proforma_assumptions.holding_period_years
+        )
+
+    @dcf_assumptions.setter
+    def dcf_assumptions(self, value: DcfAssumptions) -> None:
+        self.other_details["dcf_assumptions"] = {
+            "holding_period_years": value.holding_period_years,
+            "discount_rate_pct": value.discount_rate_pct,
+            "exit_cap_rate_pct": value.exit_cap_rate_pct,
+        }
