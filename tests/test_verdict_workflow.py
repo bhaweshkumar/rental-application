@@ -395,6 +395,25 @@ def test_apply_verdict_to_underwriting_fields_keeps_legacy_pages_in_sync():
     )
 
 
+@pytest.mark.parametrize("override", [None, 0, 3])
+def test_refresh_preserves_independently_edited_verdict_vacancy(override):
+    deal = DealProfile(
+        property_details=PropertyDetails(
+            market_phase="Recession",
+            vacancy_override=override,
+            vacancy_is_override=override is not None,
+        ),
+        verdict_inputs=VerdictInputs(monthly_rent=2000, vacancy_pct=11),
+    )
+
+    refresh_deal_calculations(deal)
+
+    assert deal.property_details.vacancy_override == override
+    assert deal.verdict_inputs.vacancy_pct == 11
+    assert deal.underwriting_inputs.vacancy_pct == 11
+    assert deal.verdict_outputs.effective_gross_income == pytest.approx(21360)
+
+
 def test_refresh_deal_calculations_recomputes_financing_verdict_and_underwriting():
     deal = DealProfile(
         property_details=PropertyDetails(
