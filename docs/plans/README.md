@@ -2,6 +2,8 @@
 
 ## Current direction
 
+- [Phase 3 Proforma and DCF](2026-12-20-phase-3-proforma-dcf.md):
+  approved implementation plan for the first Phase 3 subproject.
 - [Phase 2 market, rehab, and comparison](2026-12-20-phase-2-market-rehab-comparison.md):
   approved implementation plan.
 - [Local decision foundation](2026-12-19-local-decision-foundation.md): phase 1
