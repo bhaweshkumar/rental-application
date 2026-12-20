@@ -106,6 +106,31 @@ def test_default_zero_required_inputs_do_not_become_rankable_zero_metrics(tmp_pa
     assert row.metrics["dscr"] is None
 
 
+@pytest.mark.parametrize(
+    ("debt_service", "expected_cash_flow"),
+    [(0, 1300), (-1, None), (None, None)],
+)
+def test_cash_flow_requires_nonnegative_known_debt_service(
+    tmp_path, debt_service, expected_cash_flow
+):
+    deal = _saved_deal()
+    if debt_service is None:
+        deal["capital_markets_details"].pop("annual_debt_service")
+    else:
+        deal["capital_markets_details"]["annual_debt_service"] = debt_service
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(json.dumps([deal]), encoding="utf-8")
+
+    row = load_saved_comparisons(filepath).rows[0]
+
+    if expected_cash_flow is None:
+        assert row.metrics["monthly_cash_flow"] is None
+    else:
+        assert row.metrics["monthly_cash_flow"] == pytest.approx(expected_cash_flow)
+        assert rank_comparisons([row], "monthly_cash_flow")[0].rank == 1
+    assert row.metrics["dscr"] is None
+
+
 def test_ranking_uses_metric_direction_and_keeps_unknown_rows_unranked(tmp_path):
     complete = _saved_deal()
     less_expensive = _saved_deal("lower-cost", "456 Oak Ave")

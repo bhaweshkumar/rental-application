@@ -115,9 +115,11 @@ def show_acquisition_rehab_modeler() -> None:
     # Persist to canonical profile
     acq.purchase_price = purchase_price
     acq.arv = arv
-    if rehab_level is not None:
-        acq.rehab_level = rehab_level
-        acq.rehab_cost_per_sqft = float(REHAB_COSTS_PER_SQFT[rehab_level])
+    acq.rehab_level = rehab_level
+    acq.rehab_cost_per_sqft = (
+        float(REHAB_COSTS_PER_SQFT[rehab_level])
+        if rehab_level is not None else None
+    )
     acq.base_rehab_cost = base_cost
     acq.contingency_pct = contingency_pct
     acq.total_rehab_budget = total_budget

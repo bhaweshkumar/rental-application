@@ -90,8 +90,34 @@ def test_unknown_rehab_level_is_not_replaced_with_a_default():
     assert any("Unknown rehab level" in item.value for item in at.caption)
     assert "Total Rehab Budget" not in _metrics(at)
     assert "All-In Cost" not in _metrics(at)
-    assert deal.acquisition_details.rehab_level == "Unrecognized rehab"
+    assert deal.acquisition_details.rehab_level is None
+    assert deal.acquisition_details.rehab_cost_per_sqft is None
+    assert deal.acquisition_details.base_rehab_cost is None
     assert deal.acquisition_details.total_rehab_budget is None
+
+
+def test_selecting_unknown_clears_canonical_rehab_values_across_reruns():
+    deal = DealProfile()
+    at = _page(deal).run()
+    assert deal.acquisition_details.total_rehab_budget == 23000
+
+    at.selectbox(key="acquisition_rehab_level").select_index(0).run()
+    for _ in range(2):
+        assert not at.exception
+        assert at.selectbox(key="acquisition_rehab_level").value is None
+        assert deal.acquisition_details.rehab_level is None
+        assert deal.acquisition_details.rehab_cost_per_sqft is None
+        assert deal.acquisition_details.base_rehab_cost is None
+        assert deal.acquisition_details.total_rehab_budget is None
+        assert "All-In Cost" not in _metrics(at)
+        at.run()
+
+    at.selectbox(key="acquisition_rehab_level").select("None").run()
+    assert not at.exception
+    assert deal.acquisition_details.rehab_level == "None"
+    assert deal.acquisition_details.rehab_cost_per_sqft == 0
+    assert deal.acquisition_details.base_rehab_cost == 0
+    assert deal.acquisition_details.total_rehab_budget == 0
 
 
 def test_explicit_zero_rehab_remains_a_valid_estimate():

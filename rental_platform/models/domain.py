@@ -43,11 +43,11 @@ class MarketAssumptions:
 @dataclass
 class AcquisitionDetails:
     purchase_price: int = 250000
-    rehab_level: str = "Light (Cosmetic/Paint)"
-    rehab_cost_per_sqft: float = 20.0
-    base_rehab_cost: float = 0.0
+    rehab_level: Optional[str] = "Light (Cosmetic/Paint)"
+    rehab_cost_per_sqft: Optional[float] = 20.0
+    base_rehab_cost: Optional[float] = 0.0
     contingency_pct: int = 15
-    total_rehab_budget: float = 0.0
+    total_rehab_budget: Optional[float] = 0.0
     arv: int = 350000
 
 
