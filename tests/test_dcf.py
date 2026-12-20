@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from rental_platform.models import DcfAssumptions, DcfOutputs, DcfYear
+from rental_platform.models import DcfAssumptions, DcfOutputs, DcfYear, ProformaYear
 from rental_platform.services.dcf_service import (
     estimate_outstanding_principal,
     validate_dcf_assumptions,
@@ -140,3 +140,148 @@ def test_dcf_domain_models_are_exported_from_models_package():
 
     assert assumptions.discount_rate_pct == 5.0
     assert outputs.years == [year]
+
+
+def projection(year, noi, cash_flow):
+    return ProformaYear(year, 0, 0, 0, 0, noi, 0, cash_flow)
+
+
+def calculate(years, *, initial_cash=100_000, loan=0, rate=None, term=None,
+              discount=5, exit_cap=5):
+    from rental_platform.services import calculate_dcf
+
+    return calculate_dcf(
+        years,
+        DcfAssumptions(len(years), discount, exit_cap),
+        initial_cash,
+        loan,
+        rate,
+        term,
+    )
+
+
+def test_cash_sale_npv_and_annual_present_values():
+    result = calculate([projection(1, 10_000, 10_000),
+                        projection(2, 10_000, 10_000)])
+
+    assert result.terminal_sale_value == pytest.approx(200_000)
+    assert result.outstanding_loan_principal == 0
+    assert result.terminal_proceeds == pytest.approx(200_000)
+    assert [year.terminal_proceeds for year in result.years] == [0, 200_000]
+    assert result.years[0].present_value == pytest.approx(10_000 / 1.05)
+    assert result.years[1].present_value == pytest.approx(210_000 / 1.05**2)
+    assert result.net_present_value == pytest.approx(
+        -100_000 + 10_000 / 1.05 + 210_000 / 1.05**2
+    )
+    assert result.irr_pct == pytest.approx(50.0)
+    assert result.status == "available"
+    assert result.reasons == []
+
+
+def test_financed_sale_subtracts_amortized_payoff():
+    result = calculate([projection(1, 10_000, 8_000)],
+                       loan=100_000, rate=0, term=10)
+
+    assert result.terminal_sale_value == pytest.approx(200_000)
+    assert result.outstanding_loan_principal == pytest.approx(90_000)
+    assert result.terminal_proceeds == pytest.approx(110_000)
+    assert result.net_present_value == pytest.approx(-100_000 + 118_000 / 1.05)
+    assert result.irr_pct == pytest.approx(18)
+
+
+@pytest.mark.parametrize(("initial_cash", "cash_flows", "noi"), [
+    (100, [-10, -10], 0),
+    (100, [230, -132], 0),
+    (0, [-10, 20], 0),
+])
+def test_irr_unavailable_for_no_or_multiple_sign_changes_or_zero_investment(
+    initial_cash, cash_flows, noi
+):
+    result = calculate([projection(i + 1, noi, cf) for i, cf in enumerate(cash_flows)],
+                       initial_cash=initial_cash)
+    assert result.net_present_value is not None
+    assert result.irr_pct is None
+    assert result.status == "unavailable"
+    assert result.reasons
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("exit_cap", None), ("discount", None), ("initial_cash", None),
+    ("loan", None), ("rate", None), ("term", None),
+])
+def test_missing_assumptions_leave_dependent_outputs_unavailable(field, value):
+    kwargs = dict(initial_cash=100_000, loan=100_000, rate=7.5, term=30,
+                  discount=5, exit_cap=5)
+    kwargs[field] = value
+    result = calculate([projection(1, 10_000, 10_000)], **kwargs)
+    if field != "discount":
+        assert result.net_present_value is None
+    else:
+        assert result.irr_pct is not None
+    if field in ("exit_cap", "loan", "rate", "term"):
+        assert result.terminal_proceeds is None
+    assert result.status == "unavailable"
+    assert result.reasons
+
+
+@pytest.mark.parametrize(("noi", "cash_flow"), [(None, 10), (100, None),
+                                                (float("nan"), 10),
+                                                (100, float("inf"))])
+def test_missing_or_nonfinite_projection_values_are_unavailable(noi, cash_flow):
+    result = calculate([projection(1, noi, cash_flow)])
+    assert result.net_present_value is None
+    assert result.irr_pct is None
+    assert result.reasons
+
+
+def test_missing_or_misaligned_projections_are_unavailable():
+    from rental_platform.services import calculate_dcf
+
+    assumptions = DcfAssumptions(2, 5, 5)
+    for years in ([], [projection(2, 10, 10)],
+                  [projection(2, 10, 10), projection(1, 10, 10)]):
+        result = calculate_dcf(years, assumptions, 100, 0, None, None)
+        assert result.net_present_value is None
+        assert result.terminal_sale_value is None
+        assert result.reasons
+
+
+@pytest.mark.parametrize("final_noi", [0, -5_000])
+def test_zero_and_negative_noi_remain_valid(final_noi):
+    result = calculate([projection(1, final_noi, final_noi)])
+
+    assert result.terminal_sale_value == pytest.approx(final_noi / 0.05)
+    assert result.terminal_proceeds == pytest.approx(final_noi / 0.05)
+    assert result.net_present_value is not None
+    assert result.irr_pct is None
+
+
+def test_tiny_exit_cap_with_unrepresentable_sale_is_unavailable():
+    result = calculate([projection(1, 10_000, 10_000)], exit_cap=5e-324)
+    assert result.terminal_sale_value is None
+    assert result.terminal_proceeds is None
+    assert result.net_present_value is None
+    assert result.reasons
+
+
+def test_intermediate_unknown_cash_flow_preserves_other_years():
+    result = calculate([projection(1, 10_000, None),
+                        projection(2, 10_000, 10_000)])
+    assert result.terminal_sale_value == 200_000
+    assert result.years[0].present_value is None
+    assert result.years[1].present_value == pytest.approx(210_000 / 1.05**2)
+    assert result.net_present_value is None
+    assert result.irr_pct is None
+
+
+def test_zero_discount_rate_does_not_discount_cash_flows():
+    result = calculate([projection(1, 10_000, 10_000)], discount=0)
+    assert result.years[0].present_value == 210_000
+    assert result.net_present_value == 110_000
+
+
+def test_unrepresentable_irr_is_unavailable_without_losing_npv():
+    result = calculate([projection(1, 0, 1e308)], initial_cash=5e-324, discount=0)
+    assert result.net_present_value == 1e308
+    assert result.irr_pct is None
+    assert result.reasons
