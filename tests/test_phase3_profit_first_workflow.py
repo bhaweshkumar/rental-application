@@ -53,6 +53,37 @@ def test_rendered_odd_cent_monthly_sweep_is_split_without_losing_a_cent():
     assert "25th $125.01" in profit
 
 
+@pytest.mark.parametrize(
+    ("monthly_rent", "taps", "gross", "allocations"),
+    [
+        (0.0025, (5, 15, 10, 70), "$0.03", ("$0.00", "$0.00", "$0.00", "$0.03")),
+        (0.001, (50, 50, 0, 0), "$0.01", ("$0.01", "$0.01", "$0.00", "-$0.01")),
+        (5_000.20, (5, 15, 10, 70), "$60,002.40",
+         ("$3,000.12", "$9,000.36", "$6,000.24", "$42,001.68")),
+    ],
+)
+def test_annual_displayed_allocations_reconcile_to_displayed_gross(
+    monthly_rent, taps, gross, allocations
+):
+    deal = deal_with_income()
+    deal.verdict_inputs.monthly_rent = monthly_rent
+    for field, value in zip(
+        ("profit_tap_pct", "owners_pay_tap_pct", "tax_tap_pct", "opex_tap_pct"),
+        taps,
+    ):
+        setattr(deal.profit_first_inputs, field, value)
+
+    app = page(deal)
+
+    assert not app.exception
+    assert any(gross in heading.value for heading in app.subheader)
+    metrics = {m.label: m.value for m in app.metric}
+    assert tuple(metrics[label] for label in ("Profit", "Owner Pay", "Tax Reserve", "OpEx")) == allocations
+    assert deal.profit_first_outputs.opex_allocation == pytest.approx(
+        monthly_rent * 12 * taps[3] / 100
+    )
+
+
 def test_invalid_total_blocks_results_and_displays_all_field_names():
     deal = deal_with_income()
     app = page(deal)

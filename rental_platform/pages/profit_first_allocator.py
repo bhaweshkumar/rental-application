@@ -28,8 +28,15 @@ def _valid_amount(value):
 
 
 def _format_cents(cents):
-    dollars, remainder = divmod(cents, 100)
-    return f"${dollars:,}.{remainder:02d}"
+    sign = "-" if cents < 0 else ""
+    dollars, remainder = divmod(abs(cents), 100)
+    return f"{sign}${dollars:,}.{remainder:02d}"
+
+
+def _rounded_cents(amount):
+    return int(
+        (Decimal(str(amount)) * 100).to_integral_value(rounding=ROUND_HALF_EVEN)
+    )
 
 
 def show_profit_first_allocator() -> None:
@@ -102,13 +109,19 @@ def show_profit_first_allocator() -> None:
         return
     deal_profile.profit_first_outputs = pf_outputs
 
+    gross_cents = _rounded_cents(gross_income)
+    profit_cents = _rounded_cents(pf_outputs.profit_allocation)
+    owners_pay_cents = _rounded_cents(pf_outputs.owners_pay_allocation)
+    tax_cents = _rounded_cents(pf_outputs.tax_allocation)
+    opex_cents = gross_cents - profit_cents - owners_pay_cents - tax_cents
+
     with st.container(border=True):
-        st.subheader(f"Annual Allocations (Gross: ${gross_income:,.0f}/year)")
+        st.subheader(f"Annual Allocations (Gross: {_format_cents(gross_cents)}/year)")
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Profit", f"${pf_outputs.profit_allocation:,.0f}")
-        c2.metric("Owner Pay", f"${pf_outputs.owners_pay_allocation:,.0f}")
-        c3.metric("Tax Reserve", f"${pf_outputs.tax_allocation:,.0f}")
-        c4.metric("OpEx", f"${pf_outputs.opex_allocation:,.0f}")
+        c1.metric("Profit", _format_cents(profit_cents))
+        c2.metric("Owner Pay", _format_cents(owners_pay_cents))
+        c3.metric("Tax Reserve", _format_cents(tax_cents))
+        c4.metric("OpEx", _format_cents(opex_cents))
 
         c1, c2 = st.columns(2)
         c1.metric("Annual OpEx Limit", f"${pf_outputs.opex_limit:,.0f}")
