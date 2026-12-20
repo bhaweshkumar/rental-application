@@ -6,6 +6,7 @@ import streamlit as st
 
 from rental_platform.models import ProfitFirstOutputs
 from rental_platform.services.profit_first_service import calculate_profit_first_allocations
+from rental_platform.services.verdict_service import get_missing_fields_for_step
 from rental_platform.session import mark_profile_mutated
 
 
@@ -82,7 +83,11 @@ def show_profit_first_allocator() -> None:
 
     true_opex = deal_profile.verdict_outputs.annual_operating_expenses
     # Underwriting's default zero does not distinguish missing expenses from known zero.
-    opex_valid = _valid_amount(true_opex) and true_opex > 0
+    opex_valid = (
+        _valid_amount(true_opex)
+        and true_opex > 0
+        and not get_missing_fields_for_step("expenses", deal_profile)
+    )
     try:
         pf_outputs = calculate_profit_first_allocations(
             gross_income, pf_inputs, true_opex if opex_valid else None
@@ -104,7 +109,7 @@ def show_profit_first_allocator() -> None:
         c1.metric("Annual OpEx Limit", f"${pf_outputs.opex_limit:,.0f}")
         c2.metric("True Annual OpEx", f"${true_opex:,.0f}" if opex_valid else "Unavailable")
         if not opex_valid:
-            st.warning("OpEx status unavailable: enter valid annual operating expenses in underwriting.")
+            st.warning("OpEx status unavailable: complete valid operating expenses in underwriting.")
         elif pf_outputs.opex_status == "Operationally Bloated":
             st.warning("Operationally Bloated: true annual OpEx exceeds the modeled limit.")
         else:

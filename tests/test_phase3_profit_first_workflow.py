@@ -2,6 +2,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from rental_platform.models import DealProfile
+from rental_platform.services.verdict_service import evaluate_deal_verdict
 
 
 def page(deal):
@@ -13,6 +14,10 @@ def page(deal):
 def deal_with_income():
     deal = DealProfile()
     deal.verdict_inputs.monthly_rent = 5_000
+    deal.expense_line_items.annual_property_taxes = 10_000
+    deal.expense_line_items.annual_insurance = 9_000
+    deal.expense_line_items.monthly_property_management = 1_000
+    deal.expense_line_items.monthly_maintenance_reserve = 1_000
     deal.verdict_outputs.annual_operating_expenses = 43_000
     return deal
 
@@ -119,6 +124,26 @@ def test_default_zero_opex_is_unavailable_with_positive_income():
     assert deal.profit_first_outputs.opex_status == "unavailable"
     assert {m.label: m.value for m in app.metric}["True Annual OpEx"] == "Unavailable"
     assert any("OpEx status unavailable" in warning.value for warning in app.warning)
+
+
+@pytest.mark.parametrize("missing", ["annual_insurance", "monthly_hoa"])
+def test_positive_partial_opex_is_unavailable(missing):
+    deal = deal_with_income()
+    if missing == "monthly_hoa":
+        deal.property_details.asset_type = "Condo"
+        deal.expense_line_items.annual_property_taxes = 5_000
+    else:
+        setattr(deal.expense_line_items, missing, 0)
+    deal.verdict_outputs = evaluate_deal_verdict(deal)
+    assert 0 < deal.verdict_outputs.annual_operating_expenses <= 42_000
+
+    app = page(deal)
+
+    assert not app.exception
+    assert deal.profit_first_outputs.opex_status == "unavailable"
+    assert {m.label: m.value for m in app.metric}["True Annual OpEx"] == "Unavailable"
+    assert any("OpEx status unavailable" in warning.value for warning in app.warning)
+    assert not app.success
 
 
 def test_income_change_recalculates_and_unavailable_income_clears_previous_result():
