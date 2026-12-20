@@ -50,4 +50,4 @@ Use the project skill that matches the task:
 - `verification-before-completion` before reporting completion.
 - `requesting-code-review` for substantial changes or before merging.
 
-Copilot and Gemini discover shared skills through `.agents/skills/`. Claude Code discovers them through `.claude/skills/`. Selected skills are linked from the tracked `_skills/` source so all three clients use the same content.
+All project skills live in `.agents/skills/`. Copilot and Gemini discover them there; Claude Code discovers the same skills through `.claude/skills/`, a symlink to that canonical directory.

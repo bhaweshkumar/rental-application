@@ -203,7 +203,7 @@ All business logic in `rental_platform/services/` and `backend/app/services/` ha
 
 The root `AGENTS.md` and `GEMINI.md` share the project instructions. `CLAUDE.md` imports `AGENTS.md`, and `.github/copilot-instructions.md` provides Copilot-specific entry guidance.
 
-Project skills use the shared Agent Skills layout. Copilot and Gemini discover skills in `.agents/skills/`; Claude Code discovers them in `.claude/skills/`. Selected workflow skills link to the tracked sources in `_skills/`, so the clients share the same skill content.
+Project skills use the shared Agent Skills layout in `.agents/skills/`. Copilot and Gemini discover skills there; `.claude/skills/` is a symlink to the same directory for Claude Code. Keep one canonical copy of each skill.
 
 Use `systematic-debugging` for failures, `test-driven-development` for behavior changes, `verification-before-completion` before reporting results, and `requesting-code-review` for substantial changes.
 
