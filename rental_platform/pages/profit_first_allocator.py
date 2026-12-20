@@ -1,6 +1,6 @@
 """Profit First Allocator page."""
 import math
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_EVEN
 
 import streamlit as st
 
@@ -25,6 +25,11 @@ def _valid_amount(value):
         and (not isinstance(value, float) or math.isfinite(value))
         and value >= 0
     )
+
+
+def _format_cents(cents):
+    dollars, remainder = divmod(cents, 100)
+    return f"${dollars:,}.{remainder:02d}"
 
 
 def show_profit_first_allocator() -> None:
@@ -117,13 +122,22 @@ def show_profit_first_allocator() -> None:
 
     with st.container(border=True):
         st.subheader("Monthly sweep guide")
-        st.caption("Planning estimates in USD: split each monthly allocation between the 10th and 25th.")
+        st.caption(
+            "Planning estimates in USD: split each monthly allocation between the 10th "
+            "and 25th; an extra cent goes to the 25th."
+        )
         for key, label in (("profit", "Profit"), ("owners_pay", "Owner Pay"),
                            ("tax", "Tax"), ("opex", "OpEx")):
+            monthly_cents = int(
+                (Decimal(str(pf_outputs.monthly_sweeps[key])) * 100).to_integral_value(
+                    rounding=ROUND_HALF_EVEN
+                )
+            )
+            first_cents = monthly_cents // 2
             st.markdown(
-                f"**{label}:** Monthly ${pf_outputs.monthly_sweeps[key]:,.2f} · "
-                f"10th ${pf_outputs.twice_monthly_sweeps['10th'][key]:,.2f} · "
-                f"25th ${pf_outputs.twice_monthly_sweeps['25th'][key]:,.2f}"
+                f"**{label}:** Monthly {_format_cents(monthly_cents)} · "
+                f"10th {_format_cents(first_cents)} · "
+                f"25th {_format_cents(monthly_cents - first_cents)}"
             )
 
     if pf_outputs.opex_status == "Within modeled limit":

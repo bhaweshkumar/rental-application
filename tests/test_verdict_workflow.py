@@ -72,6 +72,60 @@ def test_evaluate_assessment_normalizes_monthly_and_annual_expenses_without_doub
     assert evaluate_assessment(monthly).noi.value is not None
 
 
+@pytest.mark.parametrize(
+    ("mode", "field"),
+    [("monthly_total", "monthly_expenses"), ("annual_total", "annual_expenses")],
+)
+@pytest.mark.parametrize("value", [None, -1, True, "100", float("nan"), float("inf"), float("-inf")])
+def test_invalid_total_expense_marks_dependent_results_unavailable(mode, field, value):
+    assessment = VersionedAssessment(
+        purchase_price=250_000,
+        monthly_rent=2_500,
+        expense_mode=mode,
+        purchase_mode="financed",
+        loan_amount=187_500,
+        annual_interest_rate_pct=7.5,
+        term_years=30,
+        closing_costs=0,
+        rent_ready_repairs=0,
+    )
+    setattr(assessment, field, value)
+
+    evaluation = evaluate_assessment(assessment)
+
+    assert field in evaluation.missing_fields
+    assert evaluation.status == "investigate"
+    for metric in (evaluation.noi, evaluation.monthly_cash_flow, evaluation.dscr,
+                   evaluation.cap_rate, evaluation.cash_on_cash):
+        assert metric.state == "unavailable"
+        assert metric.value is None
+
+
+@pytest.mark.parametrize(
+    ("mode", "field"),
+    [("monthly_total", "monthly_expenses"), ("annual_total", "annual_expenses")],
+)
+def test_zero_total_expense_remains_available(mode, field):
+    assessment = VersionedAssessment(
+        purchase_price=250_000, monthly_rent=2_500, expense_mode=mode,
+        purchase_mode="cash", closing_costs=0, rent_ready_repairs=0,
+    )
+    setattr(assessment, field, 0)
+    evaluation = evaluate_assessment(assessment)
+    assert field not in evaluation.missing_fields
+    assert evaluation.noi.state == "available"
+
+
+def test_overflowing_monthly_expense_marks_dependent_results_unavailable():
+    assessment = VersionedAssessment(
+        purchase_price=250_000, monthly_rent=2_500, expense_mode="monthly_total",
+        monthly_expenses=1e308, purchase_mode="cash", closing_costs=0, rent_ready_repairs=0,
+    )
+    evaluation = evaluate_assessment(assessment)
+    assert "monthly_expenses" in evaluation.missing_fields
+    assert evaluation.noi.state == "unavailable"
+
+
 def test_evaluate_assessment_cash_purchase_makes_dscr_not_applicable():
     assessment = VersionedAssessment(
         purchase_price=250000,

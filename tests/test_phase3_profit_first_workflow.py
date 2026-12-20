@@ -40,6 +40,19 @@ def test_renders_four_taps_underwriting_opex_and_sweep_guide():
     assert deal.profit_first_outputs.twice_monthly_sweeps["10th"]["opex"] == 1_750
 
 
+def test_rendered_odd_cent_monthly_sweep_is_split_without_losing_a_cent():
+    deal = deal_with_income()
+    deal.verdict_inputs.monthly_rent = 5_000.20
+
+    app = page(deal)
+
+    assert not app.exception
+    profit = next(item.value for item in app.markdown if item.value.startswith("**Profit:**"))
+    assert "Monthly $250.01" in profit
+    assert "10th $125.00" in profit
+    assert "25th $125.01" in profit
+
+
 def test_invalid_total_blocks_results_and_displays_all_field_names():
     deal = deal_with_income()
     app = page(deal)

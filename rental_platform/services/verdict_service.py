@@ -108,12 +108,16 @@ def evaluate_assessment(assessment: VersionedAssessment) -> VersionedEvaluation:
 
     annual_expenses: Optional[float] = None
     if assessment.expense_mode == "monthly_total":
-        if assessment.monthly_expenses is None:
+        if not _is_valid_expense_amount(assessment.monthly_expenses):
             missing.append("monthly_expenses")
         else:
-            annual_expenses = assessment.monthly_expenses * 12
+            annualized = assessment.monthly_expenses * 12
+            if _is_valid_expense_amount(annualized):
+                annual_expenses = annualized
+            else:
+                missing.append("monthly_expenses")
     elif assessment.expense_mode == "annual_total":
-        if assessment.annual_expenses is None:
+        if not _is_valid_expense_amount(assessment.annual_expenses):
             missing.append("annual_expenses")
         else:
             annual_expenses = assessment.annual_expenses
