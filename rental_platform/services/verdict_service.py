@@ -37,12 +37,12 @@ def calculate_annual_operating_expenses(expenses: ExpenseLineItems) -> float:
 
 
 def classify_verdict(
-    monthly_cash_flow: float, dscr: float, *, has_missing_inputs: bool = False
+    monthly_cash_flow: Optional[float], dscr: Optional[float], *, has_missing_inputs: bool = False
 ) -> Tuple[str, List[str]]:
     """Classifies a deal according to the cash-flow-first passive rental rules."""
     reasons: List[str] = []
 
-    if has_missing_inputs:
+    if has_missing_inputs or monthly_cash_flow is None or dscr is None:
         return "Fail", ["Required inputs are missing for a complete verdict."]
 
     if monthly_cash_flow < 0:
@@ -281,11 +281,11 @@ def get_missing_fields_for_step(step: str, deal: DealProfile) -> List[str]:
             missing.append("address")
         if not deal.property_details.state:
             missing.append("state")
-        if deal.property_details.sq_ft <= 0:
+        if deal.property_details.sq_ft is None or deal.property_details.sq_ft <= 0:
             missing.append("sq_ft")
         if deal.property_details.year_built <= 0:
             missing.append("year_built")
-        if deal.acquisition_details.purchase_price <= 0:
+        if deal.acquisition_details.purchase_price is None or deal.acquisition_details.purchase_price <= 0:
             missing.append("purchase_price")
         return missing
 
@@ -333,15 +333,19 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
     annual_operating_expenses = calculate_annual_operating_expenses(expenses)
     effective_gross_income = annual_gross_rent * (1 - (verdict_inputs.vacancy_pct / 100.0))
     noi = calculate_noi(annual_gross_rent, verdict_inputs.vacancy_pct, annual_operating_expenses)
-    total_cash_required = calculate_total_cash_invested(
-        capital.down_payment,
-        capital.closing_costs,
-        verdict_inputs.rent_ready_repairs,
-    )
-    dscr = calculate_dscr(noi, capital.annual_debt_service)
-    monthly_cash_flow = (noi - capital.annual_debt_service) / 12 if capital.annual_debt_service else 0.0
-    cap_rate = calculate_cap_rate(noi, purchase_price)
-    cash_on_cash_return = calculate_cash_on_cash(noi, capital.annual_debt_service, total_cash_required)
+    if purchase_price is None or purchase_price <= 0:
+        dscr = monthly_cash_flow = None
+        cap_rate = cash_on_cash_return = total_cash_required = None
+    else:
+        total_cash_required = calculate_total_cash_invested(
+            capital.down_payment,
+            capital.closing_costs,
+            verdict_inputs.rent_ready_repairs,
+        )
+        dscr = calculate_dscr(noi, capital.annual_debt_service)
+        monthly_cash_flow = (noi - capital.annual_debt_service) / 12 if capital.annual_debt_service else 0.0
+        cap_rate = calculate_cap_rate(noi, purchase_price)
+        cash_on_cash_return = calculate_cash_on_cash(noi, capital.annual_debt_service, total_cash_required)
 
     has_missing_inputs = bool(
         get_missing_fields_for_step("property", deal)
@@ -372,11 +376,13 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
 def refresh_deal_calculations(deal: DealProfile) -> None:
     """Keeps shared financing, verdict, and underwriting outputs in sync."""
     capital = deal.capital_markets_details
-    purchase_price = float(deal.acquisition_details.purchase_price)
+    purchase_price = float(deal.acquisition_details.purchase_price or 0)
     financing_mode = deal.other_details.get("wizard_financing_mode", "LTV %")
 
     if purchase_price <= 0:
         capital.loan_amount = 0.0
+        if financing_mode != "Down Payment $":
+            capital.down_payment = 0.0
         capital.closing_costs = 0.0
         capital.monthly_payment = 0.0
         capital.annual_debt_service = 0.0

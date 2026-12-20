@@ -2,6 +2,7 @@
 import streamlit as st
 
 from rental_platform.services.verdict_service import refresh_deal_calculations
+from rental_platform.services.market_service import set_vacancy_override
 from rental_platform.session import mark_profile_mutated
 
 
@@ -16,7 +17,7 @@ def show_underwriting_engine() -> None:
     acq = deal_profile.acquisition_details
     cap = deal_profile.capital_markets_details
 
-    if acq.purchase_price <= 0 or cap.annual_debt_service <= 0:
+    if acq.purchase_price is None or acq.purchase_price <= 0 or cap.annual_debt_service <= 0:
         st.warning("Please complete Steps 1–3 (Market, Acquisition, Capital Markets) before underwriting.")
         return
 
@@ -28,7 +29,7 @@ def show_underwriting_engine() -> None:
         baseline_gross_rent = max(vi.monthly_rent + vi.monthly_other_income, 0)
         monthly_gross_rent = st.number_input("Projected Monthly Gross Rent", min_value=0,
             value=int(baseline_gross_rent), step=100)
-        vacancy_pct = st.slider("Vacancy Rate (%)", 0, 30, int(vi.vacancy_pct), 1)
+        vacancy_pct = st.slider("Vacancy Rate (%)", 0.0, 100.0, float(vi.vacancy_pct), 0.01)
 
         implied_opex = deal_profile.underwriting_inputs.opex_pct
         st.info(
@@ -37,12 +38,13 @@ def show_underwriting_engine() -> None:
         )
 
     vi.monthly_rent = max(monthly_gross_rent - vi.monthly_other_income, 0)
-    vi.vacancy_pct = vacancy_pct
+    if vacancy_pct != vi.vacancy_pct:
+        set_vacancy_override(deal_profile, vacancy_pct)
     refresh_deal_calculations(deal_profile)
     mark_profile_mutated()
 
     outputs = deal_profile.underwriting_outputs
-    if outputs.noi > 0:
+    if outputs.noi is not None:
         with st.container(border=True):
             st.subheader("The Big Four Deal Scorecard", divider="green")
 

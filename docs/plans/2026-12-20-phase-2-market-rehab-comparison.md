@@ -199,3 +199,7 @@ Expected: Phase 2 focused tests pass; full frontend suite has no regressions; ba
   - `cd backend && ../.venv313/bin/python -m pytest tests/`
 - Expected results: both suites pass; no unrelated snapshot or formula changes.
 - Data checks: save and reload known, unknown, and malformed saved assessments; verify source JSON and IDs remain unchanged.
+- Final-review regression checks: round-trip verdict and nested market state;
+  synchronize vacancy edits across wizard, underwriting, and market; preserve
+  explicit zero comparison values, unknown purchase price, zero/negative NOI,
+  and saved refinance LTV (REQ-001, REQ-004, REQ-005, NFR-001, NFR-002).

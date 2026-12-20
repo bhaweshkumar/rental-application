@@ -163,7 +163,7 @@ def _seed_draft_values(deal_profile) -> Dict[str, object]:
         "purchase_price": coerce_int(acq.purchase_price, minimum=0),
         "monthly_rent": coerce_float(vi.monthly_rent, minimum=0.0),
         "monthly_other_income": coerce_float(vi.monthly_other_income, minimum=0.0),
-        "vacancy_pct": coerce_int(vi.vacancy_pct, minimum=0, maximum=20),
+        "vacancy_pct": coerce_float(vi.vacancy_pct, minimum=0.0, maximum=100.0),
         "loan_type": cap.loan_type,
         "wizard_financing_mode": deal_profile.other_details.get("wizard_financing_mode", "LTV %"),
         "ltv_pct": coerce_int(cap.ltv_pct, minimum=50, maximum=97),
@@ -236,7 +236,7 @@ def _write_field_to_profile(field_name: str, deal_profile) -> None:
     elif field_name == "monthly_other_income":
         vi.monthly_other_income = coerce_float(v, minimum=0.0)
     elif field_name == "vacancy_pct":
-        vi.vacancy_pct = coerce_int(v, minimum=0, maximum=20)
+        vi.vacancy_pct = coerce_float(v, minimum=0.0, maximum=100.0)
     elif field_name == "rent_ready_repairs":
         vi.rent_ready_repairs = coerce_float(v, minimum=0.0)
     elif field_name == "wizard_financing_mode":
@@ -279,6 +279,9 @@ def _on_field_change(field_name: str) -> None:
     """
     deal_profile = st.session_state["deal_profile"]
     _write_field_to_profile(field_name, deal_profile)
+    if field_name == "vacancy_pct":
+        from rental_platform.services.market_service import set_vacancy_override
+        set_vacancy_override(deal_profile, deal_profile.verdict_inputs.vacancy_pct)
     refresh_deal_calculations(deal_profile)
 
 
@@ -481,10 +484,17 @@ def _render_live_verdict_preview(deal_profile) -> None:
         st.error("Fail or incomplete based on the current inputs.")
 
     preview_cols = st.columns(4)
-    preview_cols[0].metric("Monthly Cash Flow", f"${outputs.monthly_cash_flow:,.0f}")
-    preview_cols[1].metric("DSCR", f"{outputs.dscr:.2f}")
-    preview_cols[2].metric("Cash Required", f"${outputs.total_cash_required:,.0f}")
-    preview_cols[3].metric("Cap Rate", f"{outputs.cap_rate:.2f}%")
+    cash_flow = f"${outputs.monthly_cash_flow:,.0f}" if outputs.monthly_cash_flow is not None else "Unavailable"
+    dscr = f"{outputs.dscr:.2f}" if outputs.dscr is not None else "Unavailable"
+    preview_cols[0].metric("Monthly Cash Flow", cash_flow)
+    preview_cols[1].metric("DSCR", dscr)
+    cash_required = (
+        f"${outputs.total_cash_required:,.0f}"
+        if outputs.total_cash_required is not None else "Unavailable"
+    )
+    cap_rate = f"{outputs.cap_rate:.2f}%" if outputs.cap_rate is not None else "Unavailable"
+    preview_cols[2].metric("Cash Required", cash_required)
+    preview_cols[3].metric("Cap Rate", cap_rate)
 
     if outputs.verdict_reasons:
         st.caption(" | ".join(outputs.verdict_reasons))
@@ -512,7 +522,7 @@ def _render_rent_step(deal_profile) -> None:
         "Other Monthly Income", "monthly_other_income", minimum=0.0, step=25.0,
         help_text="Parking, pet rent, laundry, or other recurring monthly income.",
     )
-    _draft_slider("Vacancy Rate (%)", "vacancy_pct", minimum=0, maximum=20, step=1)
+    _draft_slider("Vacancy Rate (%)", "vacancy_pct", minimum=0.0, maximum=100.0, step=0.01)
 
     action = _show_step_actions("Back to Property", "Continue to Financing")
     if action == "previous":

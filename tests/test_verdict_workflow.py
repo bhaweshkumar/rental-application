@@ -31,6 +31,23 @@ def test_versioned_assessment_preserves_unknown_and_explicit_zero():
     assert assessment.monthly_expenses == 0
 
 
+def test_refresh_with_unknown_square_footage_and_rehab_updates_financing():
+    deal = DealProfile()
+    deal.property_details.sq_ft = None
+    deal.acquisition_details.base_rehab_cost = None
+    deal.acquisition_details.total_rehab_budget = None
+    deal.acquisition_details.purchase_price = 300000
+
+    refresh_deal_calculations(deal)
+
+    assert deal.capital_markets_details.loan_amount == 225000
+    assert deal.capital_markets_details.annual_debt_service > 0
+    assert "sq_ft" in get_missing_fields_for_step("property", deal)
+    assert deal.property_details.sq_ft is None
+    assert deal.acquisition_details.total_rehab_budget is None
+    assert deal.underwriting_outputs.cap_rate_purchase == deal.verdict_outputs.cap_rate
+
+
 def test_evaluate_assessment_normalizes_monthly_and_annual_expenses_without_double_counting():
     monthly = VersionedAssessment(
         purchase_price=250000,
@@ -155,6 +172,13 @@ def test_calculate_annual_operating_expenses_from_line_items():
     total = calculate_annual_operating_expenses(expenses)
 
     assert total == pytest.approx(10800)
+
+
+@pytest.mark.parametrize("cash_flow, dscr", [(None, 1.5), (500, None)])
+def test_classify_verdict_with_unavailable_metric_is_incomplete(cash_flow, dscr):
+    status, reasons = classify_verdict(cash_flow, dscr)
+    assert status == "Fail"
+    assert reasons == ["Required inputs are missing for a complete verdict."]
 
 
 @pytest.mark.parametrize(
@@ -395,6 +419,25 @@ def test_apply_verdict_to_underwriting_fields_keeps_legacy_pages_in_sync():
     )
 
 
+@pytest.mark.parametrize("override", [None, 0, 3])
+def test_refresh_preserves_independently_edited_verdict_vacancy(override):
+    deal = DealProfile(
+        property_details=PropertyDetails(
+            market_phase="Recession",
+            vacancy_override=override,
+            vacancy_is_override=override is not None,
+        ),
+        verdict_inputs=VerdictInputs(monthly_rent=2000, vacancy_pct=11),
+    )
+
+    refresh_deal_calculations(deal)
+
+    assert deal.property_details.vacancy_override == override
+    assert deal.verdict_inputs.vacancy_pct == 11
+    assert deal.underwriting_inputs.vacancy_pct == 11
+    assert deal.verdict_outputs.effective_gross_income == pytest.approx(21360)
+
+
 def test_refresh_deal_calculations_recomputes_financing_verdict_and_underwriting():
     deal = DealProfile(
         property_details=PropertyDetails(
@@ -438,3 +481,160 @@ def test_refresh_deal_calculations_recomputes_financing_verdict_and_underwriting
     assert deal.verdict_outputs.monthly_cash_flow == pytest.approx(408.97, abs=0.01)
     assert deal.underwriting_outputs.noi == pytest.approx(deal.verdict_outputs.noi)
     assert deal.underwriting_outputs.dscr == pytest.approx(deal.verdict_outputs.dscr)
+
+
+@pytest.mark.parametrize("financing_mode", ["LTV %", "Down Payment $"])
+@pytest.mark.parametrize("purchase_price", [None, 0, -1])
+def test_refresh_unknown_purchase_price_clears_purchase_dependent_outputs(financing_mode, purchase_price):
+    deal = DealProfile()
+    deal.other_details["wizard_financing_mode"] = financing_mode
+    deal.capital_markets_details.down_payment = 50000
+    deal.verdict_inputs.monthly_rent = 2500
+    deal.verdict_inputs.rent_ready_repairs = 5000
+    refresh_deal_calculations(deal)
+    assert deal.capital_markets_details.down_payment > 0
+    assert deal.verdict_outputs.total_cash_required > 0
+
+    deal.acquisition_details.purchase_price = purchase_price
+    refresh_deal_calculations(deal)
+
+    assert deal.acquisition_details.purchase_price == purchase_price
+    capital = deal.capital_markets_details
+    expected_down_payment = 50000 if financing_mode == "Down Payment $" else 0
+    assert capital.down_payment == expected_down_payment
+    assert capital.loan_amount == capital.closing_costs == 0
+    assert capital.monthly_payment == capital.annual_debt_service == 0
+    assert deal.verdict_outputs.cap_rate is None
+    assert deal.underwriting_outputs.cap_rate_purchase is None
+    assert deal.verdict_outputs.total_cash_required is None
+    assert deal.verdict_outputs.cash_on_cash_return is None
+    assert deal.verdict_outputs.monthly_cash_flow is None
+    assert deal.verdict_outputs.dscr is None
+    assert deal.underwriting_outputs.dscr is None
+    assert deal.underwriting_outputs.total_cash_invested is None
+    assert deal.underwriting_outputs.cash_on_cash_return is None
+    assert deal.verdict_outputs.verdict_status != "Pass"
+
+
+@pytest.mark.parametrize("purchase_price", [None, 0, -1])
+def test_refresh_restores_investor_down_payment_after_unknown_purchase(purchase_price):
+    deal = DealProfile()
+    deal.other_details["wizard_financing_mode"] = "Down Payment $"
+    deal.acquisition_details.purchase_price = 250000
+    deal.capital_markets_details.down_payment = 50000
+    refresh_deal_calculations(deal)
+
+    deal.acquisition_details.purchase_price = purchase_price
+    refresh_deal_calculations(deal)
+    refresh_deal_calculations(deal)
+    assert deal.capital_markets_details.down_payment == 50000
+
+    deal.acquisition_details.purchase_price = 300000
+    refresh_deal_calculations(deal)
+
+    assert deal.capital_markets_details.down_payment == 50000
+    assert deal.capital_markets_details.loan_amount == 250000
+    assert deal.capital_markets_details.ltv_pct == 83
+    assert deal.capital_markets_details.monthly_payment > 0
+    assert deal.verdict_outputs.total_cash_required is not None
+
+
+@pytest.mark.parametrize("purchase_price", [None, 0, -1])
+def test_evaluate_invalid_purchase_price_has_unavailable_purchase_metrics(purchase_price):
+    deal = DealProfile()
+    deal.acquisition_details.purchase_price = purchase_price
+    deal.verdict_inputs.monthly_rent = 2500
+    deal.verdict_inputs.rent_ready_repairs = 5000
+    deal.capital_markets_details.down_payment = 50000
+
+    outputs = evaluate_deal_verdict(deal)
+    assert outputs.cap_rate is None
+    assert outputs.total_cash_required is None
+    assert outputs.cash_on_cash_return is None
+    assert outputs.monthly_cash_flow is None
+    assert outputs.dscr is None
+
+
+@pytest.mark.parametrize("purchase_price", [None, 0, -1])
+def test_verdict_summary_renders_unavailable_purchase_metrics(monkeypatch, purchase_price):
+    import sys
+    from unittest.mock import MagicMock
+
+    streamlit = MagicMock()
+    monkeypatch.setitem(sys.modules, "streamlit", streamlit)
+    from rental_platform.pages.components import verdict_summary
+
+    metrics = [MagicMock() for _ in range(5)]
+    streamlit.columns.side_effect = [metrics, [MagicMock() for _ in range(3)]]
+    monkeypatch.setattr(verdict_summary, "st", streamlit)
+    deal = DealProfile()
+    deal.acquisition_details.purchase_price = purchase_price
+
+    verdict_summary.render_verdict_summary(deal)
+
+    metrics[0].metric.assert_called_once_with("Monthly Cash Flow", "Unavailable")
+    metrics[1].metric.assert_called_once_with("DSCR", "Unavailable")
+    metrics[2].metric.assert_called_once_with("Cap Rate", "Unavailable")
+    metrics[3].metric.assert_called_once_with("Cash-on-Cash", "Unavailable")
+    metrics[4].metric.assert_called_once_with("Cash Required", "Unavailable")
+
+
+@pytest.mark.parametrize("purchase_price", [None, 0, -1])
+def test_live_preview_renders_unavailable_purchase_metrics(monkeypatch, purchase_price):
+    import sys
+    from unittest.mock import MagicMock
+
+    streamlit = MagicMock()
+    monkeypatch.setitem(sys.modules, "streamlit", streamlit)
+    from rental_platform.pages import deal_verdict_wizard
+
+    metrics = [MagicMock() for _ in range(4)]
+    streamlit.columns.return_value = metrics
+    monkeypatch.setattr(deal_verdict_wizard, "st", streamlit)
+    deal = DealProfile()
+    deal.acquisition_details.purchase_price = purchase_price
+    refresh_deal_calculations(deal)
+
+    deal_verdict_wizard._render_live_verdict_preview(deal)
+
+    metrics[0].metric.assert_called_once_with("Monthly Cash Flow", "Unavailable")
+    metrics[1].metric.assert_called_once_with("DSCR", "Unavailable")
+    metrics[2].metric.assert_called_once_with("Cash Required", "Unavailable")
+    metrics[3].metric.assert_called_once_with("Cap Rate", "Unavailable")
+
+
+@pytest.mark.parametrize(
+    "ltv_pct, cash_flow, cash_required",
+    [(0, "$0", "$250,000"), (100, "$-1,748", "$0")],
+)
+def test_valid_purchase_renders_zero_metrics_as_numbers(monkeypatch, ltv_pct, cash_flow, cash_required):
+    import sys
+    from unittest.mock import MagicMock
+
+    streamlit = MagicMock()
+    monkeypatch.setitem(sys.modules, "streamlit", streamlit)
+    from rental_platform.pages import deal_verdict_wizard
+    from rental_platform.pages.components import verdict_summary
+
+    monkeypatch.setattr(deal_verdict_wizard, "st", streamlit)
+    monkeypatch.setattr(verdict_summary, "st", streamlit)
+    deal = DealProfile()
+    deal.acquisition_details.purchase_price = 250000
+    deal.capital_markets_details.ltv_pct = ltv_pct
+    deal.capital_markets_details.closing_costs_pct = 0
+    summary = [MagicMock() for _ in range(5)]
+    preview = [MagicMock() for _ in range(4)]
+    streamlit.columns.side_effect = [summary, [MagicMock() for _ in range(3)], preview]
+
+    verdict_summary.render_verdict_summary(deal)
+    deal_verdict_wizard._render_live_verdict_preview(deal)
+
+    summary[0].metric.assert_called_once_with("Monthly Cash Flow", cash_flow)
+    summary[1].metric.assert_called_once_with("DSCR", "0.00")
+    summary[2].metric.assert_called_once_with("Cap Rate", "0.00%")
+    summary[3].metric.assert_called_once_with("Cash-on-Cash", "0.00%")
+    summary[4].metric.assert_called_once_with("Cash Required", cash_required)
+    preview[0].metric.assert_called_once_with("Monthly Cash Flow", cash_flow)
+    preview[1].metric.assert_called_once_with("DSCR", "0.00")
+    preview[2].metric.assert_called_once_with("Cash Required", cash_required)
+    preview[3].metric.assert_called_once_with("Cap Rate", "0.00%")

@@ -21,8 +21,8 @@ def show_capital_markets_simulator() -> None:
     cap = deal_profile.capital_markets_details
     acq = deal_profile.acquisition_details
 
-    if acq.purchase_price <= 0:
-        st.warning("Please complete Step 1 (Market & Regulatory) to set a purchase price first.")
+    if acq.purchase_price is None or acq.purchase_price <= 0:
+        st.warning("Financing is unavailable. Please set a purchase price in Step 1 first.")
         return
 
     purchase_price = float(acq.purchase_price)

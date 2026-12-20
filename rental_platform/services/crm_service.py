@@ -7,6 +7,11 @@ from rental_platform.models import (
     AcquisitionDetails,
     CapitalMarketsDetails,
     DealProfile,
+    ExpenseLineItems,
+    VerdictInputs,
+    VerdictOutputs,
+    MarketAssumptions,
+    StateRiskAssumption,
     ProfitFirstInputs,
     ProfitFirstOutputs,
     ProformaAssumptions,
@@ -40,6 +45,39 @@ def save_deals(deals: List[DealProfile], filepath: str) -> None:
         json.dump(deals, f, cls=DataclassJSONEncoder, indent=4)
 
 
+def _market_assumptions(data):
+    if data is None:
+        return None
+    return MarketAssumptions(
+        **{**data, "state_risk": StateRiskAssumption(**data["state_risk"])}
+    )
+
+
+def _deal_from_record(d):
+    prop = dict(d.get("property_details", {}))
+    if "market_assumptions" in prop:
+        prop["market_assumptions"] = _market_assumptions(prop["market_assumptions"])
+    return DealProfile(
+        id=d.get("id"),
+        status=d.get("status", "Analysis"),
+        property_details=PropertyDetails(**prop),
+        acquisition_details=AcquisitionDetails(**d.get("acquisition_details", {})),
+        capital_markets_details=CapitalMarketsDetails(**d.get("capital_markets_details", {})),
+        underwriting_inputs=UnderwritingInputs(**d.get("underwriting_inputs", {})),
+        underwriting_outputs=UnderwritingOutputs(**d.get("underwriting_outputs", {})),
+        expense_line_items=ExpenseLineItems(**d.get("expense_line_items", {})),
+        verdict_inputs=VerdictInputs(**d.get("verdict_inputs", {})),
+        verdict_outputs=VerdictOutputs(**d.get("verdict_outputs", {})),
+        proforma_assumptions=ProformaAssumptions(**d.get("proforma_assumptions", {})),
+        tax_optimization_inputs=TaxOptimizationInputs(**d.get("tax_optimization_inputs", {})),
+        tax_optimization_outputs=TaxOptimizationOutputs(**d.get("tax_optimization_outputs", {})),
+        profit_first_inputs=ProfitFirstInputs(**d.get("profit_first_inputs", {})),
+        profit_first_outputs=ProfitFirstOutputs(**d.get("profit_first_outputs", {})),
+        other_details=d.get("other_details", {}),
+        market_assumptions=_market_assumptions(d.get("market_assumptions")),
+    )
+
+
 def load_deals(filepath: str) -> List[DealProfile]:
     """Loads a list of DealProfile objects from a JSON file."""
     try:
@@ -47,22 +85,7 @@ def load_deals(filepath: str) -> List[DealProfile]:
             data = json.load(f)
         deals = []
         for d in data:
-            deal = DealProfile(
-                id=d.get("id"),
-                status=d.get("status", "Analysis"),
-                property_details=PropertyDetails(**d.get("property_details", {})),
-                acquisition_details=AcquisitionDetails(**d.get("acquisition_details", {})),
-                capital_markets_details=CapitalMarketsDetails(**d.get("capital_markets_details", {})),
-                underwriting_inputs=UnderwritingInputs(**d.get("underwriting_inputs", {})),
-                underwriting_outputs=UnderwritingOutputs(**d.get("underwriting_outputs", {})),
-                proforma_assumptions=ProformaAssumptions(**d.get("proforma_assumptions", {})),
-                tax_optimization_inputs=TaxOptimizationInputs(**d.get("tax_optimization_inputs", {})),
-                tax_optimization_outputs=TaxOptimizationOutputs(**d.get("tax_optimization_outputs", {})),
-                profit_first_inputs=ProfitFirstInputs(**d.get("profit_first_inputs", {})),
-                profit_first_outputs=ProfitFirstOutputs(**d.get("profit_first_outputs", {})),
-                other_details=d.get("other_details", {}),
-            )
-            deals.append(deal)
+            deals.append(_deal_from_record(d))
         return deals
     except (FileNotFoundError, json.JSONDecodeError):
         return []
@@ -106,6 +129,7 @@ def import_legacy_deals(
         "profit_first_inputs",
         "profit_first_outputs",
         "other_details",
+        "market_assumptions",
     }
 
     for record in records:
@@ -131,41 +155,11 @@ def import_legacy_deals(
             if key not in known_record_keys
         }
         try:
-            deal = DealProfile(
-                id=record_id,
-                status=record.get("status", "Analysis"),
-                property_details=PropertyDetails(**property_details),
-                acquisition_details=AcquisitionDetails(**record.get("acquisition_details", {})),
-                capital_markets_details=CapitalMarketsDetails(
-                    **record.get("capital_markets_details", {})
-                ),
-                underwriting_inputs=UnderwritingInputs(
-                    **record.get("underwriting_inputs", {})
-                ),
-                underwriting_outputs=UnderwritingOutputs(
-                    **record.get("underwriting_outputs", {})
-                ),
-                proforma_assumptions=ProformaAssumptions(
-                    **record.get("proforma_assumptions", {})
-                ),
-                tax_optimization_inputs=TaxOptimizationInputs(
-                    **record.get("tax_optimization_inputs", {})
-                ),
-                tax_optimization_outputs=TaxOptimizationOutputs(
-                    **record.get("tax_optimization_outputs", {})
-                ),
-                profit_first_inputs=ProfitFirstInputs(
-                    **record.get("profit_first_inputs", {})
-                ),
-                profit_first_outputs=ProfitFirstOutputs(
-                    **record.get("profit_first_outputs", {})
-                ),
-                other_details={
-                    **record.get("other_details", {}),
-                    **unknown_fields,
-                },
-            )
-        except (TypeError, ValueError):
+            deal = _deal_from_record({
+                **record,
+                "other_details": {**record.get("other_details", {}), **unknown_fields},
+            })
+        except (TypeError, ValueError, KeyError):
             failed += 1
             continue
 

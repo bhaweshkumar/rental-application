@@ -15,12 +15,22 @@ US_STATES = [
 ]
 
 LANDLORD_FLEXIBILITY_RISK = {
-    "Texas": "Low Risk (e.g., 21-28 days eviction)",
+    "Texas": "Low Risk",
     "Indiana": "Low Risk",
     "Alabama": "Low Risk",
-    "New Jersey": "High Risk (e.g., long uncontested eviction durations)",
-    "California": "High Risk (e.g., long uncontested eviction durations)",
+    "New Jersey": "High Risk",
+    "California": "High Risk",
 }
+
+MARKET_PHASE_VACANCY_DEFAULTS = {
+    "Recovery": 5,
+    "Expansion": 5,
+    "Hyper-Supply": 8,
+    "Recession": 8,
+}
+
+STATE_RISK_ASSUMPTION_AS_OF = "2026-12-20"
+STATE_RISK_ASSUMPTION_SOURCE = "Project-provided assumption; no external source supplied."
 
 REHAB_COSTS_PER_SQFT = {
     "None": 0,

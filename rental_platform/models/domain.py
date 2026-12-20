@@ -17,25 +17,47 @@ class PropertyDetails:
     year_built: int = 2000
     market_phase: str = "Expansion"
     state: str = ""
+    vacancy_pct: Optional[float] = None
+    vacancy_override: Optional[float] = None
+    vacancy_override_pct: Optional[float] = None
+    vacancy_is_override: bool = False
+    market_assumptions: Optional["MarketAssumptions"] = None
+
+
+@dataclass(frozen=True)
+class StateRiskAssumption:
+    risk_level: str
+    as_of_date: str
+    source: str
+
+
+@dataclass(frozen=True)
+class MarketAssumptions:
+    market_phase: str
+    state: str
+    vacancy_pct: float
+    vacancy_is_override: bool
+    state_risk: StateRiskAssumption
 
 
 @dataclass
 class AcquisitionDetails:
-    purchase_price: int = 250000
-    rehab_level: str = "Light (Cosmetic/Paint)"
-    rehab_cost_per_sqft: float = 20.0
-    base_rehab_cost: float = 0.0
+    purchase_price: Optional[int] = 250000
+    rehab_level: Optional[str] = "Light (Cosmetic/Paint)"
+    rehab_cost_per_sqft: Optional[float] = 20.0
+    base_rehab_cost: Optional[float] = 0.0
     contingency_pct: int = 15
-    total_rehab_budget: float = 0.0
+    total_rehab_budget: Optional[float] = 0.0
     arv: int = 350000
+    refi_ltv_pct: int = 75
 
 
 @dataclass
 class BrrrrMetrics:
-    all_in_cost: float = 0.0
-    equity_capture: float = 0.0
-    refi_loan_amount: float = 0.0
-    cash_out_proceeds: float = 0.0
+    all_in_cost: Optional[float] = None
+    equity_capture: Optional[float] = None
+    refi_loan_amount: Optional[float] = None
+    cash_out_proceeds: Optional[float] = None
 
 
 @dataclass
@@ -62,10 +84,10 @@ class UnderwritingInputs:
 @dataclass
 class UnderwritingOutputs:
     noi: float = 0.0
-    cap_rate_purchase: float = 0.0
-    dscr: float = 0.0
-    cash_on_cash_return: float = 0.0
-    total_cash_invested: float = 0.0
+    cap_rate_purchase: Optional[float] = 0.0
+    dscr: Optional[float] = 0.0
+    cash_on_cash_return: Optional[float] = 0.0
+    total_cash_invested: Optional[float] = 0.0
 
 
 @dataclass
@@ -83,7 +105,7 @@ class ExpenseLineItems:
 class VerdictInputs:
     monthly_rent: float = 0.0
     monthly_other_income: float = 0.0
-    vacancy_pct: int = 5
+    vacancy_pct: float = 5.0
     rent_ready_repairs: float = 0.0
 
 
@@ -92,11 +114,11 @@ class VerdictOutputs:
     annual_operating_expenses: float = 0.0
     effective_gross_income: float = 0.0
     noi: float = 0.0
-    monthly_cash_flow: float = 0.0
-    dscr: float = 0.0
-    cap_rate: float = 0.0
-    cash_on_cash_return: float = 0.0
-    total_cash_required: float = 0.0
+    monthly_cash_flow: Optional[float] = 0.0
+    dscr: Optional[float] = 0.0
+    cap_rate: Optional[float] = 0.0
+    cash_on_cash_return: Optional[float] = 0.0
+    total_cash_required: Optional[float] = 0.0
     verdict_status: str = "Fail"
     verdict_reasons: List[str] = field(default_factory=list)
 
@@ -213,3 +235,4 @@ class DealProfile:
     profit_first_inputs: ProfitFirstInputs = field(default_factory=ProfitFirstInputs)
     profit_first_outputs: ProfitFirstOutputs = field(default_factory=ProfitFirstOutputs)
     other_details: Dict[str, Any] = field(default_factory=dict)
+    market_assumptions: Optional["MarketAssumptions"] = None

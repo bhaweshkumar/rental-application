@@ -18,8 +18,8 @@ def show_tax_optimizer() -> None:
     acq = deal_profile.acquisition_details
     tax_inputs = deal_profile.tax_optimization_inputs
 
-    if acq.purchase_price <= 0:
-        st.warning("Please complete Step 1 to set a purchase price first.")
+    if acq.purchase_price is None or acq.purchase_price <= 0:
+        st.warning("Depreciation is unavailable. Please set a purchase price in Step 1 first.")
         return
 
     land_value_pct = st.slider("Land Value (% of purchase price)", 5, 40, 20, 5,
