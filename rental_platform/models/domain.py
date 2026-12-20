@@ -242,8 +242,8 @@ class RefinanceOutputs:
 @dataclass
 class TaxOptimizationInputs:
     enable_cost_segregation: bool = False
-    cost_seg_5_year_pct: int = 15
-    cost_seg_15_year_pct: int = 10
+    cost_seg_5_year_pct: Optional[float] = 15
+    cost_seg_15_year_pct: Optional[float] = 10
 
 
 @dataclass

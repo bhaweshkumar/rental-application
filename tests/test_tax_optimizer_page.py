@@ -55,3 +55,37 @@ def test_available_depreciation_preserves_zero_and_currency_formatting():
     assert metrics["Year 1 Bonus Depreciation"] == "$0"
     assert metrics["Total Year 1 Depreciation"] == "$14,545"
     assert app.success
+
+
+@pytest.mark.parametrize(
+    ("field", "label", "value"),
+    [
+        ("cost_seg_5_year_pct", "5-Year Property (%)", 0),
+        ("cost_seg_15_year_pct", "15-Year Property (%)", 25),
+    ],
+)
+def test_missing_cost_seg_percentage_stays_unknown_until_entered(field, label, value):
+    deal = DealProfile()
+    deal.acquisition_details.purchase_price = 500_000
+    deal.tax_optimization_inputs.enable_cost_segregation = True
+    setattr(deal.tax_optimization_inputs, field, None)
+    app = AppTest.from_string(
+        "from rental_platform.pages.tax_optimizer import show_tax_optimizer\n"
+        "show_tax_optimizer()"
+    )
+    app.session_state["deal_profile"] = deal
+
+    app.run()
+    assert not app.exception
+    assert getattr(deal.tax_optimization_inputs, field) is None
+    assert {m.label: m.value for m in app.metric}["Total Year 1 Depreciation"] == "Unavailable"
+    assert any(field in warning.value for warning in app.warning)
+
+    app.run()
+    assert getattr(deal.tax_optimization_inputs, field) is None
+    next(w for w in app.number_input if w.label == label).set_value(value).run()
+    assert not app.exception
+    assert getattr(deal.tax_optimization_inputs, field) == value
+    assert deal.tax_optimization_outputs.total_year_1_depreciation is not None
+    app.run()
+    assert getattr(deal.tax_optimization_inputs, field) == value

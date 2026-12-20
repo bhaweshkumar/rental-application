@@ -30,6 +30,12 @@ def _float_or_none(value):
     return None if value is None else float(value)
 
 
+def _cost_seg_percentage(label: str, value: float | None) -> float | None:
+    if value is None:
+        return st.number_input(label, min_value=0, max_value=100, value=None, step=1)
+    return st.slider(label, 0, 100, value, 1)
+
+
 def _update_initial_cash(deal_profile, key) -> None:
     assumptions = deal_profile.refinance_assumptions
     assumptions.initial_cash_invested = st.session_state[key]
@@ -139,9 +145,9 @@ def show_tax_optimizer() -> None:
         if enable_cost_seg:
             col1, col2 = st.columns(2)
             with col1:
-                cost_seg_5 = st.slider("5-Year Property (%)", 0, 100, tax_inputs.cost_seg_5_year_pct, 1)
+                cost_seg_5 = _cost_seg_percentage("5-Year Property (%)", tax_inputs.cost_seg_5_year_pct)
             with col2:
-                cost_seg_15 = st.slider("15-Year Property (%)", 0, 100, tax_inputs.cost_seg_15_year_pct, 1)
+                cost_seg_15 = _cost_seg_percentage("15-Year Property (%)", tax_inputs.cost_seg_15_year_pct)
         else:
             cost_seg_5 = tax_inputs.cost_seg_5_year_pct
             cost_seg_15 = tax_inputs.cost_seg_15_year_pct

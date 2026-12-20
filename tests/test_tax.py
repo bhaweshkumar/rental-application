@@ -119,12 +119,14 @@ def test_cost_seg_allocation_sum_above_100_is_rejected():
                for reason in result.reasons)
 
 
-def test_missing_cost_seg_allocation_is_unavailable():
-    inputs = TaxOptimizationInputs(enable_cost_segregation=True, cost_seg_5_year_pct=None)
+@pytest.mark.parametrize("field", ["cost_seg_5_year_pct", "cost_seg_15_year_pct"])
+def test_missing_cost_seg_allocation_is_unavailable(field):
+    inputs = TaxOptimizationInputs(enable_cost_segregation=True)
+    setattr(inputs, field, None)
     result = calculate_depreciation(IMPROVEMENT_BASIS, 27.5, inputs)
     assert result.status == "unavailable"
     assert result.total_year_1_depreciation is None
-    assert any("cost_seg_5_year_pct" in reason for reason in result.reasons)
+    assert any(field in reason for reason in result.reasons)
 
 
 def test_cost_seg_boundary_is_labeled_as_estimate():
