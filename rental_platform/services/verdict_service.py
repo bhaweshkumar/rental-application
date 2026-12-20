@@ -53,14 +53,20 @@ def calculate_annual_operating_expenses(expenses: ExpenseLineItems) -> float:
         if not _is_valid_expense_amount(value):
             raise ValueError(f"{field} must be a finite non-negative number.")
 
-    monthly_total = (
-        expenses.monthly_hoa
-        + expenses.monthly_property_management
-        + expenses.monthly_maintenance_reserve
-        + expenses.monthly_owner_paid_utilities
-        + expenses.monthly_other_expenses
-    )
-    return expenses.annual_property_taxes + expenses.annual_insurance + (monthly_total * 12)
+    try:
+        monthly_total = (
+            expenses.monthly_hoa
+            + expenses.monthly_property_management
+            + expenses.monthly_maintenance_reserve
+            + expenses.monthly_owner_paid_utilities
+            + expenses.monthly_other_expenses
+        )
+        total = expenses.annual_property_taxes + expenses.annual_insurance + (monthly_total * 12)
+    except OverflowError:
+        raise ValueError("Annual operating expenses must be a finite non-negative number.") from None
+    if not _is_valid_expense_amount(total):
+        raise ValueError("Annual operating expenses must be a finite non-negative number.")
+    return total
 
 
 def classify_verdict(
@@ -130,10 +136,11 @@ def evaluate_assessment(assessment: VersionedAssessment) -> VersionedEvaluation:
             try:
                 annual_expenses = calculate_annual_operating_expenses(assessment.expense_items)
             except ValueError:
-                missing.extend(
+                invalid_fields = [
                     field for field in _EXPENSE_FIELDS
                     if not _is_valid_expense_amount(getattr(assessment.expense_items, field))
-                )
+                ]
+                missing.extend(invalid_fields or ["expense_items"])
     else:
         missing.append("expense_mode")
 
@@ -356,6 +363,14 @@ def get_missing_fields_for_step(step: str, deal: DealProfile) -> List[str]:
                 field in required_fields and value == 0
             ):
                 missing.append(field)
+        if all(
+            _is_valid_expense_amount(getattr(deal.expense_line_items, field))
+            for field in _EXPENSE_FIELDS
+        ):
+            try:
+                calculate_annual_operating_expenses(deal.expense_line_items)
+            except ValueError:
+                missing.append("expense_items")
         return missing
 
     return missing
