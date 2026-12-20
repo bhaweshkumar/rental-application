@@ -148,6 +148,51 @@ def test_malformed_and_duplicate_records_are_reported_and_not_compared_twice(tmp
     assert result.malformed_count == 2
 
 
+def test_oversized_numeric_input_is_unknown_without_blocking_other_deals(tmp_path):
+    oversized = _saved_deal("oversized")
+    oversized["acquisition_details"]["purchase_price"] = 10**400
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(json.dumps([oversized, _saved_deal()]), encoding="utf-8")
+
+    result = load_saved_comparisons(filepath)
+
+    assert [row.deal_id for row in result.rows] == ["oversized", "complete"]
+    assert result.rows[0].metrics["all_in_cost"] is None
+    assert result.rows[0].metrics["equity_capture"] is None
+    assert result.rows[0].metrics["cap_rate"] is None
+    assert result.rows[1].metrics["all_in_cost"] == pytest.approx(220000)
+
+
+@pytest.mark.parametrize("asset_type", [[], {}, 42, None])
+def test_non_string_asset_type_does_not_block_comparison(tmp_path, asset_type):
+    invalid = _saved_deal("invalid")
+    invalid["property_details"]["asset_type"] = asset_type
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(json.dumps([invalid, _saved_deal()]), encoding="utf-8")
+
+    result = load_saved_comparisons(filepath)
+
+    assert [row.deal_id for row in result.rows] == ["invalid", "complete"]
+    assert result.rows[0].metrics == result.rows[1].metrics
+    assert result.malformed_count == 0
+
+
+@pytest.mark.parametrize("asset_type", ["Condo", "Townhome"])
+def test_condo_and_townhome_still_require_hoa_for_operating_metrics(tmp_path, asset_type):
+    deal = _saved_deal()
+    deal["property_details"]["asset_type"] = asset_type
+    deal["expense_line_items"]["monthly_hoa"] = 0
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(json.dumps([deal]), encoding="utf-8")
+
+    metrics = load_saved_comparisons(filepath).rows[0].metrics
+
+    assert metrics["all_in_cost"] == pytest.approx(220000)
+    assert metrics["monthly_cash_flow"] is None
+    assert metrics["cap_rate"] is None
+    assert metrics["dscr"] is None
+
+
 def test_empty_or_missing_saved_file_returns_no_matches(tmp_path):
     result = load_saved_comparisons(str(tmp_path / "not-created.json"))
 

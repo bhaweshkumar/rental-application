@@ -62,7 +62,10 @@ class ComparisonResult:
 def _number(value: object) -> Optional[float]:
     if isinstance(value, bool) or not isinstance(value, Real):
         return None
-    number = float(value)
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
     return number if math.isfinite(number) else None
 
 
@@ -109,6 +112,7 @@ def _calculate_metrics(record: dict) -> dict[str, Optional[float]]:
     vacancy_pct = _number(verdict.get("vacancy_pct"))
     expense_values = [_number(expenses.get(field)) for field in _EXPENSE_FIELDS]
     annual_debt_service = _number(capital.get("annual_debt_service"))
+    asset_type = property_details.get("asset_type")
 
     noi = None
     expenses_are_known = all(
@@ -121,7 +125,8 @@ def _calculate_metrics(record: dict) -> dict[str, Optional[float]]:
         and expense_values[3] > 0
         and expense_values[4] > 0
         and (
-            property_details.get("asset_type") not in {"Condo", "Townhome"}
+            not isinstance(asset_type, str)
+            or asset_type not in {"Condo", "Townhome"}
             or expense_values[2] > 0
         )
     )
