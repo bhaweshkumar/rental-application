@@ -20,6 +20,7 @@ def test_unavailable_proforma_has_warning_and_no_success_or_next_step(monkeypatc
     st.session_state = {"deal_profile": deal}
     st.columns.return_value = [MagicMock(), MagicMock(), MagicMock()]
     st.slider.side_effect = lambda label, minimum, maximum, value, step: value
+    st.number_input.side_effect = lambda label, **kwargs: kwargs["value"]
     monkeypatch.setattr(proforma_generator, "st", st)
     monkeypatch.setattr(proforma_generator, "mark_profile_mutated", lambda: None)
 
@@ -55,6 +56,7 @@ def test_invalid_operating_inputs_show_unavailable(monkeypatch, field, value):
     st.session_state = {"deal_profile": deal}
     st.columns.return_value = [MagicMock(), MagicMock(), MagicMock()]
     st.slider.side_effect = lambda label, minimum, maximum, value, step: value
+    st.number_input.side_effect = lambda label, **kwargs: kwargs["value"]
     monkeypatch.setattr(proforma_generator, "st", st)
     monkeypatch.setattr(proforma_generator, "mark_profile_mutated", lambda: None)
 
@@ -73,19 +75,25 @@ def test_invalid_operating_inputs_show_unavailable(monkeypatch, field, value):
     ("vacancy_pct", 0),
     ("vacancy_pct", 100),
 ])
-def test_available_proforma_shows_success_and_next_step(monkeypatch, field, value):
+def test_available_proforma_is_shown_even_if_dcf_irr_is_unavailable(monkeypatch, field, value):
     deal = DealProfile()
     deal.underwriting_outputs.noi = 1
+    deal.underwriting_outputs.total_cash_invested = 100000
     setattr(deal.underwriting_inputs, field, value)
     st = MagicMock()
     st.session_state = {"deal_profile": deal}
     st.columns.return_value = [MagicMock(), MagicMock(), MagicMock()]
     st.slider.side_effect = lambda label, minimum, maximum, value, step: value
+    st.number_input.side_effect = lambda label, **kwargs: kwargs["value"]
     monkeypatch.setattr(proforma_generator, "st", st)
     monkeypatch.setattr(proforma_generator, "mark_profile_mutated", lambda: None)
 
     proforma_generator.show_proforma_generator()
 
-    st.dataframe.assert_called_once()
-    st.success.assert_called_once()
-    st.info.assert_called_once()
+    assert st.dataframe.call_count == 2
+    if (field, value) in [("monthly_gross_rent", 0), ("vacancy_pct", 100)]:
+        st.success.assert_not_called()
+        st.info.assert_not_called()
+    else:
+        st.success.assert_called_once()
+        st.info.assert_called_once()

@@ -6,7 +6,8 @@ import streamlit as st
 import pandas as pd
 from dataclasses import asdict
 
-from rental_platform.models import ProformaAssumptions
+from rental_platform.models import DcfAssumptions, DcfOutputs, DcfYear, ProformaAssumptions
+from rental_platform.services.dcf_service import calculate_dcf
 from rental_platform.services.proforma_service import generate_proforma
 from rental_platform.session import mark_profile_mutated
 
@@ -23,10 +24,6 @@ def show_proforma_generator() -> None:
     outputs = deal_profile.underwriting_outputs
     cap = deal_profile.capital_markets_details
 
-    if outputs.noi <= 0:
-        st.warning("Please complete Step 4 (Underwriting Engine) before generating a proforma.")
-        return
-
     with st.container(border=True):
         st.subheader("Growth & Holding Assumptions")
         assumptions = deal_profile.proforma_assumptions
@@ -37,6 +34,11 @@ def show_proforma_generator() -> None:
             expense_growth_pct = st.slider("Annual Expense Growth (%)", 0.0, 10.0, assumptions.expense_growth_pct, 0.5)
         with col3:
             holding_period_years = st.slider("Holding Period (Years)", 1, 10, assumptions.holding_period_years, 1)
+        discount_rate_pct = st.number_input("Discount Rate (%)", min_value=0.0, value=5.0, step=0.01)
+        exit_cap_rate_pct = st.number_input(
+            "Exit Cap Rate (%)", min_value=0.0, max_value=100.0,
+            value=5.0, step=0.01, format="%.6f",
+        )
 
     deal_profile.proforma_assumptions = ProformaAssumptions(
         holding_period_years=holding_period_years,
@@ -98,5 +100,60 @@ def show_proforma_generator() -> None:
         st.subheader("Cash Flow Projection", divider="violet")
         st.bar_chart(df, y="cash_flow_before_tax")
 
-    st.success("Proforma projection updated.")
-    st.info("Next, proceed to **Tax & Refinance** to explore tax benefits.")
+    with st.container(border=True):
+        st.subheader("Discounted Cash Flow & IRR", divider="violet")
+        st.caption(
+            "Estimates use final-year NOI divided by the exit cap rate, less the "
+            "estimated loan balance. No selling costs are assumed. Annual cash "
+            "flows and sale proceeds are discounted at year end."
+        )
+        try:
+            dcf = calculate_dcf(
+                proforma_data,
+                DcfAssumptions(holding_period_years, discount_rate_pct, exit_cap_rate_pct),
+                outputs.total_cash_invested,
+                cap.loan_amount,
+                cap.interest_rate_pct,
+                cap.term_years,
+            )
+        except ValueError as exc:
+            dcf = DcfOutputs(
+                years=[
+                    DcfYear(year=row.year, cash_flow_before_tax=row.cash_flow_before_tax)
+                    for row in proforma_data
+                ],
+                reasons=[f"DCF unavailable: {exc}"],
+            )
+
+        def money(value):
+            if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+                return "Unavailable"
+            return f"${value:,.2f}"
+
+        st.metric("Initial Cash Required", money(outputs.total_cash_invested))
+        st.metric("Terminal Sale Value", money(dcf.terminal_sale_value))
+        st.metric("Outstanding Loan Principal", money(dcf.outstanding_loan_principal))
+        st.metric("Terminal Proceeds", money(dcf.terminal_proceeds))
+        dcf_df = pd.DataFrame([asdict(year) for year in dcf.years]).set_index("year")
+        st.dataframe(
+            dcf_df.style.format(
+                {
+                    "cash_flow_before_tax": "${:,.2f}",
+                    "terminal_proceeds": "${:,.2f}",
+                    "present_value": "${:,.2f}",
+                },
+                na_rep="Unavailable",
+            ),
+            use_container_width=True,
+        )
+        st.metric("Net Present Value (NPV)", money(dcf.net_present_value))
+        st.metric(
+            "Internal Rate of Return (IRR)",
+            "Unavailable" if dcf.irr_pct is None else f"{dcf.irr_pct:,.2f}%",
+        )
+        for reason in dcf.reasons:
+            st.warning(reason)
+
+    if dcf.status == "available":
+        st.success("Proforma projection updated.")
+        st.info("Next, proceed to **Tax & Refinance** to explore tax benefits.")
