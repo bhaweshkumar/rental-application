@@ -19,6 +19,22 @@ class PropertyDetails:
     state: str = ""
 
 
+@dataclass(frozen=True)
+class StateRiskAssumption:
+    risk_level: str
+    as_of_date: str
+    source: str
+
+
+@dataclass(frozen=True)
+class MarketAssumptions:
+    market_phase: str
+    state: str
+    vacancy_pct: int
+    vacancy_is_override: bool
+    state_risk: StateRiskAssumption
+
+
 @dataclass
 class AcquisitionDetails:
     purchase_price: int = 250000
