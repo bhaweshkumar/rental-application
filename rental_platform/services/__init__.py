@@ -1,10 +1,17 @@
 """Service layer — all domain business logic."""
-from .verdict_service import refresh_deal_calculations, evaluate_deal_verdict, get_missing_fields_for_step
+from .verdict_service import (
+    evaluate_assessment,
+    evaluate_deal_verdict,
+    get_missing_fields_for_step,
+    refresh_deal_calculations,
+)
+from .api_client import AssessmentApiClient
 from .financing_service import calculate_loan_details, calculate_monthly_payment
 from .underwriting_service import calculate_noi, calculate_cap_rate, calculate_dscr, calculate_cash_on_cash
 
 __all__ = [
     "refresh_deal_calculations",
+    "evaluate_assessment",
     "evaluate_deal_verdict",
     "get_missing_fields_for_step",
     "calculate_loan_details",
@@ -13,4 +20,5 @@ __all__ = [
     "calculate_cap_rate",
     "calculate_dscr",
     "calculate_cash_on_cash",
+    "AssessmentApiClient",
 ]

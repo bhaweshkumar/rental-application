@@ -3,6 +3,7 @@ from .domain import (
     BrrrrMetrics,
     CapitalMarketsDetails,
     DealProfile,
+    EvaluationValue,
     ExpenseLineItems,
     ProfitFirstInputs,
     ProfitFirstOutputs,
@@ -15,6 +16,8 @@ from .domain import (
     UnderwritingOutputs,
     VerdictInputs,
     VerdictOutputs,
+    VersionedAssessment,
+    VersionedEvaluation,
 )
 
 __all__ = [
@@ -22,6 +25,7 @@ __all__ = [
     "BrrrrMetrics",
     "CapitalMarketsDetails",
     "DealProfile",
+    "EvaluationValue",
     "ExpenseLineItems",
     "ProfitFirstInputs",
     "ProfitFirstOutputs",
@@ -34,4 +38,6 @@ __all__ = [
     "UnderwritingOutputs",
     "VerdictInputs",
     "VerdictOutputs",
+    "VersionedAssessment",
+    "VersionedEvaluation",
 ]

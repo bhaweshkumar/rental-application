@@ -1,5 +1,11 @@
+import json
+
 import pytest
-from rental_platform.services.crm_service import save_deals, load_deals
+from rental_platform.services.crm_service import (
+    import_legacy_deals,
+    save_deals,
+    load_deals,
+)
 from rental_platform.models import DealProfile, PropertyDetails
 
 def test_save_and_load_deals(tmp_path):
@@ -31,3 +37,30 @@ def test_load_deals_non_existent_file():
     """Tests that loading from a non-existent file returns an empty list."""
     loaded_deals = load_deals("non_existent_file.json")
     assert loaded_deals == []
+
+
+def test_import_legacy_deals_preserves_source_and_reports_mixed_results(tmp_path):
+    source = tmp_path / "legacy.json"
+    source.write_text(
+        json.dumps(
+            [
+                {"id": "deal-new", "property_details": {"address": "123 Main St"}, "unknown_field": "keep"},
+                {"id": "deal-existing", "property_details": {"address": "456 Oak Ave"}},
+                {"id": "deal-bad"},
+                "not-a-record",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    original = source.read_bytes()
+
+    result = import_legacy_deals(
+        str(source),
+        existing_ids={"deal-existing"},
+    )
+
+    assert source.read_bytes() == original
+    assert result.imported == 1
+    assert result.skipped == 1
+    assert result.failed == 2
+    assert result.deals[0].other_details["unknown_field"] == "keep"

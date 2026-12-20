@@ -5,6 +5,8 @@ in-memory SQLite session. Also tests the FastAPI /health endpoint via TestClient
 """
 import uuid
 import pytest
+from datetime import datetime, timezone
+from sqlmodel import select
 
 from app.models.db.auth_provider import AuthProvider, ProviderType
 from app.models.db.deal import Deal, DealStatus
@@ -165,6 +167,94 @@ class TestDealRepository:
         updated = deal_repo.update(db, db_obj=deal, updates={"deal_data": new_data})
         assert updated.deal_data["purchase_price"] == 300_000
 
+    def test_revision_checked_update_preserves_null_and_zero(self, db):
+        deal = deal_repo.create(db, obj=_make_deal(self._owner.id))
+        payload = {
+            "purchase_price": 275_000,
+            "monthly_rent": None,
+            "monthly_expenses": 0,
+        }
+        updated = deal_repo.update_assessment_with_revision(
+            db,
+            deal_id=deal.id,
+            user_id=self._owner.id,
+            expected_revision=deal.revision,
+            updates={"deal_data": payload},
+        )
+        assert updated.revision == 2
+        assert updated.deal_data["monthly_rent"] is None
+        assert updated.deal_data["monthly_expenses"] == 0
+
+    def test_revision_checked_update_rejects_stale_revision(self, db):
+        deal = deal_repo.create(db, obj=_make_deal(self._owner.id))
+
+        with pytest.raises(Exception) as exc:
+            deal_repo.update_assessment_with_revision(
+                db,
+                deal_id=deal.id,
+                user_id=self._owner.id,
+                expected_revision=deal.revision - 1,
+                updates={"deal_data": {"purchase_price": 300_000}},
+            )
+
+        assert getattr(exc.value, "status_code", 409) == 409
+
+    def test_archive_preserves_snapshots(self, db):
+        deal = deal_repo.create(db, obj=_make_deal(self._owner.id))
+        verdict = DealVerdict(
+            deal_id=deal.id,
+            verdict_status="Pass",
+            decision_type="pursue",
+            assessment_revision=1,
+            snapshot_payload={"purchase_price": 275_000, "monthly_rent": 2500},
+            missing_fields=[],
+        )
+        db.add(verdict)
+        db.commit()
+
+        archived = deal_repo.archive(db, db_obj=deal)
+
+        assert archived.archived is True
+        _, verdicts = deal_repo.get_with_verdicts(db, deal_id=deal.id)
+        assert len(verdicts) == 1
+
+    def test_local_metrics_group_decisions_by_utc_month(self, db):
+        for snapshot in db.exec(select(DealVerdict)).all():
+            db.delete(snapshot)
+        db.commit()
+
+        deal = deal_repo.create(db, obj=_make_deal(self._owner.id))
+        db.add_all(
+            [
+                DealVerdict(
+                    deal_id=deal.id,
+                    verdict_status="Pass",
+                    decision_type="pursue",
+                    computed_at=datetime(2026, 12, 1, tzinfo=timezone.utc),
+                ),
+                DealVerdict(
+                    deal_id=deal.id,
+                    verdict_status="Pass",
+                    decision_type="pass",
+                    computed_at=datetime(2026, 12, 31, 23, tzinfo=timezone.utc),
+                ),
+                DealVerdict(
+                    deal_id=deal.id,
+                    verdict_status="Caution",
+                    decision_type="investigate_further",
+                    computed_at=datetime(2027, 1, 1, tzinfo=timezone.utc),
+                ),
+            ]
+        )
+        db.commit()
+
+        metrics = deal_repo.local_metrics(db)
+
+        assert metrics["2026-12"]["investors"] == 1
+        assert metrics["2026-12"]["pursue"] == 1
+        assert metrics["2026-12"]["pass"] == 1
+        assert metrics["2027-01"]["investigate_further"] == 1
+
 
 # ── /health endpoint ──────────────────────────────────────────────────────────
 
@@ -195,3 +285,55 @@ class TestHealthEndpoint:
     def test_openapi_schema_accessible(self, client):
         response = client.get("/docs")
         assert response.status_code == 200
+
+
+class TestDealApi:
+    def _register_and_login(self, client):
+        email = f"deal_api_{uuid.uuid4().hex}@example.com"
+        client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": email,
+                "display_name": "Deal API",
+                "password": "securepassword",
+            },
+        )
+        login = client.post(
+            "/api/v1/auth/login",
+            data={"username": email, "password": "securepassword"},
+        )
+        return login.json()["data"]["access_token"]
+
+    def test_create_list_and_revision_conflict(self, client):
+        token = self._register_and_login(client)
+        headers = {"Authorization": f"Bearer {token}"}
+
+        created = client.post(
+            "/api/v1/deals",
+            headers=headers,
+            json={
+                "address": "123 Main St",
+                "asset_type": "Single-Family",
+                "deal_data": {
+                    "purchase_price": 250000,
+                    "monthly_rent": None,
+                    "monthly_expenses": 0,
+                },
+            },
+        )
+        assert created.status_code == 200
+        deal = created.json()["data"]
+
+        listed = client.get("/api/v1/deals", headers=headers)
+        assert listed.status_code == 200
+        assert any(item["id"] == deal["id"] for item in listed.json()["data"])
+
+        stale = client.put(
+            f"/api/v1/deals/{deal['id']}",
+            headers=headers,
+            json={
+                "expected_revision": deal["revision"] - 1,
+                "deal_data": {"purchase_price": 300000},
+            },
+        )
+        assert stale.status_code == 409

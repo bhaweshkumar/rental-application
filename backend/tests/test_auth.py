@@ -1,5 +1,97 @@
 """Phase 2 — authentication tests for FastAPI auth endpoints."""
+import os
+
 from fastapi.testclient import TestClient
+import pytest
+from starlette.requests import Request
+
+from app.auth.dependencies import validate_local_request
+from app.config import Settings
+
+
+def _request(headers=None):
+    return Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "headers": [
+                (key.lower().encode(), value.encode())
+                for key, value in (headers or {}).items()
+            ],
+        }
+    )
+
+
+def test_validate_local_request_accepts_matching_secret(tmp_path):
+    credential = tmp_path / "local.credential"
+    credential.write_text("installation-secret", encoding="utf-8")
+    os.chmod(credential, 0o600)
+    settings = Settings(
+        deployment_mode="local",
+        local_credential_path=str(credential),
+    )
+
+    validate_local_request(
+        _request({"X-Rental-Local-Credential": "installation-secret"}),
+        settings,
+    )
+
+
+def test_validate_local_request_rejects_missing_and_wrong_secret(tmp_path):
+    credential = tmp_path / "local.credential"
+    credential.write_text("installation-secret", encoding="utf-8")
+    os.chmod(credential, 0o600)
+    settings = Settings(
+        deployment_mode="local",
+        local_credential_path=str(credential),
+    )
+
+    for request in (
+        _request(),
+        _request({"X-Rental-Local-Credential": "wrong-secret"}),
+    ):
+        with pytest.raises(Exception) as exc:
+            validate_local_request(request, settings)
+        assert getattr(exc.value, "status_code", None) == 401
+
+
+def test_validate_local_request_rejects_untrusted_origin(tmp_path):
+    credential = tmp_path / "local.credential"
+    credential.write_text("installation-secret", encoding="utf-8")
+    os.chmod(credential, 0o600)
+    settings = Settings(
+        deployment_mode="local",
+        local_credential_path=str(credential),
+    )
+
+    with pytest.raises(Exception) as exc:
+        validate_local_request(
+            _request(
+                {
+                    "X-Rental-Local-Credential": "installation-secret",
+                    "Origin": "https://example.com",
+                }
+            ),
+            settings,
+        )
+    assert getattr(exc.value, "status_code", None) == 403
+
+
+def test_validate_local_request_rejects_local_mode_in_hosted_settings(tmp_path):
+    credential = tmp_path / "local.credential"
+    credential.write_text("installation-secret", encoding="utf-8")
+    settings = Settings(
+        deployment_mode="hosted",
+        local_credential_path=str(credential),
+    )
+
+    with pytest.raises(Exception) as exc:
+        validate_local_request(
+            _request({"X-Rental-Local-Credential": "installation-secret"}),
+            settings,
+        )
+    assert getattr(exc.value, "status_code", None) == 403
 
 
 def test_auth_register_login_and_me_cycle(client: TestClient):

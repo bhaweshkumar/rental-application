@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
     auth_hash_algorithm: str = "bcrypt"
+    deployment_mode: str = "hosted"
+    local_credential_path: str = ""
 
     # ── cors ─────────────────────────────────────────────────────────────
     # Comma-separated list of allowed origins.

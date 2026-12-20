@@ -1,12 +1,15 @@
 """Verdict evaluation service — deal scoring and calculation refresh."""
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from rental_platform.models import (
     DealProfile,
+    EvaluationValue,
     ExpenseLineItems,
     UnderwritingInputs,
     UnderwritingOutputs,
     VerdictOutputs,
+    VersionedAssessment,
+    VersionedEvaluation,
 )
 from rental_platform.services.financing_service import (
     calculate_loan_details,
@@ -61,6 +64,212 @@ def classify_verdict(
         reasons.append("DSCR is positive but below the 1.20 comfort threshold.")
 
     return "Caution", reasons or ["The deal is workable, but it does not clear the preferred passive-income buffer."]
+
+
+def evaluate_assessment(assessment: VersionedAssessment) -> VersionedEvaluation:
+    """Evaluate an assessment with explicit missing and unavailable states."""
+    missing: List[str] = []
+
+    purchase_price = assessment.purchase_price
+    monthly_rent = assessment.monthly_rent
+    vacancy_pct = assessment.vacancy_pct
+
+    if purchase_price is None or purchase_price <= 0:
+        missing.append("purchase_price")
+    if monthly_rent is None:
+        missing.append("monthly_rent")
+    if vacancy_pct is None or vacancy_pct < 0 or vacancy_pct > 100:
+        missing.append("vacancy_pct")
+
+    annual_expenses: Optional[float] = None
+    if assessment.expense_mode == "monthly_total":
+        if assessment.monthly_expenses is None:
+            missing.append("monthly_expenses")
+        else:
+            annual_expenses = assessment.monthly_expenses * 12
+    elif assessment.expense_mode == "annual_total":
+        if assessment.annual_expenses is None:
+            missing.append("annual_expenses")
+        else:
+            annual_expenses = assessment.annual_expenses
+    elif assessment.expense_mode == "itemized":
+        if assessment.expense_items is None:
+            missing.append("expense_items")
+        else:
+            annual_expenses = calculate_annual_operating_expenses(assessment.expense_items)
+    else:
+        missing.append("expense_mode")
+
+    if assessment.purchase_mode not in {"cash", "financed"}:
+        missing.append("purchase_mode")
+    if assessment.closing_costs is None:
+        missing.append("closing_costs")
+    if assessment.rent_ready_repairs is None:
+        missing.append("rent_ready_repairs")
+
+    annual_debt_service: Optional[float] = None
+    down_payment: Optional[float] = None
+    loan_amount: Optional[float] = None
+
+    if assessment.purchase_mode == "cash":
+        annual_debt_service = 0.0
+        down_payment = purchase_price
+        loan_amount = 0.0
+    elif assessment.purchase_mode == "financed":
+        loan_amount = assessment.loan_amount
+        if loan_amount is None:
+            if assessment.down_payment is not None and purchase_price is not None:
+                loan_amount = purchase_price - assessment.down_payment
+                down_payment = assessment.down_payment
+        else:
+            down_payment = assessment.down_payment
+            if down_payment is None and purchase_price is not None:
+                down_payment = purchase_price - loan_amount
+
+        if loan_amount is None or loan_amount <= 0:
+            missing.append("loan_amount")
+        elif purchase_price is not None and loan_amount > purchase_price:
+            missing.append("loan_amount")
+        if assessment.annual_interest_rate_pct is None or assessment.annual_interest_rate_pct < 0:
+            missing.append("annual_interest_rate_pct")
+        if assessment.term_years is None or assessment.term_years <= 0:
+            missing.append("term_years")
+
+        if (
+            loan_amount is not None
+            and loan_amount > 0
+            and assessment.annual_interest_rate_pct is not None
+            and assessment.annual_interest_rate_pct >= 0
+            and assessment.term_years is not None
+            and assessment.term_years > 0
+        ):
+            monthly_payment = calculate_monthly_payment(
+                loan_amount,
+                annual_rate_pct=assessment.annual_interest_rate_pct,
+                term_years=assessment.term_years,
+            )
+            annual_debt_service = monthly_payment * 12
+
+    egi_value: Optional[float] = None
+    noi_value: Optional[float] = None
+    monthly_cash_flow_value: Optional[float] = None
+    dscr_value: Optional[float] = None
+    cap_rate_value: Optional[float] = None
+    cash_on_cash_value: Optional[float] = None
+    total_cash_value: Optional[float] = None
+
+    if monthly_rent is not None and vacancy_pct is not None:
+        annual_gross_rent = (monthly_rent + assessment.monthly_other_income) * 12
+        egi_value = annual_gross_rent * (1 - vacancy_pct / 100.0)
+
+    if egi_value is not None and annual_expenses is not None:
+        noi_value = egi_value - annual_expenses
+
+    if noi_value is not None and annual_debt_service is not None:
+        monthly_cash_flow_value = (noi_value - annual_debt_service) / 12
+
+    if noi_value is not None and annual_debt_service is not None:
+        if annual_debt_service > 0:
+            dscr_value = noi_value / annual_debt_service
+
+    if noi_value is not None and purchase_price is not None and purchase_price > 0:
+        cap_rate_value = noi_value / purchase_price * 100.0
+
+    if (
+        assessment.closing_costs is not None
+        and assessment.rent_ready_repairs is not None
+        and down_payment is not None
+    ):
+        total_cash_value = down_payment + assessment.closing_costs + assessment.rent_ready_repairs
+
+    if (
+        noi_value is not None
+        and annual_debt_service is not None
+        and total_cash_value is not None
+        and total_cash_value > 0
+    ):
+        cash_on_cash_value = (
+            (noi_value - annual_debt_service) / total_cash_value * 100.0
+        )
+
+    unavailable = lambda reason: EvaluationValue(
+        state="unavailable",
+        unit="",
+        reasons=[reason],
+    )
+
+    egi = (
+        EvaluationValue("available", egi_value, "USD/year")
+        if egi_value is not None
+        else unavailable("Effective gross income cannot be calculated until rent and vacancy are known.")
+    )
+    noi = (
+        EvaluationValue("available", noi_value, "USD/year")
+        if noi_value is not None
+        else unavailable("NOI cannot be calculated until income and operating expenses are known.")
+    )
+    monthly_cash_flow = (
+        EvaluationValue("available", monthly_cash_flow_value, "USD/month")
+        if monthly_cash_flow_value is not None
+        else unavailable("Monthly cash flow cannot be calculated until NOI and debt service are known.")
+    )
+    dscr = (
+        EvaluationValue("not_applicable", None, "ratio", ["DSCR is not applicable to cash purchases."])
+        if assessment.purchase_mode == "cash"
+        else (
+            EvaluationValue("available", dscr_value, "ratio")
+            if dscr_value is not None
+            else unavailable("DSCR cannot be calculated until NOI and financed debt service are known.")
+        )
+    )
+    cap_rate = (
+        EvaluationValue("available", cap_rate_value, "percent")
+        if cap_rate_value is not None
+        else unavailable("Cap rate cannot be calculated until NOI and purchase price are known.")
+    )
+    total_cash_required = (
+        EvaluationValue("available", total_cash_value, "USD")
+        if total_cash_value is not None
+        else unavailable("Total initial cash is unavailable until acquisition costs are known.")
+    )
+    cash_on_cash = (
+        EvaluationValue("available", cash_on_cash_value, "percent")
+        if cash_on_cash_value is not None
+        else unavailable("Cash-on-cash return cannot be calculated until total initial cash is known.")
+    )
+
+    reasons: List[str] = []
+    status = "investigate"
+    if missing:
+        reasons.append("Missing or invalid inputs: " + ", ".join(missing))
+    else:
+        if monthly_cash_flow_value is not None and monthly_cash_flow_value < 0:
+            status = "fail"
+            reasons.append("Monthly cash flow is negative after debt service.")
+        elif assessment.purchase_mode == "cash":
+            status = "pass" if monthly_cash_flow_value is not None and monthly_cash_flow_value >= assessment.monthly_cash_flow_target else "investigate"
+        elif dscr_value is not None:
+            if (
+                monthly_cash_flow_value is not None
+                and monthly_cash_flow_value >= assessment.monthly_cash_flow_target
+                and dscr_value >= assessment.dscr_target
+            ):
+                status = "pass"
+            else:
+                status = "investigate"
+
+    return VersionedEvaluation(
+        noi=noi,
+        effective_gross_income=egi,
+        monthly_cash_flow=monthly_cash_flow,
+        dscr=dscr,
+        cap_rate=cap_rate,
+        cash_on_cash=cash_on_cash,
+        total_cash_required=total_cash_required,
+        missing_fields=missing,
+        status=status,
+        reasons=reasons,
+    )
 
 
 def get_missing_fields_for_step(step: str, deal: DealProfile) -> List[str]:

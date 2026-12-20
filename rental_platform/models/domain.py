@@ -6,7 +6,7 @@ Do NOT import from src.logic.models, src.shared.models, or the root models.py.
 """
 import uuid
 from dataclasses import dataclass, field
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 
 @dataclass
@@ -99,6 +99,50 @@ class VerdictOutputs:
     total_cash_required: float = 0.0
     verdict_status: str = "Fail"
     verdict_reasons: List[str] = field(default_factory=list)
+
+
+@dataclass
+class EvaluationValue:
+    state: str
+    value: Optional[float] = None
+    unit: str = ""
+    reasons: List[str] = field(default_factory=list)
+
+
+@dataclass
+class VersionedAssessment:
+    version: int = 1
+    purchase_mode: Optional[str] = None
+    purchase_price: Optional[float] = None
+    monthly_rent: Optional[float] = None
+    monthly_other_income: float = 0.0
+    vacancy_pct: Optional[float] = 5.0
+    expense_mode: str = "annual_total"
+    monthly_expenses: Optional[float] = None
+    annual_expenses: Optional[float] = None
+    expense_items: Optional["ExpenseLineItems"] = None
+    down_payment: Optional[float] = None
+    loan_amount: Optional[float] = None
+    annual_interest_rate_pct: Optional[float] = None
+    term_years: Optional[int] = None
+    closing_costs: Optional[float] = None
+    rent_ready_repairs: Optional[float] = None
+    monthly_cash_flow_target: float = 300.0
+    dscr_target: float = 1.20
+
+
+@dataclass
+class VersionedEvaluation:
+    noi: EvaluationValue
+    effective_gross_income: EvaluationValue
+    monthly_cash_flow: EvaluationValue
+    dscr: EvaluationValue
+    cap_rate: EvaluationValue
+    cash_on_cash: EvaluationValue
+    total_cash_required: EvaluationValue
+    missing_fields: List[str] = field(default_factory=list)
+    status: str = "investigate"
+    reasons: List[str] = field(default_factory=list)
 
 
 @dataclass
