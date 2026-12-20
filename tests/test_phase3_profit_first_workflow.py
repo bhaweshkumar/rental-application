@@ -93,6 +93,35 @@ def test_unavailable_or_invalid_opex_is_not_success(value):
     assert {m.label: m.value for m in app.metric}["True Annual OpEx"] == "Unavailable"
 
 
+@pytest.mark.parametrize(
+    "value",
+    [None, True, "100", float("nan"), float("inf"), float("-inf")],
+)
+@pytest.mark.parametrize(
+    "field",
+    [
+        "annual_property_taxes",
+        "annual_insurance",
+        "monthly_hoa",
+        "monthly_property_management",
+        "monthly_maintenance_reserve",
+        "monthly_owner_paid_utilities",
+        "monthly_other_expenses",
+    ],
+)
+def test_invalid_expense_line_item_keeps_profit_first_opex_unavailable(field, value):
+    deal = deal_with_income()
+    setattr(deal.expense_line_items, field, value)
+
+    app = page(deal)
+
+    assert not app.exception
+    assert deal.profit_first_outputs.opex_status == "unavailable"
+    assert {m.label: m.value for m in app.metric}["True Annual OpEx"] == "Unavailable"
+    assert any("OpEx status unavailable" in warning.value for warning in app.warning)
+    assert not app.success
+
+
 def test_fresh_deal_has_unavailable_gross_and_no_success():
     deal = DealProfile()
     app = page(deal)

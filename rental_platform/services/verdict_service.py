@@ -1,4 +1,5 @@
 """Verdict evaluation service — deal scoring and calculation refresh."""
+from math import isfinite
 from typing import List, Optional, Tuple
 
 from rental_platform.models import (
@@ -24,8 +25,32 @@ from rental_platform.services.underwriting_service import (
 )
 
 
+_EXPENSE_FIELDS = (
+    "annual_property_taxes",
+    "annual_insurance",
+    "monthly_hoa",
+    "monthly_property_management",
+    "monthly_maintenance_reserve",
+    "monthly_owner_paid_utilities",
+    "monthly_other_expenses",
+)
+
+
+def _is_valid_expense_amount(value) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    if isinstance(value, float) and not isfinite(value):
+        return False
+    return value >= 0
+
+
 def calculate_annual_operating_expenses(expenses: ExpenseLineItems) -> float:
     """Converts line-item operating costs into a single annual expense figure."""
+    for field in _EXPENSE_FIELDS:
+        value = getattr(expenses, field)
+        if not _is_valid_expense_amount(value):
+            raise ValueError(f"{field} must be a finite non-negative number.")
+
     monthly_total = (
         expenses.monthly_hoa
         + expenses.monthly_property_management
@@ -304,19 +329,21 @@ def get_missing_fields_for_step(step: str, deal: DealProfile) -> List[str]:
         return missing
 
     if step == "expenses":
-        if deal.expense_line_items.annual_property_taxes <= 0:
-            missing.append("annual_property_taxes")
-        if deal.expense_line_items.annual_insurance <= 0:
-            missing.append("annual_insurance")
-        if (
-            deal.property_details.asset_type in {"Condo", "Townhome"}
-            and deal.expense_line_items.monthly_hoa <= 0
-        ):
-            missing.append("monthly_hoa")
-        if deal.expense_line_items.monthly_property_management <= 0:
-            missing.append("monthly_property_management")
-        if deal.expense_line_items.monthly_maintenance_reserve <= 0:
-            missing.append("monthly_maintenance_reserve")
+        required_fields = {
+            "annual_property_taxes",
+            "annual_insurance",
+            "monthly_property_management",
+            "monthly_maintenance_reserve",
+        }
+        if deal.property_details.asset_type in {"Condo", "Townhome"}:
+            required_fields.add("monthly_hoa")
+
+        for field in _EXPENSE_FIELDS:
+            value = getattr(deal.expense_line_items, field)
+            if not _is_valid_expense_amount(value) or (
+                field in required_fields and value == 0
+            ):
+                missing.append(field)
         return missing
 
     return missing

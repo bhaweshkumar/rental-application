@@ -174,6 +174,62 @@ def test_calculate_annual_operating_expenses_from_line_items():
     assert total == pytest.approx(10800)
 
 
+@pytest.mark.parametrize(
+    "value",
+    [None, True, "100", float("nan"), float("inf"), float("-inf")],
+)
+@pytest.mark.parametrize(
+    "field",
+    [
+        "annual_property_taxes",
+        "annual_insurance",
+        "monthly_hoa",
+        "monthly_property_management",
+        "monthly_maintenance_reserve",
+        "monthly_owner_paid_utilities",
+        "monthly_other_expenses",
+    ],
+)
+def test_invalid_expense_amounts_are_missing_and_not_summed(field, value):
+    expenses = ExpenseLineItems(
+        annual_property_taxes=3000,
+        annual_insurance=1200,
+        monthly_hoa=100,
+        monthly_property_management=150,
+        monthly_maintenance_reserve=125,
+        monthly_owner_paid_utilities=75,
+        monthly_other_expenses=50,
+    )
+    setattr(expenses, field, value)
+    deal = DealProfile(expense_line_items=expenses)
+
+    assert field in get_missing_fields_for_step("expenses", deal)
+    with pytest.raises(ValueError, match=field):
+        calculate_annual_operating_expenses(expenses)
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "annual_property_taxes",
+        "annual_insurance",
+        "monthly_property_management",
+        "monthly_maintenance_reserve",
+    ],
+)
+def test_zero_required_expenses_remain_incomplete(field):
+    expenses = ExpenseLineItems(
+        annual_property_taxes=3000,
+        annual_insurance=1200,
+        monthly_property_management=150,
+        monthly_maintenance_reserve=125,
+    )
+    setattr(expenses, field, 0)
+    deal = DealProfile(expense_line_items=expenses)
+
+    assert field in get_missing_fields_for_step("expenses", deal)
+
+
 @pytest.mark.parametrize("cash_flow, dscr", [(None, 1.5), (500, None)])
 def test_classify_verdict_with_unavailable_metric_is_incomplete(cash_flow, dscr):
     status, reasons = classify_verdict(cash_flow, dscr)
