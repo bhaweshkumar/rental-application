@@ -82,6 +82,21 @@ def test_rejects_absolute_and_backslash_paths(tmp_path: Path) -> None:
     assert any("invalid" in error.lower() for error in backslash)
 
 
+def test_rejects_artifact_symlink_outside_repository(tmp_path: Path) -> None:
+    spec, _ = make_repo(tmp_path)
+    outside_spec = tmp_path.parent / "outside-spec.md"
+    outside_spec.write_text("# Outside\n")
+    spec.unlink()
+    spec.symlink_to(outside_spec)
+
+    errors = validate_body(
+        body("yes", "_spec/sample.md", "_plan/sample.md", ""),
+        tmp_path,
+    )
+
+    assert any("outside the repository" in error for error in errors)
+
+
 def test_accepts_non_behavior_change_with_reason(tmp_path: Path) -> None:
     errors = validate_body(
         body("no", "N/A", "N/A", "Documentation-only change."),
