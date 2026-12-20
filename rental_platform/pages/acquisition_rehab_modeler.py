@@ -40,27 +40,40 @@ def show_acquisition_rehab_modeler() -> None:
         contingency_pct = st.slider("Contingency (%)", 0, 30, acq.contingency_pct, 5,
             help="Buffer added to base rehab cost for unexpected expenses.")
 
-        base_cost, contingency_amt, total_budget = calculate_rehab_costs(
-            prop.sq_ft, rehab_level, contingency_pct
-        )
+        try:
+            rehab_costs = calculate_rehab_costs(
+                prop.sq_ft, rehab_level, contingency_pct
+            )
+        except ValueError as exc:
+            rehab_costs = None
+            st.error(f"Invalid rehab inputs: {exc}")
+        else:
+            if rehab_costs is None:
+                st.warning("Rehab estimate unavailable. Check the property square footage.")
 
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Base Rehab Cost", f"${base_cost:,.0f}")
-        c2.metric("Contingency", f"${contingency_amt:,.0f}")
-        c3.metric("Total Rehab Budget", f"${total_budget:,.0f}")
+        base_cost = total_budget = None
+        if rehab_costs is not None:
+            base_cost, contingency_amt, total_budget = rehab_costs
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Base Rehab Cost", f"${base_cost:,.0f}")
+            c2.metric("Contingency", f"${contingency_amt:,.0f}")
+            c3.metric("Total Rehab Budget", f"${total_budget:,.0f}")
 
     with st.container(border=True):
         st.subheader("BRRRR Analysis")
         refi_ltv = st.slider("Refi LTV (%)", 50, 80, 75, 5,
             help="Expected LTV on the cash-out refinance after rehab.")
 
-        brrrr = calculate_brrrr_metrics(purchase_price, total_budget, arv, refi_ltv)
-        b1, b2, b3, b4 = st.columns(4)
-        b1.metric("All-In Cost", f"${brrrr.all_in_cost:,.0f}")
-        b2.metric("Equity Captured", f"${brrrr.equity_capture:,.0f}")
-        b3.metric("Refi Loan Amount", f"${brrrr.refi_loan_amount:,.0f}")
-        b4.metric("Cash Out", f"${brrrr.cash_out_proceeds:,.0f}",
-            delta="Positive = money back" if brrrr.cash_out_proceeds > 0 else "Negative = money left in")
+        if total_budget is None:
+            st.info("BRRRR analysis unavailable without a rehab estimate.")
+        else:
+            brrrr = calculate_brrrr_metrics(purchase_price, total_budget, arv, refi_ltv)
+            b1, b2, b3, b4 = st.columns(4)
+            b1.metric("All-In Cost", f"${brrrr.all_in_cost:,.0f}")
+            b2.metric("Equity Captured", f"${brrrr.equity_capture:,.0f}")
+            b3.metric("Refi Loan Amount", f"${brrrr.refi_loan_amount:,.0f}")
+            b4.metric("Cash Out", f"${brrrr.cash_out_proceeds:,.0f}",
+                delta="Positive = money back" if brrrr.cash_out_proceeds > 0 else "Negative = money left in")
 
     # Persist to canonical profile
     acq.purchase_price = purchase_price
@@ -73,5 +86,6 @@ def show_acquisition_rehab_modeler() -> None:
     refresh_deal_calculations(deal_profile)
     mark_profile_mutated()
 
-    st.success("Acquisition & Rehab model updated.")
+    if rehab_costs is not None:
+        st.success("Acquisition & Rehab model updated.")
     st.info("Next, proceed to **Capital Markets** to model your financing.")
