@@ -500,7 +500,9 @@ def test_refresh_unknown_purchase_price_clears_purchase_dependent_outputs(financ
 
     assert deal.acquisition_details.purchase_price == purchase_price
     capital = deal.capital_markets_details
-    assert capital.down_payment == capital.loan_amount == capital.closing_costs == 0
+    expected_down_payment = 50000 if financing_mode == "Down Payment $" else 0
+    assert capital.down_payment == expected_down_payment
+    assert capital.loan_amount == capital.closing_costs == 0
     assert capital.monthly_payment == capital.annual_debt_service == 0
     assert deal.verdict_outputs.cap_rate is None
     assert deal.underwriting_outputs.cap_rate_purchase is None
@@ -512,6 +514,29 @@ def test_refresh_unknown_purchase_price_clears_purchase_dependent_outputs(financ
     assert deal.underwriting_outputs.total_cash_invested is None
     assert deal.underwriting_outputs.cash_on_cash_return is None
     assert deal.verdict_outputs.verdict_status != "Pass"
+
+
+@pytest.mark.parametrize("purchase_price", [None, 0, -1])
+def test_refresh_restores_investor_down_payment_after_unknown_purchase(purchase_price):
+    deal = DealProfile()
+    deal.other_details["wizard_financing_mode"] = "Down Payment $"
+    deal.acquisition_details.purchase_price = 250000
+    deal.capital_markets_details.down_payment = 50000
+    refresh_deal_calculations(deal)
+
+    deal.acquisition_details.purchase_price = purchase_price
+    refresh_deal_calculations(deal)
+    refresh_deal_calculations(deal)
+    assert deal.capital_markets_details.down_payment == 50000
+
+    deal.acquisition_details.purchase_price = 300000
+    refresh_deal_calculations(deal)
+
+    assert deal.capital_markets_details.down_payment == 50000
+    assert deal.capital_markets_details.loan_amount == 250000
+    assert deal.capital_markets_details.ltv_pct == 83
+    assert deal.capital_markets_details.monthly_payment > 0
+    assert deal.verdict_outputs.total_cash_required is not None
 
 
 @pytest.mark.parametrize("purchase_price", [None, 0, -1])

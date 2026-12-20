@@ -381,7 +381,8 @@ def refresh_deal_calculations(deal: DealProfile) -> None:
 
     if purchase_price <= 0:
         capital.loan_amount = 0.0
-        capital.down_payment = 0.0
+        if financing_mode != "Down Payment $":
+            capital.down_payment = 0.0
         capital.closing_costs = 0.0
         capital.monthly_payment = 0.0
         capital.annual_debt_service = 0.0
