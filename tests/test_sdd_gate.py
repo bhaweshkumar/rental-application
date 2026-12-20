@@ -1,0 +1,108 @@
+from pathlib import Path
+
+from scripts.sdd_gate import validate_body
+
+
+def make_repo(root: Path) -> tuple[Path, Path]:
+    spec = root / "_spec" / "sample.md"
+    plan = root / "_plan" / "sample.md"
+    spec.parent.mkdir()
+    plan.parent.mkdir()
+    spec.write_text("# Spec\n")
+    plan.write_text("# Plan\n")
+    return spec, plan
+
+
+def body(behavior: str, spec: str, plan: str, reason: str) -> str:
+    return (
+        "## SDD\n"
+        f"- Product behavior change: {behavior}\n"
+        f"- Spec: {spec}\n"
+        f"- Plan: {plan}\n"
+        f"- Reason: {reason}\n"
+    )
+
+
+def test_accepts_behavior_change_with_existing_artifacts(tmp_path: Path) -> None:
+    make_repo(tmp_path)
+
+    errors = validate_body(
+        body("yes", "_spec/sample.md", "_plan/sample.md", ""),
+        tmp_path,
+    )
+
+    assert errors == []
+
+
+def test_rejects_behavior_change_without_spec_or_plan(tmp_path: Path) -> None:
+    errors = validate_body(body("yes", "", "", ""), tmp_path)
+
+    assert any("Spec" in error for error in errors)
+    assert any("Plan" in error for error in errors)
+
+
+def test_rejects_missing_artifact(tmp_path: Path) -> None:
+    errors = validate_body(
+        body("yes", "_spec/missing.md", "_plan/missing.md", ""),
+        tmp_path,
+    )
+
+    assert any("does not exist" in error for error in errors)
+
+
+def test_rejects_paths_outside_artifact_directories(tmp_path: Path) -> None:
+    errors = validate_body(
+        body("yes", "README.md", "_plan/sample.md", ""),
+        tmp_path,
+    )
+
+    assert any("_spec/" in error for error in errors)
+
+
+def test_rejects_path_traversal(tmp_path: Path) -> None:
+    errors = validate_body(
+        body("yes", "_spec/../README.md", "_plan/sample.md", ""),
+        tmp_path,
+    )
+
+    assert any("invalid" in error.lower() for error in errors)
+
+
+def test_rejects_absolute_and_backslash_paths(tmp_path: Path) -> None:
+    absolute = validate_body(
+        body("yes", str(tmp_path / "_spec" / "sample.md"), "_plan/sample.md", ""),
+        tmp_path,
+    )
+    backslash = validate_body(
+        body("yes", "_spec\\sample.md", "_plan/sample.md", ""),
+        tmp_path,
+    )
+
+    assert any("invalid" in error.lower() for error in absolute)
+    assert any("invalid" in error.lower() for error in backslash)
+
+
+def test_accepts_non_behavior_change_with_reason(tmp_path: Path) -> None:
+    errors = validate_body(
+        body("no", "N/A", "N/A", "Documentation-only change."),
+        tmp_path,
+    )
+
+    assert errors == []
+
+
+def test_rejects_non_behavior_change_without_reason(tmp_path: Path) -> None:
+    errors = validate_body(body("no", "N/A", "N/A", ""), tmp_path)
+
+    assert any("Reason" in error for error in errors)
+
+
+def test_rejects_missing_or_ambiguous_classification(tmp_path: Path) -> None:
+    missing = validate_body("## SDD\n- Spec: N/A\n", tmp_path)
+    duplicate = validate_body(
+        body("yes", "", "", "") + "- Product behavior change: no\n",
+        tmp_path,
+    )
+
+    assert any("Product behavior change" in error for error in missing)
+    assert any("Product behavior change" in error for error in duplicate)
