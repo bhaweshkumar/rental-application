@@ -7,15 +7,119 @@ from rental_platform.models import (
     ExpenseLineItems,
     PropertyDetails,
     VerdictInputs,
+    VersionedAssessment,
 )
 from rental_platform.services.verdict_service import (
     apply_verdict_to_underwriting_fields,
     calculate_annual_operating_expenses,
     classify_verdict,
+    evaluate_assessment,
     evaluate_deal_verdict,
     get_missing_fields_for_step,
     refresh_deal_calculations,
 )
+
+
+def test_versioned_assessment_preserves_unknown_and_explicit_zero():
+    assessment = VersionedAssessment(
+        purchase_price=250000,
+        monthly_rent=None,
+        monthly_expenses=0,
+    )
+
+    assert assessment.monthly_rent is None
+    assert assessment.monthly_expenses == 0
+
+
+def test_evaluate_assessment_normalizes_monthly_and_annual_expenses_without_double_counting():
+    monthly = VersionedAssessment(
+        purchase_price=250000,
+        monthly_rent=2500,
+        expense_mode="monthly_total",
+        monthly_expenses=900,
+        purchase_mode="cash",
+        closing_costs=7500,
+        rent_ready_repairs=5000,
+    )
+    annual = VersionedAssessment(
+        purchase_price=250000,
+        monthly_rent=2500,
+        expense_mode="annual_total",
+        annual_expenses=10800,
+        purchase_mode="cash",
+        closing_costs=7500,
+        rent_ready_repairs=5000,
+    )
+
+    assert evaluate_assessment(monthly).noi.value == pytest.approx(evaluate_assessment(annual).noi.value)
+    assert evaluate_assessment(monthly).noi.value is not None
+
+
+def test_evaluate_assessment_cash_purchase_makes_dscr_not_applicable():
+    assessment = VersionedAssessment(
+        purchase_price=250000,
+        monthly_rent=2500,
+        expense_mode="annual_total",
+        annual_expenses=10800,
+        purchase_mode="cash",
+        closing_costs=7500,
+        rent_ready_repairs=5000,
+    )
+
+    evaluation = evaluate_assessment(assessment)
+
+    assert evaluation.dscr.state == "not_applicable"
+    assert evaluation.dscr.value is None
+    assert evaluation.monthly_cash_flow.state == "available"
+
+
+def test_evaluate_assessment_keeps_missing_acquisition_costs_unavailable():
+    assessment = VersionedAssessment(
+        purchase_price=250000,
+        monthly_rent=2500,
+        expense_mode="annual_total",
+        annual_expenses=10800,
+        purchase_mode="cash",
+        closing_costs=None,
+        rent_ready_repairs=0,
+    )
+
+    evaluation = evaluate_assessment(assessment)
+
+    assert evaluation.total_cash_required.state == "unavailable"
+    assert evaluation.cash_on_cash.state == "unavailable"
+    assert "closing_costs" in evaluation.missing_fields
+
+
+@pytest.mark.parametrize(
+    "monthly_cash_flow, dscr, expected_status",
+    [
+        (100, 1.10, "pass"),
+        (500, 1.20, "investigate"),
+        (300, 1.50, "investigate"),
+    ],
+)
+def test_evaluate_assessment_editable_criteria_boundaries(
+    monthly_cash_flow, dscr, expected_status
+):
+    assessment = VersionedAssessment(
+        purchase_price=250000,
+        monthly_rent=2500,
+        expense_mode="annual_total",
+        annual_expenses=10800,
+        purchase_mode="financed",
+        down_payment=62500,
+        loan_amount=187500,
+        annual_interest_rate_pct=7.5,
+        term_years=30,
+        closing_costs=7500,
+        rent_ready_repairs=5000,
+        monthly_cash_flow_target=monthly_cash_flow,
+        dscr_target=dscr,
+    )
+    evaluation = evaluate_assessment(assessment)
+
+    assert evaluation.status == expected_status
 
 
 def _build_capital_details(purchase_price: float, ltv_pct: int, rate_pct: float, term_years: int, closing_costs_pct: int) -> CapitalMarketsDetails:

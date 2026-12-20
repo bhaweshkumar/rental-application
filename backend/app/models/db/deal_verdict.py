@@ -1,9 +1,9 @@
 """DealVerdict ORM model — immutable snapshot of a computed verdict."""
 import uuid
 from datetime import datetime
-from typing import Optional, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING
 
-from sqlmodel import Field, Relationship, SQLModel
+from sqlmodel import Column, Field, JSON, Relationship, SQLModel
 
 if TYPE_CHECKING:
     from .deal import Deal
@@ -33,6 +33,11 @@ class DealVerdict(SQLModel, table=True):
     cash_on_cash_return: float = Field(default=0.0)
     total_cash_required: float = Field(default=0.0)
     noi: float = Field(default=0.0)
+    decision_type: Optional[str] = Field(default=None, max_length=30)
+    assessment_revision: int = Field(default=1)
+    snapshot_payload: Optional[dict[str, Any]] = Field(default=None, sa_column=Column(JSON))
+    missing_fields: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    outdated: bool = Field(default=False, index=True)
 
     computed_at: datetime = Field(default_factory=datetime.utcnow)
 

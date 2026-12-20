@@ -45,6 +45,8 @@ class Deal(SQLModel, table=True):
 
     # Full DealProfile payload serialised to JSON
     deal_data: Optional[dict[str, Any]] = Field(default=None, sa_column=Column(JSON))
+    revision: int = Field(default=1, ge=1)
+    archived: bool = Field(default=False, index=True)
 
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: Optional[datetime] = Field(default=None)
