@@ -25,6 +25,15 @@ This file is the shared project guide. `AGENTS.md` points here. Claude Code impo
 - Never add credentials or private API keys. Keep secrets in environment configuration and preserve the existing `.gitignore` protections.
 - Prefer small changes. Do not refactor unrelated code or add dependencies without need.
 
+## Spec-Driven Development
+
+- Read relevant `_requirements/`, `_spec/`, and `_plan/` artifacts before changing application behavior.
+- For behavior changes, write or update an approved spec with acceptance criteria before implementation, then create a plan traced to its requirement IDs.
+- For bug fixes that match existing specified behavior, cite the existing spec. If no spec update is needed, state the reason in the pull request.
+- Classify every pull request using the SDD section. Behavior changes require existing `_spec/` and `_plan/` paths; non-behavior changes require an exemption reason.
+- Use `_spec/templates/spec-template.md` and `_plan/templates/plan-template.md` for new artifacts.
+- The CI check validates declarations and paths, not behavioral intent. Reviewers verify classification. Repository administrators must mark the check required to block merges.
+
 ## Validation
 
 Run the smallest relevant test set first:

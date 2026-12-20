@@ -199,6 +199,14 @@ All business logic in `rental_platform/services/` and `backend/app/services/` ha
 - **DRY:** Common calculations and constants are centralized in `constants/` and `utils/`.
 - **YAGNI:** The simplest solution that satisfies the current specification is always preferred.
 
+### Spec-Driven Development
+
+- Record originating requests in `_requirements/`, approved behavior in `_spec/`, and implementation tasks in `_plan/`.
+- For behavior changes, approve a specification before writing a requirement-traced implementation plan.
+- Start new artifacts from [`_spec/templates/spec-template.md`](_spec/templates/spec-template.md) and [`_plan/templates/plan-template.md`](_plan/templates/plan-template.md).
+- Classify every pull request. Behavior changes need spec and plan paths; other changes need an exemption reason.
+- CI validates declarations and paths, not behavioral intent. Branch protection must require the `SDD evidence` check to block merges.
+
 ## AI Agent Setup
 
 The root `AGENTS.md` and `GEMINI.md` share the project instructions. `CLAUDE.md` imports `AGENTS.md`, and `.github/copilot-instructions.md` provides Copilot-specific entry guidance.
