@@ -285,3 +285,41 @@ def test_unrepresentable_irr_is_unavailable_without_losing_npv():
     assert result.net_present_value == 1e308
     assert result.irr_pct is None
     assert result.reasons
+
+
+@pytest.mark.parametrize(("initial_cash", "cash_flows"), [
+    (1e308, [1]),
+    (1e300, [1e-300, 1e-300]),
+])
+def test_irr_rounded_to_negative_one_is_unavailable(initial_cash, cash_flows):
+    result = calculate(
+        [projection(i + 1, 0, cf) for i, cf in enumerate(cash_flows)],
+        initial_cash=initial_cash,
+        discount=0,
+    )
+
+    assert result.net_present_value is not None
+    assert result.irr_pct is None
+    assert result.status == "unavailable"
+    assert "IRR is unavailable" in result.reasons
+
+
+def test_finite_irr_that_does_not_satisfy_cash_flow_equation_is_unavailable():
+    cash_flows = [-1e204, -1e31, -1e-42, 1e56, 2e205]
+    result = calculate(
+        [projection(i + 1, 0, cf) for i, cf in enumerate(cash_flows)],
+        initial_cash=1e64,
+        discount=0,
+    )
+
+    assert result.net_present_value is not None
+    assert result.irr_pct is None
+    assert result.status == "unavailable"
+    assert "IRR is unavailable" in result.reasons
+
+
+def test_representable_extreme_irr_remains_available():
+    result = calculate([projection(1, 0, 1e200)], initial_cash=1, discount=0)
+
+    assert result.irr_pct == pytest.approx(1e202)
+    assert result.status == "available"

@@ -122,6 +122,22 @@ def _is_finite_number(value: object) -> bool:
     )
 
 
+def _irr_satisfies_cash_flows(irr_pct: float, cash_flows: Sequence[float]) -> bool:
+    if not math.isfinite(irr_pct) or irr_pct <= -100:
+        return False
+
+    log_growth = math.log1p(irr_pct / 100)
+    terms = [
+        (math.log(abs(cf)) - year * log_growth, cf)
+        for year, cf in enumerate(cash_flows) if cf != 0
+    ]
+    max_log = max(term[0] for term in terms)
+    # Normalize discounted terms in log space to avoid overflow and underflow.
+    scaled = [math.copysign(math.exp(log_value - max_log), cf)
+              for log_value, cf in terms]
+    return abs(math.fsum(scaled)) <= 1e-8 * math.fsum(map(abs, scaled))
+
+
 def calculate_dcf(
     proforma_years: Sequence[ProformaYear],
     assumptions: DcfAssumptions,
@@ -232,7 +248,7 @@ def calculate_dcf(
                 irr_pct = float(npf.irr(cash_flows)) * 100
         except np.linalg.LinAlgError:
             irr_pct = math.nan
-        if math.isfinite(irr_pct):
+        if _irr_satisfies_cash_flows(irr_pct, cash_flows):
             result.irr_pct = irr_pct
         else:
             result.reasons.append("IRR is unavailable")
