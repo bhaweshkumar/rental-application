@@ -1,4 +1,5 @@
 """Profit First cash allocation service."""
+from decimal import Decimal
 from math import isfinite
 from typing import Optional
 
@@ -18,17 +19,19 @@ def _validate_taps(taps: ProfitFirstInputs) -> None:
     for field in _TAP_FIELDS:
         value = getattr(taps, field)
         if (
-            not isinstance(value, (int, float))
-            or not isfinite(value)
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
             or not 0 <= value <= 100
+            or not isfinite(value)
         ):
             raise ValueError(f"{field} must be between 0 and 100 inclusive.")
         percentages.append(value)
 
-    if sum(percentages) != 100:
+    total = sum(Decimal(str(value)) for value in percentages)
+    if total != 100:
         raise ValueError(
             f"{', '.join(_TAP_FIELDS)} must total exactly 100% "
-            f"(current total: {sum(percentages)}%)."
+            f"(current total: {total}%)."
         )
 
 

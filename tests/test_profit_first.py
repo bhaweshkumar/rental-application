@@ -78,6 +78,21 @@ def test_rejects_taps_outside_zero_to_100_with_field_specific_error(field, value
         )
 
 
+@pytest.mark.parametrize("field", [
+    "profit_tap_pct", "owners_pay_tap_pct", "tax_tap_pct", "opex_tap_pct",
+])
+@pytest.mark.parametrize("value", [True, False])
+def test_rejects_boolean_taps(field, value):
+    taps = _taps()
+    setattr(taps, field, value)
+    if field == "opex_tap_pct":
+        taps.profit_tap_pct = 100 - taps.owners_pay_tap_pct - taps.tax_tap_pct - value
+    else:
+        taps.opex_tap_pct = 100 - taps.profit_tap_pct - taps.owners_pay_tap_pct - taps.tax_tap_pct
+    with pytest.raises(ValueError, match=field):
+        calculate_profit_first_allocations(60_000, taps)
+
+
 @pytest.mark.parametrize(
     "taps",
     [
@@ -96,6 +111,11 @@ def test_accepts_tap_boundaries_when_total_is_100(taps):
             result.opex_allocation,
         )
     ) == 60_000
+
+
+def test_accepts_decimal_taps_that_total_exactly_100():
+    taps = _taps(profit=10.98, owners_pay=1.47, tax=1.12, opex=86.43)
+    assert calculate_profit_first_allocations(60_000, taps).opex_allocation == pytest.approx(51_858)
 
 
 def test_unknown_gross_income_makes_all_allocation_guidance_unavailable():
