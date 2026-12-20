@@ -133,8 +133,10 @@ def _calculate_metrics(record: dict) -> dict[str, Optional[float]]:
         noi = effective_gross_income - annual_operating_expenses
 
     monthly_cash_flow = None
-    if noi is not None and annual_debt_service is not None and annual_debt_service >= 0:
-        # Match the saved DealProfile verdict formula for cash and financed deals.
+    if (
+        purchase_price is not None and purchase_price > 0
+        and noi is not None and annual_debt_service is not None and annual_debt_service >= 0
+    ):
         monthly_cash_flow = (noi - annual_debt_service) / 12
 
     cap_rate = (
@@ -144,7 +146,9 @@ def _calculate_metrics(record: dict) -> dict[str, Optional[float]]:
     )
     dscr = (
         noi / annual_debt_service
-        if noi is not None
+        if purchase_price is not None
+        and purchase_price > 0
+        and noi is not None
         and annual_debt_service is not None
         and annual_debt_service > 0
         else None

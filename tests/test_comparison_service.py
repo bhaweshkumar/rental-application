@@ -106,6 +106,21 @@ def test_explicit_zero_rent_is_known_but_zero_debt_does_not_define_dscr(tmp_path
     assert row.metrics["dscr"] is None
 
 
+def test_dscr_ranking_excludes_cash_purchase_with_zero_debt(tmp_path):
+    cash = _saved_deal("cash")
+    cash["capital_markets_details"]["annual_debt_service"] = 0
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(json.dumps([cash, _saved_deal()]), encoding="utf-8")
+
+    ranked = rank_comparisons(load_saved_comparisons(filepath).rows, "dscr")
+
+    assert [(row.deal_id, row.rank) for row in ranked] == [
+        ("complete", 1), ("cash", None)
+    ]
+    assert ranked[0].metrics["dscr"] == pytest.approx(1.3)
+    assert ranked[1].metrics["dscr"] is None
+
+
 @pytest.mark.parametrize(
     ("debt_service", "expected_cash_flow"),
     [(0, 1300), (-1, None), (None, None)],
@@ -186,6 +201,26 @@ def test_oversized_numeric_input_is_unknown_without_blocking_other_deals(tmp_pat
     assert result.rows[0].metrics["equity_capture"] is None
     assert result.rows[0].metrics["cap_rate"] is None
     assert result.rows[1].metrics["all_in_cost"] == pytest.approx(220000)
+
+
+@pytest.mark.parametrize("purchase_price", [None, 0, -1])
+@pytest.mark.parametrize("debt_service", [0, 12000])
+def test_invalid_purchase_price_excludes_all_purchase_dependent_metrics_from_ranking(
+    tmp_path, purchase_price, debt_service
+):
+    invalid = _saved_deal("invalid")
+    invalid["acquisition_details"]["purchase_price"] = purchase_price
+    invalid["capital_markets_details"]["annual_debt_service"] = debt_service
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(json.dumps([invalid, _saved_deal()]), encoding="utf-8")
+
+    rows = load_saved_comparisons(filepath).rows
+    for metric in ("all_in_cost", "equity_capture", "monthly_cash_flow", "cap_rate", "dscr"):
+        ranked = rank_comparisons(rows, metric)
+        assert [(row.deal_id, row.rank) for row in ranked] == [
+            ("complete", 1), ("invalid", None)
+        ]
+        assert ranked[1].metrics[metric] is None
 
 
 @pytest.mark.parametrize("asset_type", [[], {}, 42, None])
