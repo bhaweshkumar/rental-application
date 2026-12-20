@@ -41,6 +41,35 @@ def test_missing_or_invalid_rehab_does_not_render_stale_brrrr(sq_ft, message):
     assert _metrics(at)["All-In Cost"] == "$273,000"
 
 
+def test_unknown_square_footage_is_shown_as_unavailable():
+    deal = DealProfile()
+    deal.property_details.sq_ft = None
+
+    at = _page(deal).run()
+
+    assert not at.exception
+    assert any("Unknown sq ft" in item.value for item in at.caption)
+    assert deal.property_details.sq_ft is None
+    assert "Total Rehab Budget" not in _metrics(at)
+    assert "All-In Cost" not in _metrics(at)
+    assert deal.acquisition_details.total_rehab_budget is None
+
+
+def test_unknown_rehab_level_is_not_replaced_with_a_default():
+    deal = DealProfile()
+    deal.acquisition_details.rehab_level = "Unrecognized rehab"
+
+    at = _page(deal).run()
+
+    assert not at.exception
+    assert at.selectbox(key="acquisition_rehab_level").value is None
+    assert any("Unknown rehab level" in item.value for item in at.caption)
+    assert "Total Rehab Budget" not in _metrics(at)
+    assert "All-In Cost" not in _metrics(at)
+    assert deal.acquisition_details.rehab_level == "Unrecognized rehab"
+    assert deal.acquisition_details.total_rehab_budget is None
+
+
 def test_explicit_zero_rehab_remains_a_valid_estimate():
     deal = DealProfile()
     deal.acquisition_details.rehab_level = "None"
@@ -162,7 +191,7 @@ def test_acquisition_widgets_have_stable_keys_and_explicit_units():
     ("arv", "cash_out", "delta"),
     [(500000, "$102,000", "Positive = money back"),
      (350000, "$-10,500", "Negative = money left in"),
-     (364000, "$0", "Negative = money left in")],
+     (364000, "$0", None)],
 )
 def test_known_cash_out_values_keep_existing_display(arv, cash_out, delta):
     deal = DealProfile()
@@ -172,7 +201,7 @@ def test_known_cash_out_values_keep_existing_display(arv, cash_out, delta):
     assert not at.exception
     metric = next(metric for metric in at.metric if metric.label == "Cash Out")
     assert metric.value == cash_out
-    assert metric.delta == delta
+    assert metric.delta == (delta or "")
 
 
 if __name__ == "__main__":

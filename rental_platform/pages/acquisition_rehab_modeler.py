@@ -6,7 +6,6 @@ from rental_platform.services.rehab_service import calculate_rehab_costs
 from rental_platform.services.brrrr_service import calculate_brrrr_metrics
 from rental_platform.services.verdict_service import refresh_deal_calculations
 from rental_platform.session import mark_profile_mutated
-from rental_platform.utils import get_safe_index
 
 
 REHAB_LEVEL_OPTIONS = list(REHAB_COSTS_PER_SQFT.keys())
@@ -43,15 +42,26 @@ def show_acquisition_rehab_modeler() -> None:
 
     with st.container(border=True):
         st.subheader("Rehab Estimation")
-        rehab_level = st.selectbox("Rehab Level", options=REHAB_LEVEL_OPTIONS,
-            index=get_safe_index(REHAB_LEVEL_OPTIONS, acq.rehab_level),
+        rehab_level_options = [None, *REHAB_LEVEL_OPTIONS]
+        rehab_level_index = (
+            REHAB_LEVEL_OPTIONS.index(acq.rehab_level) + 1
+            if acq.rehab_level in REHAB_LEVEL_OPTIONS else 0
+        )
+        rehab_level = st.selectbox("Rehab Level", options=rehab_level_options,
+            index=rehab_level_index,
+            format_func=lambda value: "Unknown" if value is None else value,
             key="acquisition_rehab_level")
         contingency_pct = st.slider("Contingency (%)", 0, 30, acq.contingency_pct, 5,
             help="Buffer added to base rehab cost for unexpected expenses.",
             key="acquisition_contingency_pct")
-        rehab_rate = REHAB_COSTS_PER_SQFT[rehab_level]
+        rehab_rate = REHAB_COSTS_PER_SQFT.get(rehab_level)
+        sqft_label = f"{prop.sq_ft:,}" if prop.sq_ft is not None else "Unknown"
+        rehab_rate_label = (
+            f"${rehab_rate:,.0f}/sq ft"
+            if rehab_rate is not None else "Unknown rehab level"
+        )
         st.caption(
-            f"Estimate uses {prop.sq_ft:,} sq ft at ${rehab_rate:,.0f}/sq ft."
+            f"Estimate uses {sqft_label} sq ft at {rehab_rate_label}."
         )
 
         try:
@@ -63,7 +73,9 @@ def show_acquisition_rehab_modeler() -> None:
             st.error(f"Invalid rehab inputs: {exc}")
         else:
             if rehab_costs is None:
-                st.warning("Rehab estimate unavailable. Check the property square footage.")
+                st.warning(
+                    "Rehab estimate unavailable. Check the square footage and rehab level."
+                )
 
         base_cost = total_budget = None
         if rehab_costs is not None:
@@ -94,18 +106,23 @@ def show_acquisition_rehab_modeler() -> None:
                 cash_out = brrrr.cash_out_proceeds
                 delta = None
                 if cash_out is not None:
-                    delta = "Positive = money back" if cash_out > 0 else "Negative = money left in"
+                    if cash_out > 0:
+                        delta = "Positive = money back"
+                    elif cash_out < 0:
+                        delta = "Negative = money left in"
                 b4.metric("Cash Out", _format_metric(cash_out), delta=delta)
 
     # Persist to canonical profile
     acq.purchase_price = purchase_price
     acq.arv = arv
-    acq.rehab_level = rehab_level
-    acq.rehab_cost_per_sqft = float(REHAB_COSTS_PER_SQFT.get(rehab_level, 0))
+    if rehab_level is not None:
+        acq.rehab_level = rehab_level
+        acq.rehab_cost_per_sqft = float(REHAB_COSTS_PER_SQFT[rehab_level])
     acq.base_rehab_cost = base_cost
     acq.contingency_pct = contingency_pct
     acq.total_rehab_budget = total_budget
-    refresh_deal_calculations(deal_profile)
+    if prop.sq_ft is not None:
+        refresh_deal_calculations(deal_profile)
     mark_profile_mutated()
 
     if rehab_costs is not None:
