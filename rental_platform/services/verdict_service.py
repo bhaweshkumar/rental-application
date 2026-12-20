@@ -39,9 +39,11 @@ _EXPENSE_FIELDS = (
 def _is_valid_expense_amount(value) -> bool:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
-    if isinstance(value, float) and not isfinite(value):
+    try:
+        amount = float(value)
+    except OverflowError:
         return False
-    return value >= 0
+    return isfinite(amount) and amount >= 0
 
 
 def calculate_annual_operating_expenses(expenses: ExpenseLineItems) -> float:
@@ -111,7 +113,7 @@ def evaluate_assessment(assessment: VersionedAssessment) -> VersionedEvaluation:
         if not _is_valid_expense_amount(assessment.monthly_expenses):
             missing.append("monthly_expenses")
         else:
-            annualized = assessment.monthly_expenses * 12
+            annualized = float(assessment.monthly_expenses) * 12
             if _is_valid_expense_amount(annualized):
                 annual_expenses = annualized
             else:
@@ -120,7 +122,7 @@ def evaluate_assessment(assessment: VersionedAssessment) -> VersionedEvaluation:
         if not _is_valid_expense_amount(assessment.annual_expenses):
             missing.append("annual_expenses")
         else:
-            annual_expenses = assessment.annual_expenses
+            annual_expenses = float(assessment.annual_expenses)
     elif assessment.expense_mode == "itemized":
         if assessment.expense_items is None:
             missing.append("expense_items")

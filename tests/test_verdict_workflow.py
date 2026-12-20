@@ -76,7 +76,10 @@ def test_evaluate_assessment_normalizes_monthly_and_annual_expenses_without_doub
     ("mode", "field"),
     [("monthly_total", "monthly_expenses"), ("annual_total", "annual_expenses")],
 )
-@pytest.mark.parametrize("value", [None, -1, True, "100", float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize(
+    "value",
+    [None, -1, True, "100", float("nan"), float("inf"), float("-inf"), 10**400, -(10**400)],
+)
 def test_invalid_total_expense_marks_dependent_results_unavailable(mode, field, value):
     assessment = VersionedAssessment(
         purchase_price=250_000,
@@ -124,6 +127,31 @@ def test_overflowing_monthly_expense_marks_dependent_results_unavailable():
     evaluation = evaluate_assessment(assessment)
     assert "monthly_expenses" in evaluation.missing_fields
     assert evaluation.noi.state == "unavailable"
+
+
+def test_monthly_integer_expense_that_overflows_when_annualized_is_unavailable():
+    assessment = VersionedAssessment(
+        purchase_price=250_000, monthly_rent=2_500, expense_mode="monthly_total",
+        monthly_expenses=10**308, purchase_mode="cash", closing_costs=0, rent_ready_repairs=0,
+    )
+    evaluation = evaluate_assessment(assessment)
+    assert "monthly_expenses" in evaluation.missing_fields
+    assert evaluation.noi.state == "unavailable"
+
+
+@pytest.mark.parametrize(
+    ("mode", "field"),
+    [("monthly_total", "monthly_expenses"), ("annual_total", "annual_expenses")],
+)
+def test_large_representable_integer_total_expense_remains_available(mode, field):
+    assessment = VersionedAssessment(
+        purchase_price=250_000, monthly_rent=2_500, expense_mode=mode,
+        purchase_mode="cash", closing_costs=0, rent_ready_repairs=0,
+    )
+    setattr(assessment, field, 10**307)
+    evaluation = evaluate_assessment(assessment)
+    assert field not in evaluation.missing_fields
+    assert evaluation.noi.state == "available"
 
 
 def test_evaluate_assessment_cash_purchase_makes_dscr_not_applicable():
@@ -230,7 +258,7 @@ def test_calculate_annual_operating_expenses_from_line_items():
 
 @pytest.mark.parametrize(
     "value",
-    [None, True, "100", float("nan"), float("inf"), float("-inf")],
+    [None, True, "100", float("nan"), float("inf"), float("-inf"), 10**400, -(10**400)],
 )
 @pytest.mark.parametrize(
     "field",
@@ -262,7 +290,7 @@ def test_invalid_expense_amounts_are_missing_and_not_summed(field, value):
         calculate_annual_operating_expenses(expenses)
 
 
-@pytest.mark.parametrize("value", [None, -1, True, "100", float("nan"), float("inf")])
+@pytest.mark.parametrize("value", [None, -1, True, "100", float("nan"), float("inf"), 10**400])
 def test_invalid_itemized_assessment_marks_expenses_and_dependent_values_unavailable(value):
     expenses = ExpenseLineItems(annual_insurance=value, monthly_hoa=-1)
     assessment = VersionedAssessment(
@@ -283,7 +311,7 @@ def test_invalid_itemized_assessment_marks_expenses_and_dependent_values_unavail
         assert metric.value is None
 
 
-@pytest.mark.parametrize("value", [None, -1, True, "100", float("nan"), float("inf")])
+@pytest.mark.parametrize("value", [None, -1, True, "100", float("nan"), float("inf"), 10**400])
 def test_invalid_expenses_clear_verdict_and_refreshed_underwriting(value):
     deal = DealProfile()
     deal.acquisition_details.purchase_price = 250000
