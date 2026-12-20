@@ -106,3 +106,10 @@ def test_rejects_missing_or_ambiguous_classification(tmp_path: Path) -> None:
 
     assert any("Product behavior change" in error for error in missing)
     assert any("Product behavior change" in error for error in duplicate)
+
+
+def test_pr_template_contains_required_fields() -> None:
+    template = Path(".github/pull_request_template.md").read_text()
+
+    for label in ("Product behavior change", "Spec", "Plan", "Reason"):
+        assert f"- {label}:" in template
