@@ -1,4 +1,7 @@
 """Proforma Generator page."""
+import math
+from numbers import Real
+
 import streamlit as st
 import pandas as pd
 from dataclasses import asdict
@@ -41,6 +44,25 @@ def show_proforma_generator() -> None:
         expense_growth_pct=expense_growth_pct,
     )
     mark_profile_mutated()
+
+    for field, value, maximum in (
+        ("monthly rent", inputs.monthly_gross_rent, None),
+        ("vacancy percentage", inputs.vacancy_pct, 100),
+        ("operating expense percentage", inputs.opex_pct, None),
+    ):
+        try:
+            valid = (
+                not isinstance(value, bool)
+                and isinstance(value, Real)
+                and math.isfinite(value)
+                and value >= 0
+                and (maximum is None or value <= maximum)
+            )
+        except OverflowError:
+            valid = False
+        if not valid:
+            st.warning(f"Proforma unavailable: check the {field}.")
+            return
 
     initial_gross_rent = inputs.monthly_gross_rent * 12
     egi_y1 = initial_gross_rent * (1 - (inputs.vacancy_pct / 100.0))
