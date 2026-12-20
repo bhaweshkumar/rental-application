@@ -115,6 +115,24 @@ def test_financing_on_change_commits_to_profile_immediately():
     )
 
 
+def test_refinance_seed_waits_for_explicit_acquisition_costs():
+    at = _setup()
+    _nav(at, "expenses")
+    deal = _profile(at)
+    assert deal.verdict_inputs.rent_ready_repairs is None
+    assert deal.refinance_assumptions.initial_cash_invested is None
+    at.number_input(key=draft_key("rent_ready_repairs")).set_value(0.0).run()
+    assert deal.verdict_inputs.rent_ready_repairs == 0
+    assert deal.refinance_assumptions.initial_cash_invested is None
+    _nav(at, "financing")
+    at.slider(key=draft_key("closing_costs_pct")).set_value(0).run()
+    assert not at.exception
+    assert deal.capital_markets_details.closing_costs_explicit
+    assert deal.verdict_inputs.rent_ready_repairs == 0
+    assert deal.capital_markets_details.closing_costs == 0
+    assert deal.refinance_assumptions.initial_cash_invested == deal.verdict_outputs.total_cash_required
+
+
 def test_expenses_on_change_commits_to_profile_immediately():
     at = _setup()
     _nav(at, "expenses")

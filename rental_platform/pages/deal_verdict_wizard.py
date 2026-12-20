@@ -178,7 +178,10 @@ def _seed_draft_values(deal_profile) -> Dict[str, object]:
         "monthly_maintenance_reserve": coerce_float(exp.monthly_maintenance_reserve, minimum=0.0),
         "monthly_owner_paid_utilities": coerce_float(exp.monthly_owner_paid_utilities, minimum=0.0),
         "monthly_other_expenses": coerce_float(exp.monthly_other_expenses, minimum=0.0),
-        "rent_ready_repairs": coerce_float(vi.rent_ready_repairs, minimum=0.0),
+        "rent_ready_repairs": (
+            coerce_float(vi.rent_ready_repairs, minimum=0.0)
+            if vi.rent_ready_repairs is not None else None
+        ),
     }
 
 
@@ -238,7 +241,7 @@ def _write_field_to_profile(field_name: str, deal_profile) -> None:
     elif field_name == "vacancy_pct":
         vi.vacancy_pct = coerce_float(v, minimum=0.0, maximum=100.0)
     elif field_name == "rent_ready_repairs":
-        vi.rent_ready_repairs = coerce_float(v, minimum=0.0)
+        vi.rent_ready_repairs = coerce_float(v, minimum=0.0) if v is not None else None
     elif field_name == "wizard_financing_mode":
         deal_profile.other_details["wizard_financing_mode"] = v
     elif field_name == "loan_type":
@@ -279,6 +282,8 @@ def _on_field_change(field_name: str) -> None:
     """
     deal_profile = st.session_state["deal_profile"]
     _write_field_to_profile(field_name, deal_profile)
+    if field_name == "closing_costs_pct":
+        deal_profile.capital_markets_details.closing_costs_explicit = True
     if field_name == "vacancy_pct":
         from rental_platform.services.market_service import set_vacancy_override
         set_vacancy_override(deal_profile, deal_profile.verdict_inputs.vacancy_pct)
@@ -295,6 +300,12 @@ def _sync_draft_to_profile(deal_profile) -> None:
     secondary — it catches any edge case where on_change did not fire.
     """
     for field_name in _seed_draft_values(deal_profile):
+        if (
+            field_name == "rent_ready_repairs"
+            and st.session_state.get(draft_key(field_name)) is None
+            and deal_profile.verdict_inputs.rent_ready_repairs is not None
+        ):
+            continue
         _write_field_to_profile(field_name, deal_profile)
 
 

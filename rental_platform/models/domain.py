@@ -5,7 +5,7 @@ All application code should import from this module (or from rental_platform.mod
 Do NOT import from src.logic.models, src.shared.models, or the root models.py.
 """
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional
 
 
@@ -69,9 +69,10 @@ class CapitalMarketsDetails:
     closing_costs_pct: int = 3
     loan_amount: float = 0.0
     down_payment: float = 0.0
-    closing_costs: float = 0.0
+    closing_costs: Optional[float] = None
     monthly_payment: float = 0.0
     annual_debt_service: float = 0.0
+    closing_costs_explicit: bool = False
 
 
 @dataclass
@@ -106,7 +107,7 @@ class VerdictInputs:
     monthly_rent: float = 0.0
     monthly_other_income: float = 0.0
     vacancy_pct: float = 5.0
-    rent_ready_repairs: float = 0.0
+    rent_ready_repairs: Optional[float] = None
 
 
 @dataclass
@@ -118,7 +119,7 @@ class VerdictOutputs:
     dscr: Optional[float] = 0.0
     cap_rate: Optional[float] = 0.0
     cash_on_cash_return: Optional[float] = 0.0
-    total_cash_required: Optional[float] = 0.0
+    total_cash_required: Optional[float] = None
     verdict_status: str = "Fail"
     verdict_reasons: List[str] = field(default_factory=list)
 
@@ -214,10 +215,35 @@ class DcfOutputs:
 
 
 @dataclass
+class RefinanceAssumptions:
+    arv: Optional[float] = None
+    refinance_ltv_pct: Optional[float] = None
+    refinance_interest_rate_pct: Optional[float] = None
+    stabilization_months: Optional[int] = None
+    original_loan_payoff: Optional[float] = None
+    closing_costs: Optional[float] = None
+    initial_cash_invested: Optional[float] = None
+    initial_cash_invested_explicit: bool = True
+
+
+@dataclass
+class RefinanceOutputs:
+    new_loan_amount: Optional[float] = None
+    cash_pulled_out: Optional[float] = None
+    capital_remaining: Optional[float] = None
+    new_loan_state: str = "unavailable"
+    cash_pulled_out_state: str = "unavailable"
+    capital_remaining_state: str = "unavailable"
+    capital_remaining_status: Optional[str] = None
+    status: str = "unavailable"
+    reasons: List[str] = field(default_factory=list)
+
+
+@dataclass
 class TaxOptimizationInputs:
     enable_cost_segregation: bool = False
-    cost_seg_5_year_pct: int = 15
-    cost_seg_15_year_pct: int = 10
+    cost_seg_5_year_pct: Optional[float] = 15
+    cost_seg_15_year_pct: Optional[float] = 10
 
 
 @dataclass
@@ -263,6 +289,48 @@ class DealProfile:
     profit_first_outputs: ProfitFirstOutputs = field(default_factory=ProfitFirstOutputs)
     other_details: Dict[str, Any] = field(default_factory=dict)
     market_assumptions: Optional["MarketAssumptions"] = None
+
+    @property
+    def refinance_assumptions(self) -> RefinanceAssumptions:
+        stored = self.other_details.get("refinance_assumptions")
+        if isinstance(stored, RefinanceAssumptions):
+            assumptions = RefinanceAssumptions(**asdict(stored))
+        elif isinstance(stored, dict):
+            assumptions = RefinanceAssumptions(
+                **{"initial_cash_invested_explicit": False, **stored}
+            )
+        else:
+            assumptions = RefinanceAssumptions(
+                arv=self.acquisition_details.arv,
+                refinance_ltv_pct=self.acquisition_details.refi_ltv_pct,
+                initial_cash_invested_explicit=False,
+            )
+        if not assumptions.initial_cash_invested_explicit:
+            assumptions.initial_cash_invested = (
+                self.verdict_outputs.total_cash_required
+                if self.capital_markets_details.closing_costs_explicit
+                and self.capital_markets_details.closing_costs is not None
+                and self.verdict_inputs.rent_ready_repairs is not None
+                else None
+            )
+        return assumptions
+
+    @refinance_assumptions.setter
+    def refinance_assumptions(self, value: RefinanceAssumptions) -> None:
+        self.other_details["refinance_assumptions"] = asdict(value)
+
+    @property
+    def refinance_outputs(self) -> RefinanceOutputs:
+        stored = self.other_details.get("refinance_outputs")
+        if isinstance(stored, RefinanceOutputs):
+            return stored
+        if isinstance(stored, dict):
+            return RefinanceOutputs(**stored)
+        return RefinanceOutputs()
+
+    @refinance_outputs.setter
+    def refinance_outputs(self, value: RefinanceOutputs) -> None:
+        self.other_details["refinance_outputs"] = asdict(value)
 
     @property
     def dcf_assumptions(self) -> DcfAssumptions:

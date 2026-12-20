@@ -9,6 +9,10 @@ from rental_platform.utils import get_safe_index
 LOAN_TYPE_OPTIONS = ["DSCR", "Conventional", "FHA", "Creative"]
 
 
+def _confirm_closing_costs() -> None:
+    st.session_state["deal_profile"].capital_markets_details.closing_costs_explicit = True
+
+
 def show_capital_markets_simulator() -> None:
     st.header("Step 3: Capital Markets Simulator")
     st.markdown(
@@ -36,7 +40,10 @@ def show_capital_markets_simulator() -> None:
             value=float(cap.interest_rate_pct), step=0.125)
         term_years = st.selectbox("Loan Term (Years)", [30, 25, 20, 15],
             index=get_safe_index([30, 25, 20, 15], cap.term_years))
-        closing_costs_pct = st.slider("Closing Costs (%)", 0, 7, int(cap.closing_costs_pct), 1)
+        closing_costs_pct = st.slider(
+            "Closing Costs (%)", 0, 7, int(cap.closing_costs_pct), 1,
+            on_change=_confirm_closing_costs,
+        )
 
     loan_amount, down_payment, closing_costs = calculate_loan_details(
         purchase_price, ltv_pct, closing_costs_pct

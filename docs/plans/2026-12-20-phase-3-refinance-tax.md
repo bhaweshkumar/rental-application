@@ -10,6 +10,13 @@
 
 **Source Specification:** [Phase 3 Refinance and Tax specification](../specs/phase-3-refinance-tax-spec.md)
 
+**REQ-001–003 bug fix:** Track manual initial cash separately from a derived
+verdict total. Refresh the derived total whenever the verdict or acquisition
+evidence changes; preserve explicit entries, including zero. Existing stored
+assumptions without provenance are treated as derived because their source
+cannot be distinguished reliably; users must re-enter legacy manual amounts.
+Regression coverage: `tests/test_phase3_refinance_workflow.py`.
+
 ## File Map
 
 | Path | Responsibility | Action |
