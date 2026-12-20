@@ -23,8 +23,16 @@ def render_verdict_summary(deal_profile, *, title: str = "Deal Verdict") -> None
     metrics[1].metric("DSCR", f"{outputs.dscr:.2f}")
     cap_rate = f"{outputs.cap_rate:.2f}%" if outputs.cap_rate is not None else "Unavailable"
     metrics[2].metric("Cap Rate", cap_rate)
-    metrics[3].metric("Cash-on-Cash", f"{outputs.cash_on_cash_return:.2f}%")
-    metrics[4].metric("Cash Required", f"${outputs.total_cash_required:,.0f}")
+    cash_on_cash = (
+        f"{outputs.cash_on_cash_return:.2f}%"
+        if outputs.cash_on_cash_return is not None else "Unavailable"
+    )
+    cash_required = (
+        f"${outputs.total_cash_required:,.0f}"
+        if outputs.total_cash_required is not None else "Unavailable"
+    )
+    metrics[3].metric("Cash-on-Cash", cash_on_cash)
+    metrics[4].metric("Cash Required", cash_required)
 
     st.markdown("##### Why This Verdict")
     for reason in outputs.verdict_reasons:

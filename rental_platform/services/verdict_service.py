@@ -333,9 +333,9 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
     annual_operating_expenses = calculate_annual_operating_expenses(expenses)
     effective_gross_income = annual_gross_rent * (1 - (verdict_inputs.vacancy_pct / 100.0))
     noi = calculate_noi(annual_gross_rent, verdict_inputs.vacancy_pct, annual_operating_expenses)
-    if purchase_price is None:
-        total_cash_required = dscr = monthly_cash_flow = cash_on_cash_return = 0.0
-        cap_rate = None
+    if purchase_price is None or purchase_price <= 0:
+        dscr = monthly_cash_flow = 0.0
+        cap_rate = cash_on_cash_return = total_cash_required = None
     else:
         total_cash_required = calculate_total_cash_invested(
             capital.down_payment,
@@ -381,8 +381,7 @@ def refresh_deal_calculations(deal: DealProfile) -> None:
 
     if purchase_price <= 0:
         capital.loan_amount = 0.0
-        if deal.acquisition_details.purchase_price is None:
-            capital.down_payment = 0.0
+        capital.down_payment = 0.0
         capital.closing_costs = 0.0
         capital.monthly_payment = 0.0
         capital.annual_debt_service = 0.0

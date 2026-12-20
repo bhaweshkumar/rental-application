@@ -86,8 +86,8 @@ class UnderwritingOutputs:
     noi: float = 0.0
     cap_rate_purchase: Optional[float] = 0.0
     dscr: float = 0.0
-    cash_on_cash_return: float = 0.0
-    total_cash_invested: float = 0.0
+    cash_on_cash_return: Optional[float] = 0.0
+    total_cash_invested: Optional[float] = 0.0
 
 
 @dataclass
@@ -117,8 +117,8 @@ class VerdictOutputs:
     monthly_cash_flow: float = 0.0
     dscr: float = 0.0
     cap_rate: Optional[float] = 0.0
-    cash_on_cash_return: float = 0.0
-    total_cash_required: float = 0.0
+    cash_on_cash_return: Optional[float] = 0.0
+    total_cash_required: Optional[float] = 0.0
     verdict_status: str = "Fail"
     verdict_reasons: List[str] = field(default_factory=list)
 

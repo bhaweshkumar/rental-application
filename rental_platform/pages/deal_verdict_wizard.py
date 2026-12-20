@@ -486,8 +486,13 @@ def _render_live_verdict_preview(deal_profile) -> None:
     preview_cols = st.columns(4)
     preview_cols[0].metric("Monthly Cash Flow", f"${outputs.monthly_cash_flow:,.0f}")
     preview_cols[1].metric("DSCR", f"{outputs.dscr:.2f}")
-    preview_cols[2].metric("Cash Required", f"${outputs.total_cash_required:,.0f}")
-    preview_cols[3].metric("Cap Rate", f"{outputs.cap_rate:.2f}%")
+    cash_required = (
+        f"${outputs.total_cash_required:,.0f}"
+        if outputs.total_cash_required is not None else "Unavailable"
+    )
+    cap_rate = f"{outputs.cap_rate:.2f}%" if outputs.cap_rate is not None else "Unavailable"
+    preview_cols[2].metric("Cash Required", cash_required)
+    preview_cols[3].metric("Cap Rate", cap_rate)
 
     if outputs.verdict_reasons:
         st.caption(" | ".join(outputs.verdict_reasons))
