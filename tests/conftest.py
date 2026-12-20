@@ -1,7 +1,15 @@
 """Shared test fixtures."""
 import sys
+from pathlib import Path
+
 import pytest
 from rental_platform.models import DealProfile
+
+backend_dir = Path(__file__).resolve().parents[1] / "backend"
+if str(backend_dir) not in sys.path:
+    sys.path.insert(0, str(backend_dir))
+
+pytest_plugins = ["backend.tests.conftest"]
 
 
 @pytest.fixture

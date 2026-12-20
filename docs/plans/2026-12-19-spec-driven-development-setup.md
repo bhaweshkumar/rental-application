@@ -530,8 +530,8 @@ Add this subsection under `Development Principles`:
 - For behavior changes, approve a specification before writing a
   requirement-traced implementation plan.
 - Start new artifacts from
-  [`_spec/templates/spec-template.md`](_spec/templates/spec-template.md) and
-  [`_plan/templates/plan-template.md`](_plan/templates/plan-template.md).
+  [`docs/specs/templates/spec-template.md`](../specs/templates/spec-template.md) and
+  [`docs/plans/templates/plan-template.md`](../plans/templates/plan-template.md).
 - Classify every pull request. Behavior changes need spec and plan paths;
   other changes need an exemption reason.
 - CI validates declarations and paths, not behavioral intent. Branch

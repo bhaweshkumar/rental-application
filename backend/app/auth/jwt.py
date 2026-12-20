@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from uuid import uuid4
 
 from fastapi import HTTPException, status
 from jose import JWTError, jwt
@@ -16,6 +17,7 @@ def create_access_token(user_id: str, expires_delta: timedelta | None = None) ->
         "sub": str(user_id),
         "type": "access",
         "exp": datetime.utcnow() + expires_delta,
+        "jti": str(uuid4()),
     }
     return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
 
@@ -27,6 +29,7 @@ def create_refresh_token(user_id: str, expires_delta: timedelta | None = None) -
         "sub": str(user_id),
         "type": "refresh",
         "exp": datetime.utcnow() + expires_delta,
+        "jti": str(uuid4()),
     }
     return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
 
