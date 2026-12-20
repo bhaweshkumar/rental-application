@@ -28,7 +28,7 @@ def show_underwriting_engine() -> None:
         baseline_gross_rent = max(vi.monthly_rent + vi.monthly_other_income, 0)
         monthly_gross_rent = st.number_input("Projected Monthly Gross Rent", min_value=0,
             value=int(baseline_gross_rent), step=100)
-        vacancy_pct = st.slider("Vacancy Rate (%)", 0.0, 30.0, float(vi.vacancy_pct), 0.5)
+        vacancy_pct = st.slider("Vacancy Rate (%)", 0.0, 100.0, float(vi.vacancy_pct), 0.01)
 
         implied_opex = deal_profile.underwriting_inputs.opex_pct
         st.info(
