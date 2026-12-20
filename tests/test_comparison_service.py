@@ -210,3 +210,16 @@ def test_malformed_json_is_reported_as_malformed_input(tmp_path):
     assert result.rows == ()
     assert result.malformed_count == 1
     assert result.source_error
+
+
+def test_invalid_utf8_is_reported_as_malformed_input_without_mutation(tmp_path):
+    filepath = tmp_path / "deals.json"
+    original = b'[{"id": "\xff"}]'
+    filepath.write_bytes(original)
+
+    result = load_saved_comparisons(filepath)
+
+    assert result.rows == ()
+    assert result.malformed_count == 1
+    assert result.source_error
+    assert filepath.read_bytes() == original

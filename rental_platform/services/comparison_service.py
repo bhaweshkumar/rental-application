@@ -179,7 +179,7 @@ def load_saved_comparisons(filepath: str | Path) -> ComparisonResult:
             records = json.load(source)
     except FileNotFoundError:
         return ComparisonResult(rows=())
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         return ComparisonResult(rows=(), malformed_count=1, source_error=str(exc))
 
     if not isinstance(records, list):
