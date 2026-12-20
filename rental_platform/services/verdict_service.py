@@ -37,12 +37,12 @@ def calculate_annual_operating_expenses(expenses: ExpenseLineItems) -> float:
 
 
 def classify_verdict(
-    monthly_cash_flow: float, dscr: float, *, has_missing_inputs: bool = False
+    monthly_cash_flow: Optional[float], dscr: Optional[float], *, has_missing_inputs: bool = False
 ) -> Tuple[str, List[str]]:
     """Classifies a deal according to the cash-flow-first passive rental rules."""
     reasons: List[str] = []
 
-    if has_missing_inputs:
+    if has_missing_inputs or monthly_cash_flow is None or dscr is None:
         return "Fail", ["Required inputs are missing for a complete verdict."]
 
     if monthly_cash_flow < 0:
@@ -334,7 +334,7 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
     effective_gross_income = annual_gross_rent * (1 - (verdict_inputs.vacancy_pct / 100.0))
     noi = calculate_noi(annual_gross_rent, verdict_inputs.vacancy_pct, annual_operating_expenses)
     if purchase_price is None or purchase_price <= 0:
-        dscr = monthly_cash_flow = 0.0
+        dscr = monthly_cash_flow = None
         cap_rate = cash_on_cash_return = total_cash_required = None
     else:
         total_cash_required = calculate_total_cash_invested(

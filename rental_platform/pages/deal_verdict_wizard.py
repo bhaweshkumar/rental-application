@@ -484,8 +484,10 @@ def _render_live_verdict_preview(deal_profile) -> None:
         st.error("Fail or incomplete based on the current inputs.")
 
     preview_cols = st.columns(4)
-    preview_cols[0].metric("Monthly Cash Flow", f"${outputs.monthly_cash_flow:,.0f}")
-    preview_cols[1].metric("DSCR", f"{outputs.dscr:.2f}")
+    cash_flow = f"${outputs.monthly_cash_flow:,.0f}" if outputs.monthly_cash_flow is not None else "Unavailable"
+    dscr = f"{outputs.dscr:.2f}" if outputs.dscr is not None else "Unavailable"
+    preview_cols[0].metric("Monthly Cash Flow", cash_flow)
+    preview_cols[1].metric("DSCR", dscr)
     cash_required = (
         f"${outputs.total_cash_required:,.0f}"
         if outputs.total_cash_required is not None else "Unavailable"

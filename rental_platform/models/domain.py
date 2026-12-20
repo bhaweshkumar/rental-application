@@ -85,7 +85,7 @@ class UnderwritingInputs:
 class UnderwritingOutputs:
     noi: float = 0.0
     cap_rate_purchase: Optional[float] = 0.0
-    dscr: float = 0.0
+    dscr: Optional[float] = 0.0
     cash_on_cash_return: Optional[float] = 0.0
     total_cash_invested: Optional[float] = 0.0
 
@@ -114,8 +114,8 @@ class VerdictOutputs:
     annual_operating_expenses: float = 0.0
     effective_gross_income: float = 0.0
     noi: float = 0.0
-    monthly_cash_flow: float = 0.0
-    dscr: float = 0.0
+    monthly_cash_flow: Optional[float] = 0.0
+    dscr: Optional[float] = 0.0
     cap_rate: Optional[float] = 0.0
     cash_on_cash_return: Optional[float] = 0.0
     total_cash_required: Optional[float] = 0.0

@@ -174,6 +174,13 @@ def test_calculate_annual_operating_expenses_from_line_items():
     assert total == pytest.approx(10800)
 
 
+@pytest.mark.parametrize("cash_flow, dscr", [(None, 1.5), (500, None)])
+def test_classify_verdict_with_unavailable_metric_is_incomplete(cash_flow, dscr):
+    status, reasons = classify_verdict(cash_flow, dscr)
+    assert status == "Fail"
+    assert reasons == ["Required inputs are missing for a complete verdict."]
+
+
 @pytest.mark.parametrize(
     "monthly_cash_flow, dscr, expected_status",
     [
@@ -499,8 +506,9 @@ def test_refresh_unknown_purchase_price_clears_purchase_dependent_outputs(financ
     assert deal.underwriting_outputs.cap_rate_purchase is None
     assert deal.verdict_outputs.total_cash_required is None
     assert deal.verdict_outputs.cash_on_cash_return is None
-    assert deal.verdict_outputs.monthly_cash_flow == 0
-    assert deal.verdict_outputs.dscr == 0
+    assert deal.verdict_outputs.monthly_cash_flow is None
+    assert deal.verdict_outputs.dscr is None
+    assert deal.underwriting_outputs.dscr is None
     assert deal.underwriting_outputs.total_cash_invested is None
     assert deal.underwriting_outputs.cash_on_cash_return is None
     assert deal.verdict_outputs.verdict_status != "Pass"
@@ -518,6 +526,8 @@ def test_evaluate_invalid_purchase_price_has_unavailable_purchase_metrics(purcha
     assert outputs.cap_rate is None
     assert outputs.total_cash_required is None
     assert outputs.cash_on_cash_return is None
+    assert outputs.monthly_cash_flow is None
+    assert outputs.dscr is None
 
 
 @pytest.mark.parametrize("purchase_price", [None, 0, -1])
@@ -537,6 +547,8 @@ def test_verdict_summary_renders_unavailable_purchase_metrics(monkeypatch, purch
 
     verdict_summary.render_verdict_summary(deal)
 
+    metrics[0].metric.assert_called_once_with("Monthly Cash Flow", "Unavailable")
+    metrics[1].metric.assert_called_once_with("DSCR", "Unavailable")
     metrics[2].metric.assert_called_once_with("Cap Rate", "Unavailable")
     metrics[3].metric.assert_called_once_with("Cash-on-Cash", "Unavailable")
     metrics[4].metric.assert_called_once_with("Cash Required", "Unavailable")
@@ -560,11 +572,17 @@ def test_live_preview_renders_unavailable_purchase_metrics(monkeypatch, purchase
 
     deal_verdict_wizard._render_live_verdict_preview(deal)
 
+    metrics[0].metric.assert_called_once_with("Monthly Cash Flow", "Unavailable")
+    metrics[1].metric.assert_called_once_with("DSCR", "Unavailable")
     metrics[2].metric.assert_called_once_with("Cash Required", "Unavailable")
     metrics[3].metric.assert_called_once_with("Cap Rate", "Unavailable")
 
 
-def test_valid_purchase_renders_zero_metrics_as_numbers(monkeypatch):
+@pytest.mark.parametrize(
+    "ltv_pct, cash_flow, cash_required",
+    [(0, "$0", "$250,000"), (100, "$-1,748", "$0")],
+)
+def test_valid_purchase_renders_zero_metrics_as_numbers(monkeypatch, ltv_pct, cash_flow, cash_required):
     import sys
     from unittest.mock import MagicMock
 
@@ -577,7 +595,7 @@ def test_valid_purchase_renders_zero_metrics_as_numbers(monkeypatch):
     monkeypatch.setattr(verdict_summary, "st", streamlit)
     deal = DealProfile()
     deal.acquisition_details.purchase_price = 250000
-    deal.capital_markets_details.ltv_pct = 100
+    deal.capital_markets_details.ltv_pct = ltv_pct
     deal.capital_markets_details.closing_costs_pct = 0
     summary = [MagicMock() for _ in range(5)]
     preview = [MagicMock() for _ in range(4)]
@@ -586,8 +604,12 @@ def test_valid_purchase_renders_zero_metrics_as_numbers(monkeypatch):
     verdict_summary.render_verdict_summary(deal)
     deal_verdict_wizard._render_live_verdict_preview(deal)
 
+    summary[0].metric.assert_called_once_with("Monthly Cash Flow", cash_flow)
+    summary[1].metric.assert_called_once_with("DSCR", "0.00")
     summary[2].metric.assert_called_once_with("Cap Rate", "0.00%")
     summary[3].metric.assert_called_once_with("Cash-on-Cash", "0.00%")
-    summary[4].metric.assert_called_once_with("Cash Required", "$0")
-    preview[2].metric.assert_called_once_with("Cash Required", "$0")
+    summary[4].metric.assert_called_once_with("Cash Required", cash_required)
+    preview[0].metric.assert_called_once_with("Monthly Cash Flow", cash_flow)
+    preview[1].metric.assert_called_once_with("DSCR", "0.00")
+    preview[2].metric.assert_called_once_with("Cash Required", cash_required)
     preview[3].metric.assert_called_once_with("Cap Rate", "0.00%")

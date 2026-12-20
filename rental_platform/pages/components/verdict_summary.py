@@ -19,8 +19,10 @@ def render_verdict_summary(deal_profile, *, title: str = "Deal Verdict") -> None
         st.error("Fail: the property does not currently qualify as a strong passive rental deal.")
 
     metrics = st.columns(5)
-    metrics[0].metric("Monthly Cash Flow", f"${outputs.monthly_cash_flow:,.0f}")
-    metrics[1].metric("DSCR", f"{outputs.dscr:.2f}")
+    cash_flow = f"${outputs.monthly_cash_flow:,.0f}" if outputs.monthly_cash_flow is not None else "Unavailable"
+    dscr = f"{outputs.dscr:.2f}" if outputs.dscr is not None else "Unavailable"
+    metrics[0].metric("Monthly Cash Flow", cash_flow)
+    metrics[1].metric("DSCR", dscr)
     cap_rate = f"{outputs.cap_rate:.2f}%" if outputs.cap_rate is not None else "Unavailable"
     metrics[2].metric("Cap Rate", cap_rate)
     cash_on_cash = (
