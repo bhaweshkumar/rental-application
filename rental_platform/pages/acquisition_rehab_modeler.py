@@ -32,19 +32,27 @@ def show_acquisition_rehab_modeler() -> None:
         st.subheader("Acquisition")
         purchase_price = st.number_input("Purchase Price ($)", min_value=0,
             value=acq.purchase_price, step=5000,
-            help="The total purchase price of the property.")
+            help="The total purchase price of the property.",
+            key="acquisition_purchase_price")
         arv = st.number_input("After Repair Value (ARV) ($)", min_value=0,
             value=acq.arv, step=5000,
-            help="Estimated value of the property after all repairs are complete.")
+            help="Estimated value of the property after all repairs are complete.",
+            key="acquisition_arv")
         if arv == 0:
             st.warning("ARV is zero. Check the estimated value after repairs.")
 
     with st.container(border=True):
         st.subheader("Rehab Estimation")
         rehab_level = st.selectbox("Rehab Level", options=REHAB_LEVEL_OPTIONS,
-            index=get_safe_index(REHAB_LEVEL_OPTIONS, acq.rehab_level))
+            index=get_safe_index(REHAB_LEVEL_OPTIONS, acq.rehab_level),
+            key="acquisition_rehab_level")
         contingency_pct = st.slider("Contingency (%)", 0, 30, acq.contingency_pct, 5,
-            help="Buffer added to base rehab cost for unexpected expenses.")
+            help="Buffer added to base rehab cost for unexpected expenses.",
+            key="acquisition_contingency_pct")
+        rehab_rate = REHAB_COSTS_PER_SQFT[rehab_level]
+        st.caption(
+            f"Estimate uses {prop.sq_ft:,} sq ft at ${rehab_rate:,.0f}/sq ft."
+        )
 
         try:
             rehab_costs = calculate_rehab_costs(
@@ -68,7 +76,8 @@ def show_acquisition_rehab_modeler() -> None:
     with st.container(border=True):
         st.subheader("BRRRR Analysis")
         refi_ltv = st.slider("Refi LTV (%)", 50, 80, 75, 5,
-            help="Expected LTV on the cash-out refinance after rehab.")
+            help="Expected LTV on the cash-out refinance after rehab.",
+            key="acquisition_refi_ltv_pct")
 
         if total_budget is None:
             st.info("BRRRR analysis unavailable without a rehab estimate.")

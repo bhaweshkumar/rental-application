@@ -53,7 +53,7 @@ def test_explicit_zero_rehab_remains_a_valid_estimate():
 def test_zero_purchase_shows_validation_and_recovers():
     deal = DealProfile()
     at = _page(deal).run()
-    at.number_input[0].set_value(0).run()
+    at.number_input(key="acquisition_purchase_price").set_value(0).run()
 
     assert not at.exception
     assert any("purchase_price must be greater than zero" in item.value for item in at.error)
@@ -61,7 +61,7 @@ def test_zero_purchase_shows_validation_and_recovers():
     assert deal.acquisition_details.purchase_price == 0
 
     at.run()
-    at.number_input[0].set_value(250000).run()
+    at.number_input(key="acquisition_purchase_price").set_value(250000).run()
     assert not at.exception
     assert _metrics(at)["All-In Cost"] == "$273,000"
 
@@ -114,7 +114,7 @@ def test_zero_arv_warns_and_is_retained_in_profile():
     at = _page(deal).run()
     assert not any("arv" in item.value.lower() for item in at.warning)
 
-    next(widget for widget in at.number_input if "ARV" in widget.label).set_value(0).run()
+    at.number_input(key="acquisition_arv").set_value(0).run()
 
     assert not at.exception
     assert any("arv" in item.value.lower() and "zero" in item.value.lower() for item in at.warning)
@@ -122,9 +122,40 @@ def test_zero_arv_warns_and_is_retained_in_profile():
     assert _metrics(at)["Refi Loan Amount"] == "$0"
 
     at.run()
-    next(widget for widget in at.number_input if "ARV" in widget.label).set_value(350000).run()
+    at.number_input(key="acquisition_arv").set_value(350000).run()
     assert not at.exception
     assert not any("arv" in item.value.lower() for item in at.warning)
+
+
+def test_acquisition_widgets_have_stable_keys_and_explicit_units():
+    at = _page(DealProfile()).run()
+
+    assert not at.exception
+    keyed_widgets = {
+        widget.key: widget
+        for widget in [*at.number_input, *at.selectbox, *at.slider]
+    }
+    assert set(keyed_widgets) >= {
+        "acquisition_purchase_price",
+        "acquisition_arv",
+        "acquisition_rehab_level",
+        "acquisition_contingency_pct",
+        "acquisition_refi_ltv_pct",
+    }
+    assert "$" in keyed_widgets["acquisition_purchase_price"].label
+    assert "$" in keyed_widgets["acquisition_arv"].label
+    assert "%" in keyed_widgets["acquisition_contingency_pct"].label
+    assert "%" in keyed_widgets["acquisition_refi_ltv_pct"].label
+    assert any("1,000 sq ft" in caption.value and "$20/sq ft" in caption.value for caption in at.caption)
+    assert _metrics(at) == {
+        "Base Rehab Cost": "$20,000",
+        "Contingency": "$3,000",
+        "Total Rehab Budget": "$23,000",
+        "All-In Cost": "$273,000",
+        "Equity Captured": "$77,000",
+        "Refi Loan Amount": "$262,500",
+        "Cash Out": "$-10,500",
+    }
 
 
 @pytest.mark.parametrize(
