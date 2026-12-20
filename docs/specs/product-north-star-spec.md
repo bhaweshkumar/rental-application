@@ -16,7 +16,7 @@ support that outcome. Estimates are decision support, not guarantees or legal,
 tax, or investment advice.
 
 The governing product direction and metric are in
-[NORTH_STAR.md](../NORTH_STAR.md).
+[NORTH_STAR.md](../../NORTH_STAR.md).
 
 ## 2. Scope and delivery
 
@@ -32,15 +32,15 @@ phases are not yet approved.
 
 ## 3. Current starting point
 
-- The existing [wizard](../rental_platform/pages/deal_verdict_wizard.py)
+- The existing [wizard](../../rental_platform/pages/deal_verdict_wizard.py)
   collects property, rent, financing, and expense inputs.
-- [Verdict calculations](../rental_platform/services/verdict_service.py)
+- [Verdict calculations](../../rental_platform/services/verdict_service.py)
   classify missing inputs as `Fail` and currently require financing values.
   Supporting incomplete assessments and cash purchases changes that behavior.
-- Existing [underwriting services](../rental_platform/services/underwriting_service.py)
+- Existing [underwriting services](../../rental_platform/services/underwriting_service.py)
   implement financial calculations. The new workflow must reuse or deliberately
   adapt them without silently changing existing formulas or other workflows.
-- The backend [router](../backend/app/routers/router.py) includes authentication
+- The backend [router](../../backend/app/routers/router.py) includes authentication
   routes; deal endpoints still need implementation. The backend deal model
   associates a deal with a user. Local no-login access and future account
   ownership therefore require an explicit compatibility design.

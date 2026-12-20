@@ -4,10 +4,10 @@ from scripts.sdd_gate import validate_body
 
 
 def make_repo(root: Path) -> tuple[Path, Path]:
-    spec = root / "_spec" / "sample.md"
-    plan = root / "_plan" / "sample.md"
-    spec.parent.mkdir()
-    plan.parent.mkdir()
+    spec = root / "docs" / "specs" / "sample.md"
+    plan = root / "docs" / "plans" / "sample.md"
+    spec.parent.mkdir(parents=True)
+    plan.parent.mkdir(parents=True)
     spec.write_text("# Spec\n")
     plan.write_text("# Plan\n")
     return spec, plan
@@ -27,7 +27,7 @@ def test_accepts_behavior_change_with_existing_artifacts(tmp_path: Path) -> None
     make_repo(tmp_path)
 
     errors = validate_body(
-        body("yes", "_spec/sample.md", "_plan/sample.md", ""),
+        body("yes", "docs/specs/sample.md", "docs/plans/sample.md", ""),
         tmp_path,
     )
 
@@ -43,7 +43,7 @@ def test_rejects_behavior_change_without_spec_or_plan(tmp_path: Path) -> None:
 
 def test_rejects_missing_artifact(tmp_path: Path) -> None:
     errors = validate_body(
-        body("yes", "_spec/missing.md", "_plan/missing.md", ""),
+        body("yes", "docs/specs/missing.md", "docs/plans/missing.md", ""),
         tmp_path,
     )
 
@@ -52,16 +52,16 @@ def test_rejects_missing_artifact(tmp_path: Path) -> None:
 
 def test_rejects_paths_outside_artifact_directories(tmp_path: Path) -> None:
     errors = validate_body(
-        body("yes", "README.md", "_plan/sample.md", ""),
+        body("yes", "README.md", "docs/plans/sample.md", ""),
         tmp_path,
     )
 
-    assert any("_spec/" in error for error in errors)
+    assert any("docs/specs/" in error for error in errors)
 
 
 def test_rejects_path_traversal(tmp_path: Path) -> None:
     errors = validate_body(
-        body("yes", "_spec/../README.md", "_plan/sample.md", ""),
+        body("yes", "docs/specs/../README.md", "docs/plans/sample.md", ""),
         tmp_path,
     )
 
@@ -70,11 +70,11 @@ def test_rejects_path_traversal(tmp_path: Path) -> None:
 
 def test_rejects_absolute_and_backslash_paths(tmp_path: Path) -> None:
     absolute = validate_body(
-        body("yes", str(tmp_path / "_spec" / "sample.md"), "_plan/sample.md", ""),
+        body("yes", str(tmp_path / "docs" / "specs" / "sample.md"), "docs/plans/sample.md", ""),
         tmp_path,
     )
     backslash = validate_body(
-        body("yes", "_spec\\sample.md", "_plan/sample.md", ""),
+        body("yes", "docs\\specs\\sample.md", "docs/plans/sample.md", ""),
         tmp_path,
     )
 
@@ -90,11 +90,33 @@ def test_rejects_artifact_symlink_outside_repository(tmp_path: Path) -> None:
     spec.symlink_to(outside_spec)
 
     errors = validate_body(
-        body("yes", "_spec/sample.md", "_plan/sample.md", ""),
+        body("yes", "docs/specs/sample.md", "docs/plans/sample.md", ""),
         tmp_path,
     )
 
     assert any("outside the repository" in error for error in errors)
+
+
+def test_rejects_artifact_symlink_to_wrong_directory(tmp_path: Path) -> None:
+    spec, plan = make_repo(tmp_path)
+    spec.unlink()
+    spec.symlink_to(plan)
+
+    errors = validate_body(
+        body("yes", "docs/specs/sample.md", "docs/plans/sample.md", ""),
+        tmp_path,
+    )
+
+    assert any("docs/specs/" in error for error in errors)
+
+
+def test_rejects_legacy_artifact_paths(tmp_path: Path) -> None:
+    errors = validate_body(
+        body("yes", "_spec/sample.md", "_plan/sample.md", ""),
+        tmp_path,
+    )
+    assert any("docs/specs/" in error for error in errors)
+    assert any("docs/plans/" in error for error in errors)
 
 
 def test_accepts_non_behavior_change_with_reason(tmp_path: Path) -> None:

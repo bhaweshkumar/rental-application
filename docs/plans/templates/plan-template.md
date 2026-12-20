@@ -4,7 +4,7 @@
 
 ## Source Specification
 
-- `_spec/YYYY-MM-DD-<topic>.md`
+- `docs/specs/YYYY-MM-DD-<topic>.md`
 
 ## File Map
 

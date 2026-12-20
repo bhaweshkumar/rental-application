@@ -1,5 +1,8 @@
 # Enterprise SaaS Restructure and Deal Wizard Session Fix
 
+> Historical plan: the directory tree below reflects the earlier repository
+> layout, not the current documentation structure.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Reorganize the application into a standard enterprise-style Python package layout, establish one authoritative model layer, move domain logic into clearly named service modules, and fix the Deal Verdict Wizard so shared inputs across pages are preserved correctly in Streamlit session state.

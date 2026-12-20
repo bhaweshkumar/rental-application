@@ -12,7 +12,7 @@ This file is the shared project guide. `AGENTS.md` points here. Claude Code impo
 - `backend/app/` contains the FastAPI application, SQLModel persistence, auth, and repositories.
 - `backend/alembic/` contains backend database migrations.
 - `tests/` covers frontend and rental workflows. `backend/tests/` covers the API and persistence layer.
-- `_spec/`, `_requirements/`, and `_plan/` contain product and implementation references. Read the relevant spec before changing a workflow.
+- `docs/specs/`, `docs/requirements/`, and `docs/plans/` contain product and implementation references. Read the relevant spec before changing a workflow.
 
 ## Change guidance
 
@@ -27,11 +27,12 @@ This file is the shared project guide. `AGENTS.md` points here. Claude Code impo
 
 ## Spec-Driven Development
 
-- Read relevant `_requirements/`, `_spec/`, and `_plan/` artifacts before changing application behavior.
+- Read relevant `docs/requirements/`, `docs/specs/`, and `docs/plans/` artifacts before changing application behavior.
 - For behavior changes, write or update an approved spec with acceptance criteria before implementation, then create a plan traced to its requirement IDs.
 - For bug fixes that match existing specified behavior, cite the existing spec. If no spec update is needed, state the reason in the pull request.
-- Classify every pull request using the SDD section. Behavior changes require existing `_spec/` and `_plan/` paths; non-behavior changes require an exemption reason.
-- Use `_spec/templates/spec-template.md` and `_plan/templates/plan-template.md` for new artifacts.
+- Classify every pull request using the SDD section. Behavior changes require existing `docs/specs/` and `docs/plans/` paths; non-behavior changes require an exemption reason.
+- Use `docs/specs/templates/spec-template.md` and `docs/plans/templates/plan-template.md` for new artifacts.
+- Save new design specifications in `docs/specs/` and implementation plans in `docs/plans/`, overriding other default locations in skills.
 - The CI check validates declarations and paths, not behavioral intent. Reviewers verify classification. Repository administrators must mark the check required to block merges.
 
 ## Validation

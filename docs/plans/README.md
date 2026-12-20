@@ -1,0 +1,25 @@
+# Plans
+
+## Current direction
+
+- [Local decision foundation](2026-12-19-local-decision-foundation.md): phase 1
+  plan; implementation requires a separate decision to proceed.
+- [SDD document reorganization](2026-12-20-sdd-document-reorganization.md):
+  plan for consolidating documentation.
+
+## Historical plans
+
+These records do not establish whether their work was completed.
+
+- [Deal verdict workflow](2026-05-09-deal-verdict-workflow.md)
+- [Client-side verdict state refresh](2026-05-09-plan-2.md)
+- [Deal analysis workflows](2026-05-10-deal-analysis-workflows.md)
+- [Enterprise restructure and session fix](2026-05-10-enterprise-restructure-and-session-fix.md)
+- [Workflow consistency tests](2026-05-10-workflow-consistency-test-plan.md)
+- [Full-stack architecture](2026-05-11-full-stack-architecture-plan.md)
+- [Wizard session persistence and integration tests](2026-05-11-wizard-session-persistence-and-integration-tests.md)
+- [SDD setup](2026-12-19-spec-driven-development-setup.md)
+
+## Template
+
+- [Implementation plan template](templates/plan-template.md)

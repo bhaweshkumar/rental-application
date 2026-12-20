@@ -1,5 +1,9 @@
 # Spec-Driven Development Setup
 
+> Historical design: directory paths below describe the earlier setup. See
+> [SDD document reorganization](2026-12-20-sdd-document-reorganization-design.md)
+> for the current directory decision.
+
 ## Status
 
 Design approved by the user on 2026-12-19. This document defines the setup to

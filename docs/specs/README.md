@@ -1,0 +1,28 @@
+# Specifications
+
+## Product direction
+
+- [Rental investment decisions](product-north-star-spec.md): approved phase 1
+  direction and a roadmap for review.
+
+## Earlier specifications
+
+- [Application specification](application-spec.md)
+- [Comprehensive feature specification](comprehensive-feature-spec.md)
+- [Market and regulatory intake](feature-1-macro-filter.md)
+- [Acquisition and rehab modeler](feature-2-acquisition-rehab-modeler.md)
+- [Capital markets simulator](feature-3-capital-markets-simulator.md)
+- [Underwriting engine](feature-4-underwriting-engine.md)
+- [Proforma and DCF generator](feature-5-proforma-dcf-generator.md)
+- [BRRRR refinance and tax modeler](feature-6-brrrr-refinance-modeler.md)
+- [Profit First allocation](feature-7-profit-first-blueprint.md)
+- [Automated lead funnel](feature-8-automated-lead-funnel.md)
+- [Data integration strategy](feature-9-data-integration-strategy.md)
+
+## Process designs and template
+
+- [SDD setup design](2026-12-19-spec-driven-development-design.md): historical
+  process design.
+- [SDD document reorganization](2026-12-20-sdd-document-reorganization-design.md):
+  approved reorganization.
+- [Specification template](templates/spec-template.md)

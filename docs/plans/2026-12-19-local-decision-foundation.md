@@ -13,8 +13,8 @@ credential; hosted mode must not accept it.
 
 **Tech stack:** Python, Streamlit, FastAPI, SQLModel, SQLite, Alembic, pytest.
 
-**Source:** [Approved product specification](../_spec/product-north-star-spec.md)
-and [North Star](../NORTH_STAR.md). This plan does not authorize implementation
+**Source:** [Approved product specification](../specs/product-north-star-spec.md)
+and [North Star](../../NORTH_STAR.md). This plan does not authorize implementation
 until the user chooses to proceed.
 
 ## Design contracts
@@ -291,7 +291,7 @@ import and metric tests.
 
 ## Existing feature handoff
 
-The [product specification's feature completion map](../_spec/product-north-star-spec.md#feature-completion-map)
+The [product specification's feature completion map](../specs/product-north-star-spec.md#feature-completion-map)
 tracks all nine earlier features. Phase 1 addresses Feature 3's core cash and
 financed workflow and Feature 4's underwriting and decision flow; it does not
 rebuild existing capabilities or promise completion of later-phase features.

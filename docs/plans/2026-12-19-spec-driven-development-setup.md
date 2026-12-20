@@ -1,5 +1,9 @@
 # Spec-Driven Development Setup Implementation Plan
 
+> Historical plan: directory paths below describe the earlier setup. See
+> [SDD document reorganization](../specs/2026-12-20-sdd-document-reorganization-design.md)
+> for the current directory decision.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Establish a shared spec-first workflow for application behavior changes, with templates, synchronized repository guidance, and a CI check for pull-request SDD declarations.

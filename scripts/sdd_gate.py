@@ -41,11 +41,12 @@ def _validate_artifact(
         return [f"{label} path is invalid; use a repository-relative POSIX path."]
 
     path = PurePosixPath(value)
+    directory_parts = PurePosixPath(directory).parts
     if (
         path.is_absolute()
         or ".." in path.parts
-        or len(path.parts) < 2
-        or path.parts[0] != directory
+        or len(path.parts) <= len(directory_parts)
+        or path.parts[:len(directory_parts)] != directory_parts
         or path.suffix.lower() != ".md"
     ):
         return [f"{label} path is invalid; use a Markdown file under {directory}/."]
@@ -56,6 +57,10 @@ def _validate_artifact(
         target.relative_to(checkout)
     except ValueError:
         return [f"{label} path resolves outside the repository."]
+    try:
+        target.relative_to(checkout / directory)
+    except ValueError:
+        return [f"{label} path must resolve under {directory}/."]
     if not target.is_file():
         return [f"{label} file does not exist: {value}"]
     return []
@@ -84,8 +89,8 @@ def validate_body(body: str, root: Path) -> List[str]:
             return ["Reason is required when Product behavior change is 'no'."]
         return []
 
-    errors.extend(_validate_artifact(spec, "_spec", "Spec", root))
-    errors.extend(_validate_artifact(plan, "_plan", "Plan", root))
+    errors.extend(_validate_artifact(spec, "docs/specs", "Spec", root))
+    errors.extend(_validate_artifact(plan, "docs/plans", "Plan", root))
     return errors
 
 

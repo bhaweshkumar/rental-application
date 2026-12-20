@@ -102,9 +102,10 @@ rental-application/
 │   └── utils/
 │       └── coercion.py             # Type-safe input helpers
 ├── tests/                          # Frontend Pytest test suite (mirrors services/)
-├── _spec/                          # Software Requirement Specifications (SRS)
-├── _requirements/                  # Original product requirements
-├── _plan/                          # Implementation planning documents
+├── docs/
+│   ├── specs/                      # Product and process specifications
+│   ├── requirements/               # Original product requirements
+│   └── plans/                      # Implementation planning documents
 └── research/                       # Market research and reference material
 ```
 
@@ -201,9 +202,9 @@ All business logic in `rental_platform/services/` and `backend/app/services/` ha
 
 ### Spec-Driven Development
 
-- Record originating requests in `_requirements/`, approved behavior in `_spec/`, and implementation tasks in `_plan/`.
+- Find originating requests in [requirements](docs/requirements/README.md), product behavior in [specifications](docs/specs/README.md), and implementation tasks in [plans](docs/plans/README.md).
 - For behavior changes, approve a specification before writing a requirement-traced implementation plan.
-- Start new artifacts from [`_spec/templates/spec-template.md`](_spec/templates/spec-template.md) and [`_plan/templates/plan-template.md`](_plan/templates/plan-template.md).
+- Start new artifacts from the [specification template](docs/specs/templates/spec-template.md) and [plan template](docs/plans/templates/plan-template.md).
 - Classify every pull request. Behavior changes need spec and plan paths; other changes need an exemption reason.
 - CI validates declarations and paths, not behavioral intent. Branch protection must require the `SDD evidence` check to block merges.
 

@@ -1,6 +1,9 @@
 # Full-Stack Architecture Plan — Deal Verdict Wizard Platform
 
-**Source requirement:** `_requirements/20260511-requirement.md`
+> Historical plan: the directory tree below reflects the earlier repository
+> layout, not the current documentation structure.
+
+**Source requirement:** `docs/requirements/20260511-requirement.md`
 **Current state:** Pure Streamlit app (`rental_platform/` package) with in-memory session state, no persistence, no authentication, no API layer.
 **Target state:** Multi-layer full-stack system — FastAPI backend, React frontend with Redux Toolkit, SQLite/SQLAlchemy persistence, JWT authentication, provider-based auth architecture.
 

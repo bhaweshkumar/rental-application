@@ -11,6 +11,6 @@ Use matching skills from `.agents/skills/` when relevant. Do not assume a partic
 ## Spec-Driven Development
 
 Follow the approved spec-first workflow in `AGENTS.md`. Use
-`_spec/templates/spec-template.md` and `_plan/templates/plan-template.md`.
+`docs/specs/templates/spec-template.md` and `docs/plans/templates/plan-template.md`.
 Behavior changes require an approved specification, a traced plan, and a
 completed SDD pull-request declaration.
