@@ -3,11 +3,13 @@ import streamlit as st
 
 from rental_platform.constants import (
     ASSET_TYPE_OPTIONS,
-    LANDLORD_FLEXIBILITY_RISK,
     MARKET_PHASE_OPTIONS,
     US_STATES,
 )
-from rental_platform.models import PropertyDetails
+from rental_platform.services.market_service import (
+    apply_market_assumptions,
+    get_market_assumptions,
+)
 from rental_platform.services.verdict_service import refresh_deal_calculations
 from rental_platform.session import mark_profile_mutated
 from rental_platform.utils import get_safe_index
@@ -56,20 +58,55 @@ def show_market_regulatory_intake() -> None:
             index=get_safe_index(US_STATES, prop.state),
             help="Select the state to apply a Landlord Flexibility risk score.")
 
-        if state and state in LANDLORD_FLEXIBILITY_RISK:
-            st.info(f"**Landlord Flexibility Score for {state}:** {LANDLORD_FLEXIBILITY_RISK[state]}")
-        elif state:
-            st.warning("Risk score is not defined for this state in the current model.")
+        existing_override = prop.vacancy_override
+        if existing_override is None:
+            existing_override = getattr(prop, "vacancy_override_pct", None)
+        explicit_override = st.checkbox(
+            "Use explicit vacancy override",
+            value=bool(prop.vacancy_is_override or existing_override is not None),
+            key="market_explicit_vacancy_override",
+        )
+        if explicit_override:
+            vacancy_override = st.number_input(
+                "Vacancy Override (%)",
+                min_value=0.0,
+                max_value=100.0,
+                value=float(existing_override if existing_override is not None else 5.0),
+                step=0.5,
+                key="market_vacancy_override",
+                help="Investor-entered vacancy assumption for this assessment.",
+            )
+        else:
+            vacancy_override = None
+
+        assumptions = get_market_assumptions(
+            market_phase,
+            state,
+            vacancy_override=float(vacancy_override) if explicit_override else None,
+        )
+        c1, c2 = st.columns(2)
+        c1.metric(
+            "Assumed Vacancy",
+            f"{assumptions.vacancy_pct:.1f}%" if explicit_override else f"{assumptions.vacancy_pct:g}%",
+            help="Implicit phase default unless an explicit investor override is enabled.",
+        )
+        c2.info(
+            f"**Risk:** {assumptions.state_risk.risk_level}\n\n"
+            f"**Assumption date:** {assumptions.state_risk.as_of_date}\n\n"
+            f"**Source:** {assumptions.state_risk.source}"
+        )
 
     # Write to canonical profile and signal the mutation to the session layer
-    deal_profile.property_details = PropertyDetails(
-        address=address,
-        asset_type=asset_type,
-        sq_ft=sq_ft,
-        year_built=year_built,
-        market_phase=market_phase,
-        state=state,
-    )
+    prop.address = address
+    prop.asset_type = asset_type
+    prop.sq_ft = sq_ft
+    prop.year_built = year_built
+    prop.market_phase = market_phase
+    prop.state = state
+    prop.vacancy_override = vacancy_override
+    prop.vacancy_override_pct = vacancy_override
+    prop.vacancy_is_override = explicit_override
+    apply_market_assumptions(deal_profile)
     refresh_deal_calculations(deal_profile)
     mark_profile_mutated()
 

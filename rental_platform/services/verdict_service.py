@@ -371,6 +371,9 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
 
 def refresh_deal_calculations(deal: DealProfile) -> None:
     """Keeps shared financing, verdict, and underwriting outputs in sync."""
+    from rental_platform.services.market_service import apply_market_assumptions
+
+    apply_market_assumptions(deal)
     capital = deal.capital_markets_details
     purchase_price = float(deal.acquisition_details.purchase_price)
     financing_mode = deal.other_details.get("wizard_financing_mode", "LTV %")

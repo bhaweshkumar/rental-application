@@ -1,4 +1,8 @@
-from rental_platform.services.market_service import get_market_assumptions
+from rental_platform.models import DealProfile, PropertyDetails
+from rental_platform.services.market_service import (
+    apply_market_assumptions,
+    get_market_assumptions,
+)
 
 
 def test_market_phase_sets_vacancy_default():
@@ -42,3 +46,39 @@ def test_state_risk_assumptions_are_dated_for_supported_states():
 
     assert assumptions.state_risk.as_of_date == "2026-12-20"
     assert assumptions.state_risk.source
+
+
+def test_apply_market_assumptions_updates_implicit_vacancy_and_verdict():
+    deal = DealProfile(property_details=PropertyDetails(
+        market_phase="Expansion",
+        state="Texas",
+    ))
+
+    apply_market_assumptions(deal)
+    assert deal.property_details.vacancy_pct == 5
+    assert deal.property_details.vacancy_is_override is False
+    assert deal.verdict_inputs.vacancy_pct == 5
+
+    deal.property_details.market_phase = "Recession"
+    apply_market_assumptions(deal)
+    assert deal.property_details.vacancy_pct == 8
+    assert deal.verdict_inputs.vacancy_pct == 8
+
+
+def test_apply_market_assumptions_preserves_explicit_vacancy_override():
+    deal = DealProfile(property_details=PropertyDetails(
+        market_phase="Recovery",
+        state="California",
+        vacancy_override=3,
+        vacancy_is_override=True,
+    ))
+
+    apply_market_assumptions(deal)
+    assert deal.property_details.vacancy_pct == 3
+    assert deal.property_details.vacancy_is_override is True
+    assert deal.verdict_inputs.vacancy_pct == 3
+
+    deal.property_details.market_phase = "Hyper-Supply"
+    apply_market_assumptions(deal)
+    assert deal.property_details.vacancy_pct == 3
+    assert deal.verdict_inputs.vacancy_pct == 3

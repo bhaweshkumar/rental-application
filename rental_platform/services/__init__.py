@@ -8,6 +8,7 @@ from .verdict_service import (
 from .api_client import AssessmentApiClient
 from .financing_service import calculate_loan_details, calculate_monthly_payment
 from .underwriting_service import calculate_noi, calculate_cap_rate, calculate_dscr, calculate_cash_on_cash
+from .market_service import apply_market_assumptions, get_market_assumptions
 
 __all__ = [
     "refresh_deal_calculations",
@@ -21,4 +22,6 @@ __all__ = [
     "calculate_dscr",
     "calculate_cash_on_cash",
     "AssessmentApiClient",
+    "apply_market_assumptions",
+    "get_market_assumptions",
 ]

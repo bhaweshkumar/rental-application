@@ -17,6 +17,11 @@ class PropertyDetails:
     year_built: int = 2000
     market_phase: str = "Expansion"
     state: str = ""
+    vacancy_pct: Optional[float] = None
+    vacancy_override: Optional[float] = None
+    vacancy_override_pct: Optional[float] = None
+    vacancy_is_override: bool = False
+    market_assumptions: Optional["MarketAssumptions"] = None
 
 
 @dataclass(frozen=True)
@@ -229,3 +234,4 @@ class DealProfile:
     profit_first_inputs: ProfitFirstInputs = field(default_factory=ProfitFirstInputs)
     profit_first_outputs: ProfitFirstOutputs = field(default_factory=ProfitFirstOutputs)
     other_details: Dict[str, Any] = field(default_factory=dict)
+    market_assumptions: Optional["MarketAssumptions"] = None

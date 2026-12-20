@@ -32,3 +32,32 @@ def get_market_assumptions(
         vacancy_is_override=vacancy_override is not None,
         state_risk=state_risk,
     )
+
+
+def apply_market_assumptions(deal) -> MarketAssumptions:
+    """Apply canonical market assumptions and keep verdict vacancy in sync."""
+    prop = deal.property_details
+    override = prop.vacancy_override
+    if override is None:
+        override = getattr(prop, "vacancy_override_pct", None)
+
+    is_override = override is not None or bool(prop.vacancy_is_override)
+    assumptions = get_market_assumptions(
+        prop.market_phase,
+        prop.state,
+        vacancy_override=override if is_override else None,
+    )
+
+    prop.vacancy_pct = assumptions.vacancy_pct
+    prop.vacancy_is_override = assumptions.vacancy_is_override
+    if assumptions.vacancy_is_override:
+        prop.vacancy_override = assumptions.vacancy_pct
+        prop.vacancy_override_pct = assumptions.vacancy_pct
+    else:
+        prop.vacancy_override = None
+        prop.vacancy_override_pct = None
+
+    deal.verdict_inputs.vacancy_pct = assumptions.vacancy_pct
+    deal.market_assumptions = assumptions
+    prop.market_assumptions = assumptions
+    return assumptions
