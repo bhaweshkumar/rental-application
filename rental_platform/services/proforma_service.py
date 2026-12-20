@@ -1,17 +1,59 @@
 """Proforma projection service."""
-from typing import List
+import math
+from numbers import Real
+from typing import List, Optional
 
 from rental_platform.models import ProformaAssumptions, ProformaYear
 
 
 def generate_proforma(
-    initial_gross_rent: float,
-    initial_opex: float,
-    vacancy_pct: int,
-    annual_debt_service: float,
-    assumptions: ProformaAssumptions,
+    initial_gross_rent: Optional[float],
+    initial_opex: Optional[float],
+    vacancy_pct: Optional[float],
+    annual_debt_service: Optional[float],
+    assumptions: Optional[ProformaAssumptions],
 ) -> List[ProformaYear]:
-    """Generates a multi-year proforma based on growth assumptions."""
+    """Generate projections, or return an empty list for unknown operating inputs.
+
+    Unknown or invalid holding-period and growth assumptions are rejected.
+    """
+    if not isinstance(assumptions, ProformaAssumptions):
+        raise ValueError("assumptions must be provided")
+    years = assumptions.holding_period_years
+    if isinstance(years, bool) or not isinstance(years, int) or not 1 <= years <= 10:
+        raise ValueError("holding_period_years must be an integer from 1 to 10")
+
+    def validate_nonnegative(field: str, value: object, maximum: Optional[float] = None) -> None:
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, Real)
+            or not math.isfinite(value)
+            or value < 0
+            or (maximum is not None and value > maximum)
+        ):
+            bounds = f" between 0 and {maximum}" if maximum is not None else " nonnegative"
+            raise ValueError(f"{field} must be a finite{bounds} number")
+
+    validate_nonnegative("rent_growth_pct", assumptions.rent_growth_pct)
+    validate_nonnegative("expense_growth_pct", assumptions.expense_growth_pct)
+
+    inputs = {
+        "initial_gross_rent": initial_gross_rent,
+        "initial_opex": initial_opex,
+        "vacancy_pct": vacancy_pct,
+        "annual_debt_service": annual_debt_service,
+    }
+    for field, value in inputs.items():
+        if value is not None:
+            validate_nonnegative(field, value, 100 if field == "vacancy_pct" else None)
+    if (
+        initial_gross_rent is None
+        or initial_opex is None
+        or vacancy_pct is None
+        or annual_debt_service is None
+    ):
+        return []
+
     proforma_years = []
     current_gpr = initial_gross_rent
     current_opex = initial_opex
