@@ -13,6 +13,7 @@ __pycache__/
 *.swo
 .idea/
 .vscode/        
+.worktrees/
 */__pycache__/
 */.DS_Store
 */.env
