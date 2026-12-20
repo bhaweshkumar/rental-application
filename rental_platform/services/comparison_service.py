@@ -127,10 +127,11 @@ def _calculate_metrics(record: dict) -> dict[str, Optional[float]]:
         and expenses_are_known
     ):
         annual_operating_expenses = sum(expense_values[:2]) + sum(expense_values[2:]) * 12
-        effective_gross_income = (
-            (monthly_rent + monthly_other_income) * 12 * (1 - vacancy_pct / 100)
-        )
-        noi = effective_gross_income - annual_operating_expenses
+        if math.isfinite(annual_operating_expenses):
+            effective_gross_income = (
+                (monthly_rent + monthly_other_income) * 12 * (1 - vacancy_pct / 100)
+            )
+            noi = effective_gross_income - annual_operating_expenses
 
     monthly_cash_flow = None
     if (
