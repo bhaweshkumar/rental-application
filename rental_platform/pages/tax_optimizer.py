@@ -1,10 +1,10 @@
 """Tax and refinance estimates page."""
+from dataclasses import replace
 import math
 from numbers import Real
 
 import streamlit as st
 
-from rental_platform.models import RefinanceAssumptions
 from rental_platform.services import (
     calculate_depreciation, calculate_depreciation_from_purchase,
     calculate_refinance_outputs,
@@ -27,6 +27,13 @@ def _format_money(value: float | None, state: str) -> str:
 
 def _float_or_none(value):
     return None if value is None else float(value)
+
+
+def _update_initial_cash(deal_profile, key) -> None:
+    assumptions = deal_profile.refinance_assumptions
+    assumptions.initial_cash_invested = st.session_state[key]
+    assumptions.initial_cash_invested_explicit = assumptions.initial_cash_invested is not None
+    deal_profile.refinance_assumptions = assumptions
 
 
 def _show_refinance(deal_profile) -> None:
@@ -72,11 +79,21 @@ def _show_refinance(deal_profile) -> None:
     closing = st.number_input("Refinance Closing Costs ($)", value=_float_or_none(assumptions.closing_costs), step=100.0, format="%.2f")
     if assumptions.initial_cash_invested is None:
         st.caption(
-            "Enter initial cash directly. A new refinance estimate can use the verdict "
+            "Enter initial cash directly. The refinance estimate can use the verdict "
             "total when acquisition closing costs and rent-ready repairs are explicit."
         )
-    cash = st.number_input("Initial Cash Invested ($)", value=_float_or_none(assumptions.initial_cash_invested), step=1000.0, format="%.2f")
-    assumptions = RefinanceAssumptions(arv, ltv, interest, months, payoff, closing, cash)
+    cash_key = f"refinance_initial_cash_{deal_profile.id}"
+    if cash_key not in st.session_state or not assumptions.initial_cash_invested_explicit:
+        st.session_state[cash_key] = _float_or_none(assumptions.initial_cash_invested)
+    cash = st.number_input(
+        "Initial Cash Invested ($)", value=None, key=cash_key, step=1000.0, format="%.2f",
+        on_change=_update_initial_cash, args=(deal_profile, cash_key),
+    )
+    assumptions = replace(
+        assumptions, arv=arv, refinance_ltv_pct=ltv,
+        refinance_interest_rate_pct=interest, stabilization_months=months,
+        original_loan_payoff=payoff, closing_costs=closing, initial_cash_invested=cash,
+    )
     result = calculate_refinance_outputs(assumptions)
     deal_profile.refinance_assumptions = assumptions
     deal_profile.refinance_outputs = result

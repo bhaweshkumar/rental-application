@@ -223,6 +223,7 @@ class RefinanceAssumptions:
     original_loan_payoff: Optional[float] = None
     closing_costs: Optional[float] = None
     initial_cash_invested: Optional[float] = None
+    initial_cash_invested_explicit: bool = True
 
 
 @dataclass
@@ -293,20 +294,26 @@ class DealProfile:
     def refinance_assumptions(self) -> RefinanceAssumptions:
         stored = self.other_details.get("refinance_assumptions")
         if isinstance(stored, RefinanceAssumptions):
-            return stored
-        if isinstance(stored, dict):
-            return RefinanceAssumptions(**stored)
-        return RefinanceAssumptions(
-            arv=self.acquisition_details.arv,
-            refinance_ltv_pct=self.acquisition_details.refi_ltv_pct,
-            initial_cash_invested=(
+            assumptions = RefinanceAssumptions(**asdict(stored))
+        elif isinstance(stored, dict):
+            assumptions = RefinanceAssumptions(
+                **{"initial_cash_invested_explicit": False, **stored}
+            )
+        else:
+            assumptions = RefinanceAssumptions(
+                arv=self.acquisition_details.arv,
+                refinance_ltv_pct=self.acquisition_details.refi_ltv_pct,
+                initial_cash_invested_explicit=False,
+            )
+        if not assumptions.initial_cash_invested_explicit:
+            assumptions.initial_cash_invested = (
                 self.verdict_outputs.total_cash_required
                 if self.capital_markets_details.closing_costs_explicit
                 and self.capital_markets_details.closing_costs is not None
                 and self.verdict_inputs.rent_ready_repairs is not None
                 else None
-            ),
-        )
+            )
+        return assumptions
 
     @refinance_assumptions.setter
     def refinance_assumptions(self, value: RefinanceAssumptions) -> None:

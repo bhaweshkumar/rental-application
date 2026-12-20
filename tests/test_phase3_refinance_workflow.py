@@ -87,6 +87,93 @@ def test_fresh_deal_initial_cash_is_unavailable():
     assert {m.label: m.value for m in app.metric}["Capital Remaining"] == "Unavailable"
 
 
+def test_derived_initial_cash_tracks_verdict_and_missing_evidence_on_rerun():
+    deal = deal_with_refinance(initial_cash_invested_explicit=False)
+    deal.verdict_outputs.total_cash_required = 100_000
+    deal.capital_markets_details.closing_costs = 0
+    deal.capital_markets_details.closing_costs_explicit = True
+    deal.verdict_inputs.rent_ready_repairs = 0
+    app = page(deal)
+    assert {m.label: m.value for m in app.metric}["Capital Remaining"] == "$30,000.00"
+    deal.verdict_outputs.total_cash_required = 120_000
+    app.run()
+    cash = next(w for w in app.number_input if w.label == "Initial Cash Invested ($)")
+    assert cash.value == 120_000
+    assert deal.refinance_assumptions.initial_cash_invested == 120_000
+    assert {m.label: m.value for m in app.metric}["Capital Remaining"] == "$50,000.00"
+    deal.verdict_inputs.rent_ready_repairs = None
+    app.run()
+    assert next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").value is None
+    assert deal.refinance_assumptions.initial_cash_invested is None
+    assert {m.label: m.value for m in app.metric}["Capital Remaining"] == "Unavailable"
+    deal.verdict_inputs.rent_ready_repairs = 0
+    deal.verdict_outputs.total_cash_required = 0
+    app.run()
+    assert next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").value == 0
+
+
+@pytest.mark.parametrize("cash", [0.0, 50_000.0])
+def test_manual_initial_cash_survives_verdict_and_evidence_changes(cash):
+    deal = DealProfile()
+    deal.verdict_outputs.total_cash_required = 100_000
+    deal.capital_markets_details.closing_costs = 0
+    deal.capital_markets_details.closing_costs_explicit = True
+    deal.verdict_inputs.rent_ready_repairs = 0
+    app = page(deal)
+    next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").set_value(cash).run()
+    deal.verdict_outputs.total_cash_required = 110_000
+    app.run()
+    assert next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").value == cash
+    restored = _deal_from_record(asdict(deal))
+    restored.verdict_outputs.total_cash_required = 120_000
+    restored.verdict_inputs.rent_ready_repairs = None
+    reopened = page(restored)
+    assert next(w for w in reopened.number_input if w.label == "Initial Cash Invested ($)").value == cash
+    assert restored.refinance_assumptions.initial_cash_invested_explicit
+
+
+def test_clearing_manual_cash_restores_derived_cash():
+    deal = DealProfile()
+    deal.verdict_outputs.total_cash_required = 100_000
+    deal.capital_markets_details.closing_costs = 0
+    deal.capital_markets_details.closing_costs_explicit = True
+    deal.verdict_inputs.rent_ready_repairs = 0
+    app = page(deal)
+    next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").set_value(50_000.0).run()
+    next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").set_value(None).run()
+    assert next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").value == 100_000
+    assert not deal.refinance_assumptions.initial_cash_invested_explicit
+
+
+@pytest.mark.parametrize("missing", ["closing", "closing_explicit", "verdict"])
+def test_stored_derived_cash_becomes_unavailable_when_evidence_is_lost(missing):
+    deal = deal_with_refinance(initial_cash_invested_explicit=False)
+    deal.capital_markets_details.closing_costs = 0
+    deal.capital_markets_details.closing_costs_explicit = True
+    deal.verdict_inputs.rent_ready_repairs = 0
+    deal.verdict_outputs.total_cash_required = 100_000
+    app = page(deal)
+    if missing == "closing":
+        deal.capital_markets_details.closing_costs = None
+    elif missing == "closing_explicit":
+        deal.capital_markets_details.closing_costs_explicit = False
+    else:
+        deal.verdict_outputs.total_cash_required = None
+    app.run()
+    assert next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").value is None
+    assert {m.label: m.value for m in app.metric}["Capital Remaining"] == "Unavailable"
+
+
+def test_legacy_cached_cash_is_not_assumed_explicit():
+    deal = DealProfile()
+    deal.other_details["refinance_assumptions"] = {"initial_cash_invested": 100_000}
+    deal.verdict_outputs.total_cash_required = 120_000
+    deal.capital_markets_details.closing_costs = 0
+    deal.capital_markets_details.closing_costs_explicit = True
+    deal.verdict_inputs.rent_ready_repairs = 0
+    assert deal.refinance_assumptions.initial_cash_invested == 120_000
+
+
 def test_wizard_draft_does_not_convert_unknown_repairs_to_zero():
     assert _seed_draft_values(DealProfile())["rent_ready_repairs"] is None
 
