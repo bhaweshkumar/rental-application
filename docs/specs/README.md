@@ -4,6 +4,8 @@
 
 - [Rental investment decisions](product-north-star-spec.md): approved phase 1
   direction and a roadmap for review.
+- [Phase 3 Proforma and DCF](phase-3-proforma-dcf-spec.md): approved first
+  Phase 3 subproject specification.
 - [Phase 2 market, rehab, and comparison](phase-2-market-rehab-comparison-spec.md):
   approved Phase 2 specification.
 
