@@ -70,6 +70,11 @@ def _show_refinance(deal_profile) -> None:
         step=1000.0, format="%.2f",
     )
     closing = st.number_input("Refinance Closing Costs ($)", value=_float_or_none(assumptions.closing_costs), step=100.0, format="%.2f")
+    if assumptions.initial_cash_invested is None:
+        st.caption(
+            "Enter initial cash directly. A new refinance estimate can use the verdict "
+            "total when acquisition closing costs and rent-ready repairs are explicit."
+        )
     cash = st.number_input("Initial Cash Invested ($)", value=_float_or_none(assumptions.initial_cash_invested), step=1000.0, format="%.2f")
     assumptions = RefinanceAssumptions(arv, ltv, interest, months, payoff, closing, cash)
     result = calculate_refinance_outputs(assumptions)

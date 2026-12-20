@@ -5,6 +5,7 @@ from streamlit.testing.v1 import AppTest
 
 from rental_platform.models import DealProfile, RefinanceAssumptions
 from rental_platform.services.crm_service import _deal_from_record
+from rental_platform.pages.deal_verdict_wizard import _seed_draft_values
 
 
 def page(deal):
@@ -53,6 +54,65 @@ def test_explicit_zeros_are_known_and_saved():
     assert metrics["Cash Pulled Out"] == "$0.00"
     assert metrics["Capital Remaining"] == "No capital remaining"
     assert deal.refinance_outputs.capital_remaining == 0
+
+
+@pytest.mark.parametrize(
+    ("total", "closing", "repairs", "expected"),
+    [
+        (None, 0, 0, None),
+        (100_000, None, 0, None),
+        (100_000, 0, None, None),
+        (0, 0, 0, 0),
+        (100_000, 5_000, 10_000, 100_000),
+    ],
+)
+def test_initial_cash_seed_requires_known_verdict_and_explicit_acquisition_costs(
+    total, closing, repairs, expected
+):
+    deal = DealProfile()
+    deal.verdict_outputs.total_cash_required = total
+    deal.capital_markets_details.closing_costs = closing
+    deal.capital_markets_details.closing_costs_explicit = closing is not None
+    deal.verdict_inputs.rent_ready_repairs = repairs
+    deal.underwriting_outputs.total_cash_invested = 999_999
+    app = page(deal)
+    assert not app.exception
+    assert next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").value == expected
+
+
+def test_fresh_deal_initial_cash_is_unavailable():
+    app = page(DealProfile())
+    assert not app.exception
+    assert next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").value is None
+    assert {m.label: m.value for m in app.metric}["Capital Remaining"] == "Unavailable"
+
+
+def test_wizard_draft_does_not_convert_unknown_repairs_to_zero():
+    assert _seed_draft_values(DealProfile())["rent_ready_repairs"] is None
+
+
+def test_default_closing_cost_assumption_is_not_an_explicit_input():
+    deal = DealProfile()
+    deal.verdict_outputs.total_cash_required = 70_000
+    deal.capital_markets_details.closing_costs = 7_500
+    deal.verdict_inputs.rent_ready_repairs = 0
+    app = page(deal)
+    assert not app.exception
+    assert next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").value is None
+
+
+def test_capital_page_records_explicit_closing_cost_and_crm_round_trip():
+    deal = DealProfile()
+    app = AppTest.from_file(__file__)
+    app.session_state["deal_profile"] = deal
+    app.session_state["test_page"] = "capital"
+    app.run()
+    assert not deal.capital_markets_details.closing_costs_explicit
+    next(w for w in app.slider if w.label == "Closing Costs (%)").set_value(0).run()
+    assert not app.exception
+    restored = _deal_from_record(asdict(deal))
+    assert restored.capital_markets_details.closing_costs_explicit
+    assert restored.capital_markets_details.closing_costs == 0
 
 
 def test_inputs_outputs_and_crm_round_trip():
@@ -161,5 +221,8 @@ if __name__ == "__main__":
 
     if st.session_state.get("test_page") == "elsewhere":
         st.write("Another page")
+    elif st.session_state.get("test_page") == "capital":
+        from rental_platform.pages.capital_markets_simulator import show_capital_markets_simulator
+        show_capital_markets_simulator()
     else:
         show_tax_optimizer()

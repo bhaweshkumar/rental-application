@@ -69,9 +69,10 @@ class CapitalMarketsDetails:
     closing_costs_pct: int = 3
     loan_amount: float = 0.0
     down_payment: float = 0.0
-    closing_costs: float = 0.0
+    closing_costs: Optional[float] = None
     monthly_payment: float = 0.0
     annual_debt_service: float = 0.0
+    closing_costs_explicit: bool = False
 
 
 @dataclass
@@ -106,7 +107,7 @@ class VerdictInputs:
     monthly_rent: float = 0.0
     monthly_other_income: float = 0.0
     vacancy_pct: float = 5.0
-    rent_ready_repairs: float = 0.0
+    rent_ready_repairs: Optional[float] = None
 
 
 @dataclass
@@ -118,7 +119,7 @@ class VerdictOutputs:
     dscr: Optional[float] = 0.0
     cap_rate: Optional[float] = 0.0
     cash_on_cash_return: Optional[float] = 0.0
-    total_cash_required: Optional[float] = 0.0
+    total_cash_required: Optional[float] = None
     verdict_status: str = "Fail"
     verdict_reasons: List[str] = field(default_factory=list)
 
@@ -298,7 +299,13 @@ class DealProfile:
         return RefinanceAssumptions(
             arv=self.acquisition_details.arv,
             refinance_ltv_pct=self.acquisition_details.refi_ltv_pct,
-            initial_cash_invested=self.underwriting_outputs.total_cash_invested,
+            initial_cash_invested=(
+                self.verdict_outputs.total_cash_required
+                if self.capital_markets_details.closing_costs_explicit
+                and self.capital_markets_details.closing_costs is not None
+                and self.verdict_inputs.rent_ready_repairs is not None
+                else None
+            ),
         )
 
     @refinance_assumptions.setter

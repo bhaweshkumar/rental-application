@@ -339,8 +339,8 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
     else:
         total_cash_required = calculate_total_cash_invested(
             capital.down_payment,
-            capital.closing_costs,
-            verdict_inputs.rent_ready_repairs,
+            capital.closing_costs if capital.closing_costs is not None else 0.0,
+            verdict_inputs.rent_ready_repairs if verdict_inputs.rent_ready_repairs is not None else 0.0,
         )
         dscr = calculate_dscr(noi, capital.annual_debt_service)
         monthly_cash_flow = (noi - capital.annual_debt_service) / 12 if capital.annual_debt_service else 0.0
