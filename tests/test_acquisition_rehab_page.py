@@ -1,7 +1,7 @@
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from rental_platform.models import DealProfile
+from rental_platform.models import BrrrrMetrics, DealProfile
 
 
 def _page(deal):
@@ -48,6 +48,81 @@ def test_explicit_zero_rehab_remains_a_valid_estimate():
     assert not at.exception
     assert _metrics(at)["Total Rehab Budget"] == "$0"
     assert _metrics(at)["All-In Cost"] == "$250,000"
+
+
+def test_zero_purchase_shows_validation_and_recovers():
+    deal = DealProfile()
+    at = _page(deal).run()
+    at.number_input[0].set_value(0).run()
+
+    assert not at.exception
+    assert any("purchase_price must be greater than zero" in item.value for item in at.error)
+    assert "All-In Cost" not in _metrics(at)
+    assert deal.acquisition_details.purchase_price == 0
+
+    at.run()
+    at.number_input[0].set_value(250000).run()
+    assert not at.exception
+    assert _metrics(at)["All-In Cost"] == "$273,000"
+
+
+@pytest.mark.parametrize(
+    ("missing_field", "label"),
+    [
+        ("all_in_cost", "All-In Cost"),
+        ("equity_capture", "Equity Captured"),
+        ("refi_loan_amount", "Refi Loan Amount"),
+        ("cash_out_proceeds", "Cash Out"),
+    ],
+)
+def test_optional_brrrr_metric_is_unavailable(monkeypatch, missing_field, label):
+    from rental_platform.pages import acquisition_rehab_modeler
+
+    values = dict(
+        all_in_cost=273000, equity_capture=77000,
+        refi_loan_amount=262500, cash_out_proceeds=-10500,
+    )
+    values[missing_field] = None
+    monkeypatch.setattr(
+        acquisition_rehab_modeler, "calculate_brrrr_metrics",
+        lambda *args: BrrrrMetrics(**values),
+    )
+    at = _page(DealProfile()).run()
+
+    assert not at.exception
+    assert _metrics(at)[label] == "Unavailable"
+    if missing_field == "cash_out_proceeds":
+        assert not next(metric for metric in at.metric if metric.label == label).delta
+
+
+def test_unknown_arv_leaves_dependent_metrics_unavailable():
+    deal = DealProfile()
+    deal.acquisition_details.arv = None
+    at = _page(deal).run()
+
+    assert not at.exception
+    metrics = _metrics(at)
+    assert metrics["All-In Cost"] == "$273,000"
+    assert metrics["Equity Captured"] == "Unavailable"
+    assert metrics["Refi Loan Amount"] == "Unavailable"
+    assert metrics["Cash Out"] == "Unavailable"
+
+
+@pytest.mark.parametrize(
+    ("arv", "cash_out", "delta"),
+    [(500000, "$102,000", "Positive = money back"),
+     (350000, "$-10,500", "Negative = money left in"),
+     (364000, "$0", "Negative = money left in")],
+)
+def test_known_cash_out_values_keep_existing_display(arv, cash_out, delta):
+    deal = DealProfile()
+    deal.acquisition_details.arv = arv
+    at = _page(deal).run()
+
+    assert not at.exception
+    metric = next(metric for metric in at.metric if metric.label == "Cash Out")
+    assert metric.value == cash_out
+    assert metric.delta == delta
 
 
 if __name__ == "__main__":

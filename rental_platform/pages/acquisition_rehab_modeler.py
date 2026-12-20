@@ -12,6 +12,10 @@ from rental_platform.utils import get_safe_index
 REHAB_LEVEL_OPTIONS = list(REHAB_COSTS_PER_SQFT.keys())
 
 
+def _format_metric(value: float | None) -> str:
+    return f"${value:,.0f}" if value is not None else "Unavailable"
+
+
 def show_acquisition_rehab_modeler() -> None:
     st.header("Step 2: Acquisition & Rehab Modeler")
     st.markdown(
@@ -67,13 +71,20 @@ def show_acquisition_rehab_modeler() -> None:
         if total_budget is None:
             st.info("BRRRR analysis unavailable without a rehab estimate.")
         else:
-            brrrr = calculate_brrrr_metrics(purchase_price, total_budget, arv, refi_ltv)
-            b1, b2, b3, b4 = st.columns(4)
-            b1.metric("All-In Cost", f"${brrrr.all_in_cost:,.0f}")
-            b2.metric("Equity Captured", f"${brrrr.equity_capture:,.0f}")
-            b3.metric("Refi Loan Amount", f"${brrrr.refi_loan_amount:,.0f}")
-            b4.metric("Cash Out", f"${brrrr.cash_out_proceeds:,.0f}",
-                delta="Positive = money back" if brrrr.cash_out_proceeds > 0 else "Negative = money left in")
+            try:
+                brrrr = calculate_brrrr_metrics(purchase_price, total_budget, arv, refi_ltv)
+            except ValueError as exc:
+                st.error(f"Invalid BRRRR inputs: {exc}")
+            else:
+                b1, b2, b3, b4 = st.columns(4)
+                b1.metric("All-In Cost", _format_metric(brrrr.all_in_cost))
+                b2.metric("Equity Captured", _format_metric(brrrr.equity_capture))
+                b3.metric("Refi Loan Amount", _format_metric(brrrr.refi_loan_amount))
+                cash_out = brrrr.cash_out_proceeds
+                delta = None
+                if cash_out is not None:
+                    delta = "Positive = money back" if cash_out > 0 else "Negative = money left in"
+                b4.metric("Cash Out", _format_metric(cash_out), delta=delta)
 
     # Persist to canonical profile
     acq.purchase_price = purchase_price
