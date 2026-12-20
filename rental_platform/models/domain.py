@@ -214,6 +214,30 @@ class DcfOutputs:
 
 
 @dataclass
+class RefinanceAssumptions:
+    arv: Optional[float] = None
+    refinance_ltv_pct: Optional[float] = None
+    refinance_interest_rate_pct: Optional[float] = None
+    stabilization_months: Optional[int] = None
+    original_loan_payoff: Optional[float] = None
+    closing_costs: Optional[float] = None
+    initial_cash_invested: Optional[float] = None
+
+
+@dataclass
+class RefinanceOutputs:
+    new_loan_amount: Optional[float] = None
+    cash_pulled_out: Optional[float] = None
+    capital_remaining: Optional[float] = None
+    new_loan_state: str = "unavailable"
+    cash_pulled_out_state: str = "unavailable"
+    capital_remaining_state: str = "unavailable"
+    capital_remaining_status: Optional[str] = None
+    status: str = "unavailable"
+    reasons: List[str] = field(default_factory=list)
+
+
+@dataclass
 class TaxOptimizationInputs:
     enable_cost_segregation: bool = False
     cost_seg_5_year_pct: int = 15
