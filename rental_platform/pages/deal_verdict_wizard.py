@@ -163,7 +163,7 @@ def _seed_draft_values(deal_profile) -> Dict[str, object]:
         "purchase_price": coerce_int(acq.purchase_price, minimum=0),
         "monthly_rent": coerce_float(vi.monthly_rent, minimum=0.0),
         "monthly_other_income": coerce_float(vi.monthly_other_income, minimum=0.0),
-        "vacancy_pct": coerce_int(vi.vacancy_pct, minimum=0, maximum=20),
+        "vacancy_pct": coerce_float(vi.vacancy_pct, minimum=0.0, maximum=100.0),
         "loan_type": cap.loan_type,
         "wizard_financing_mode": deal_profile.other_details.get("wizard_financing_mode", "LTV %"),
         "ltv_pct": coerce_int(cap.ltv_pct, minimum=50, maximum=97),
@@ -236,7 +236,7 @@ def _write_field_to_profile(field_name: str, deal_profile) -> None:
     elif field_name == "monthly_other_income":
         vi.monthly_other_income = coerce_float(v, minimum=0.0)
     elif field_name == "vacancy_pct":
-        vi.vacancy_pct = coerce_int(v, minimum=0, maximum=20)
+        vi.vacancy_pct = coerce_float(v, minimum=0.0, maximum=100.0)
     elif field_name == "rent_ready_repairs":
         vi.rent_ready_repairs = coerce_float(v, minimum=0.0)
     elif field_name == "wizard_financing_mode":
@@ -512,7 +512,7 @@ def _render_rent_step(deal_profile) -> None:
         "Other Monthly Income", "monthly_other_income", minimum=0.0, step=25.0,
         help_text="Parking, pet rent, laundry, or other recurring monthly income.",
     )
-    _draft_slider("Vacancy Rate (%)", "vacancy_pct", minimum=0, maximum=20, step=1)
+    _draft_slider("Vacancy Rate (%)", "vacancy_pct", minimum=0.0, maximum=100.0, step=0.01)
 
     action = _show_step_actions("Back to Property", "Continue to Financing")
     if action == "previous":

@@ -35,7 +35,7 @@ class StateRiskAssumption:
 class MarketAssumptions:
     market_phase: str
     state: str
-    vacancy_pct: int
+    vacancy_pct: float
     vacancy_is_override: bool
     state_risk: StateRiskAssumption
 
@@ -104,7 +104,7 @@ class ExpenseLineItems:
 class VerdictInputs:
     monthly_rent: float = 0.0
     monthly_other_income: float = 0.0
-    vacancy_pct: int = 5
+    vacancy_pct: float = 5.0
     rent_ready_repairs: float = 0.0
 
 

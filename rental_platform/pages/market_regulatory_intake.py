@@ -61,9 +61,10 @@ def show_market_regulatory_intake() -> None:
         existing_override = prop.vacancy_override
         if existing_override is None:
             existing_override = getattr(prop, "vacancy_override_pct", None)
+        had_override = bool(prop.vacancy_is_override or existing_override is not None)
         explicit_override = st.checkbox(
             "Use explicit vacancy override",
-            value=bool(prop.vacancy_is_override or existing_override is not None),
+            value=had_override,
             key="market_explicit_vacancy_override",
         )
         if explicit_override:
@@ -87,7 +88,7 @@ def show_market_regulatory_intake() -> None:
         c1, c2 = st.columns(2)
         c1.metric(
             "Assumed Vacancy",
-            f"{assumptions.vacancy_pct:.1f}%" if explicit_override else f"{assumptions.vacancy_pct:g}%",
+            f"{assumptions.vacancy_pct:g}%",
             help="Implicit phase default unless an explicit investor override is enabled.",
         )
         c2.info(
@@ -95,6 +96,15 @@ def show_market_regulatory_intake() -> None:
             f"**Assumption date:** {assumptions.state_risk.as_of_date}\n\n"
             f"**Source:** {assumptions.state_risk.source}"
         )
+
+    market_changed = (
+        market_phase != MARKET_PHASE_OPTIONS[get_safe_index(MARKET_PHASE_OPTIONS, prop.market_phase)]
+        or state != US_STATES[get_safe_index(US_STATES, prop.state)]
+        or explicit_override != had_override
+        or (explicit_override and vacancy_override != (
+            existing_override if existing_override is not None else 5.0
+        ))
+    )
 
     # Write to canonical profile and signal the mutation to the session layer
     prop.address = address
@@ -106,7 +116,7 @@ def show_market_regulatory_intake() -> None:
     prop.vacancy_override = vacancy_override
     prop.vacancy_override_pct = vacancy_override
     prop.vacancy_is_override = explicit_override
-    apply_market_assumptions(deal_profile)
+    apply_market_assumptions(deal_profile, sync_verdict=market_changed)
     refresh_deal_calculations(deal_profile)
     mark_profile_mutated()
 

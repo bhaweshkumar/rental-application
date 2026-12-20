@@ -12,7 +12,7 @@ from rental_platform.models import MarketAssumptions, StateRiskAssumption
 def get_market_assumptions(
     market_phase: str,
     state: str,
-    vacancy_override: int | None = None,
+    vacancy_override: float | None = None,
 ) -> MarketAssumptions:
     """Resolve a phase vacancy default while preserving an explicit override."""
     try:
@@ -34,8 +34,8 @@ def get_market_assumptions(
     )
 
 
-def apply_market_assumptions(deal) -> MarketAssumptions:
-    """Apply canonical market assumptions and keep verdict vacancy in sync."""
+def apply_market_assumptions(deal, *, sync_verdict: bool = True) -> MarketAssumptions:
+    """Apply canonical market assumptions, optionally synchronizing the verdict."""
     prop = deal.property_details
     override = prop.vacancy_override
     if override is None:
@@ -57,7 +57,8 @@ def apply_market_assumptions(deal) -> MarketAssumptions:
         prop.vacancy_override = None
         prop.vacancy_override_pct = None
 
-    deal.verdict_inputs.vacancy_pct = assumptions.vacancy_pct
+    if sync_verdict:
+        deal.verdict_inputs.vacancy_pct = assumptions.vacancy_pct
     deal.market_assumptions = assumptions
     prop.market_assumptions = assumptions
     return assumptions
