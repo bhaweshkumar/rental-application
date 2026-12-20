@@ -1,6 +1,7 @@
 """Profit First Allocator page."""
 import math
 from decimal import Decimal, ROUND_HALF_EVEN
+from fractions import Fraction
 
 import streamlit as st
 
@@ -37,6 +38,18 @@ def _rounded_cents(amount):
     return int(
         (Decimal(str(amount)) * 100).to_integral_value(rounding=ROUND_HALF_EVEN)
     )
+
+
+def _allocate_cents(gross_cents, inputs):
+    shares = [
+        Fraction(gross_cents) * Fraction(str(getattr(inputs, field))) / 100
+        for field, _ in _TAPS
+    ]
+    cents = [share.numerator // share.denominator for share in shares]
+    order = sorted(range(len(shares)), key=lambda i: shares[i] - cents[i], reverse=True)
+    for index in order[:gross_cents - sum(cents)]:
+        cents[index] += 1
+    return cents
 
 
 def show_profit_first_allocator() -> None:
@@ -110,13 +123,16 @@ def show_profit_first_allocator() -> None:
     deal_profile.profit_first_outputs = pf_outputs
 
     gross_cents = _rounded_cents(gross_income)
-    profit_cents = _rounded_cents(pf_outputs.profit_allocation)
-    owners_pay_cents = _rounded_cents(pf_outputs.owners_pay_allocation)
-    tax_cents = _rounded_cents(pf_outputs.tax_allocation)
-    opex_cents = gross_cents - profit_cents - owners_pay_cents - tax_cents
+    profit_cents, owners_pay_cents, tax_cents, opex_cents = _allocate_cents(
+        gross_cents, pf_inputs
+    )
 
     with st.container(border=True):
         st.subheader(f"Annual Allocations (Gross: {_format_cents(gross_cents)}/year)")
+        st.caption(
+            "Displayed annual cents use largest-remainder allocation; ties go to "
+            "Profit, Owner Pay, Tax, then OpEx."
+        )
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Profit", _format_cents(profit_cents))
         c2.metric("Owner Pay", _format_cents(owners_pay_cents))

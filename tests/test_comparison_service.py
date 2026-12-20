@@ -244,6 +244,57 @@ def test_large_finite_expense_total_remains_available(tmp_path):
     assert metrics["dscr"] == pytest.approx(-1e297)
 
 
+@pytest.mark.parametrize(
+    ("section", "overrides", "unavailable"),
+    [
+        ("acquisition_details", {"purchase_price": 1e308, "total_rehab_budget": 1e308},
+         ("all_in_cost", "equity_capture")),
+        ("verdict_inputs", {"monthly_rent": 1e308, "monthly_other_income": 1e308},
+         ("monthly_cash_flow", "cap_rate", "dscr")),
+        ("verdict_inputs", {"monthly_rent": 1e308, "vacancy_pct": 100},
+         ("monthly_cash_flow", "cap_rate", "dscr")),
+        ("acquisition_details", {"purchase_price": 1e-308},
+         ("cap_rate",)),
+        ("acquisition_details", {"purchase_price": 1e-303},
+         ("cap_rate",)),
+        ("capital_markets_details", {"annual_debt_service": 1e-308},
+         ("dscr",)),
+    ],
+)
+def test_overflowed_metrics_are_unavailable_and_unranked(
+    tmp_path, section, overrides, unavailable
+):
+    overflow = _saved_deal("overflow")
+    overflow[section].update(overrides)
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(json.dumps([overflow, _saved_deal()]), encoding="utf-8")
+
+    rows = load_saved_comparisons(filepath).rows
+    for metric in unavailable:
+        assert rows[0].metrics[metric] is None
+        assert [(row.deal_id, row.rank) for row in rank_comparisons(rows, metric)] == [
+            ("complete", 1), ("overflow", None)
+        ]
+
+
+def test_cash_flow_overflow_does_not_hide_finite_other_metrics(tmp_path):
+    overflow = _saved_deal("overflow")
+    overflow["verdict_inputs"]["monthly_rent"] = 0
+    overflow["expense_line_items"] = {
+        key: 0 for key in overflow["expense_line_items"]
+    }
+    overflow["expense_line_items"]["annual_property_taxes"] = 1e308
+    overflow["capital_markets_details"]["annual_debt_service"] = 1e308
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(json.dumps([overflow]), encoding="utf-8")
+
+    metrics = load_saved_comparisons(filepath).rows[0].metrics
+
+    assert metrics["monthly_cash_flow"] is None
+    assert metrics["cap_rate"] == pytest.approx(-5e304)
+    assert metrics["dscr"] == pytest.approx(-1)
+
+
 @pytest.mark.parametrize("purchase_price", [None, 0, -1])
 @pytest.mark.parametrize("debt_service", [0, 12000])
 def test_invalid_purchase_price_excludes_all_purchase_dependent_metrics_from_ranking(
