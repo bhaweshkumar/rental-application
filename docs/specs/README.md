@@ -4,6 +4,8 @@
 
 - [Rental investment decisions](product-north-star-spec.md): approved phase 1
   direction and a roadmap for review.
+- [Phase 2 market, rehab, and comparison](phase-2-market-rehab-comparison-spec.md):
+  approved Phase 2 specification.
 
 ## Earlier specifications
 
