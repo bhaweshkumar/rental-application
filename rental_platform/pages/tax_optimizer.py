@@ -7,6 +7,10 @@ from rental_platform.session import mark_profile_mutated
 DEPRECIATION_PERIOD = 27.5  # Residential rental property
 
 
+def _format_depreciation(value: float | None) -> str:
+    return "Unavailable" if value is None else f"${value:,.0f}"
+
+
 def show_tax_optimizer() -> None:
     st.header("Step 6: Tax & Depreciation Optimizer")
     st.markdown(
@@ -51,10 +55,14 @@ def show_tax_optimizer() -> None:
     with st.container(border=True):
         st.subheader("Depreciation Summary")
         c1, c2, c3 = st.columns(3)
-        c1.metric("Year 1 Bonus Depreciation", f"${tax_outputs.year_1_bonus_depreciation:,.0f}")
-        c2.metric("Year 1 Standard Depreciation", f"${tax_outputs.year_1_standard_depreciation:,.0f}")
-        c3.metric("Total Year 1 Depreciation", f"${tax_outputs.total_year_1_depreciation:,.0f}")
-        st.metric("Annual Depreciation (Yr 2+)", f"${tax_outputs.annual_std_depreciation_after_y1:,.0f}")
+        c1.metric("Year 1 Bonus Depreciation", _format_depreciation(tax_outputs.year_1_bonus_depreciation))
+        c2.metric("Year 1 Standard Depreciation", _format_depreciation(tax_outputs.year_1_standard_depreciation))
+        c3.metric("Total Year 1 Depreciation", _format_depreciation(tax_outputs.total_year_1_depreciation))
+        st.metric("Annual Depreciation (Yr 2+)", _format_depreciation(tax_outputs.annual_std_depreciation_after_y1))
+
+    if tax_outputs.status != "available":
+        st.warning(f"Depreciation is {tax_outputs.status}: {'; '.join(tax_outputs.reasons)}")
+        return
 
     st.success("Tax model updated.")
     st.info("Next, proceed to **Profit Allocation** to model cash distribution.")
