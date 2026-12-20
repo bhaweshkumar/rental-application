@@ -53,10 +53,10 @@ class AcquisitionDetails:
 
 @dataclass
 class BrrrrMetrics:
-    all_in_cost: float = 0.0
-    equity_capture: float = 0.0
-    refi_loan_amount: float = 0.0
-    cash_out_proceeds: float = 0.0
+    all_in_cost: Optional[float] = None
+    equity_capture: Optional[float] = None
+    refi_loan_amount: Optional[float] = None
+    cash_out_proceeds: Optional[float] = None
 
 
 @dataclass
