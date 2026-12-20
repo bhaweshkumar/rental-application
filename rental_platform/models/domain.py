@@ -260,14 +260,19 @@ class ProfitFirstInputs:
     profit_tap_pct: int = 5
     owners_pay_tap_pct: int = 15
     tax_tap_pct: int = 10
+    opex_tap_pct: int = 70
 
 
 @dataclass
 class ProfitFirstOutputs:
-    profit_allocation: float = 0.0
-    owners_pay_allocation: float = 0.0
-    tax_allocation: float = 0.0
-    opex_allocation: float = 0.0
+    profit_allocation: Optional[float] = 0.0
+    owners_pay_allocation: Optional[float] = 0.0
+    tax_allocation: Optional[float] = 0.0
+    opex_allocation: Optional[float] = 0.0
+    opex_limit: Optional[float] = None
+    opex_status: str = "unavailable"
+    monthly_sweeps: Optional[Dict[str, float]] = None
+    twice_monthly_sweeps: Optional[Dict[str, Dict[str, float]]] = None
 
 
 @dataclass
