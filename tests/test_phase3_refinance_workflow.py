@@ -132,6 +132,51 @@ def test_manual_initial_cash_survives_verdict_and_evidence_changes(cash):
     assert restored.refinance_assumptions.initial_cash_invested_explicit
 
 
+@pytest.mark.parametrize("saved_cash", [0.0, 100_000.0])
+@pytest.mark.parametrize("navigate_away", [False, True])
+def test_same_deal_crm_reload_restores_explicit_initial_cash(saved_cash, navigate_away):
+    deal = deal_with_refinance(initial_cash_invested=saved_cash)
+    saved = _deal_from_record(asdict(deal))
+    app = page(deal)
+    next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").set_value(250_000.0).run()
+    app.run()
+    assert next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").value == 250_000
+    if navigate_away:
+        app.session_state["test_page"] = "elsewhere"
+        app.run()
+    app.session_state["deal_profile"] = saved
+    app.session_state["profile_version"] += 1
+    app.session_state["test_page"] = "refinance"
+    app.run()
+    assert not app.exception
+    assert next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").value == saved_cash
+    assert saved.refinance_assumptions.initial_cash_invested == saved_cash
+    assert saved.refinance_assumptions.initial_cash_invested_explicit
+    assert {m.label: m.value for m in app.metric}["Capital Remaining"] == (
+        "No capital remaining" if saved_cash == 0 else "$30,000.00"
+    )
+
+
+@pytest.mark.parametrize("change", ["profile", "deal_id", "version"])
+def test_explicit_cash_reseeds_for_profile_id_or_version_changes(change):
+    deal = deal_with_refinance(initial_cash_invested=100_000)
+    app = page(deal)
+    if change == "profile":
+        deal = _deal_from_record(asdict(deal))
+        app.session_state["deal_profile"] = deal
+    elif change == "deal_id":
+        deal.id = "different-deal"
+    else:
+        app.session_state["profile_version"] += 1
+    assumptions = deal.refinance_assumptions
+    assumptions.initial_cash_invested = 50_000
+    deal.refinance_assumptions = assumptions
+    app.run()
+    assert not app.exception
+    assert next(w for w in app.number_input if w.label == "Initial Cash Invested ($)").value == 50_000
+    assert deal.refinance_assumptions.initial_cash_invested == 50_000
+
+
 def test_clearing_manual_cash_restores_derived_cash():
     deal = DealProfile()
     deal.verdict_outputs.total_cash_required = 100_000

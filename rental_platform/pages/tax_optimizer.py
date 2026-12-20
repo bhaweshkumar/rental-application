@@ -11,6 +11,7 @@ from rental_platform.services import (
 )
 from rental_platform.services.dcf_service import estimate_outstanding_principal
 from rental_platform.session import mark_profile_mutated
+from rental_platform.session.state_manager import PROFILE_VERSION_KEY
 
 DEPRECIATION_PERIOD = 27.5
 
@@ -83,8 +84,16 @@ def _show_refinance(deal_profile) -> None:
             "total when acquisition closing costs and rent-ready repairs are explicit."
         )
     cash_key = f"refinance_initial_cash_{deal_profile.id}"
-    if cash_key not in st.session_state or not assumptions.initial_cash_invested_explicit:
+    if (
+        cash_key not in st.session_state
+        or not assumptions.initial_cash_invested_explicit
+        or st.session_state.get("refinance_cash_profile") is not deal_profile
+        or st.session_state.get("refinance_cash_deal_id") != deal_profile.id
+        or st.session_state.get("refinance_cash_version") != st.session_state.get(PROFILE_VERSION_KEY, 0)
+    ):
         st.session_state[cash_key] = _float_or_none(assumptions.initial_cash_invested)
+    st.session_state["refinance_cash_profile"] = deal_profile
+    st.session_state["refinance_cash_deal_id"] = deal_profile.id
     cash = st.number_input(
         "Initial Cash Invested ($)", value=None, key=cash_key, step=1000.0, format="%.2f",
         on_change=_update_initial_cash, args=(deal_profile, cash_key),
@@ -152,6 +161,8 @@ def show_tax_optimizer() -> None:
         )
     deal_profile.tax_optimization_outputs = tax_outputs
     mark_profile_mutated()
+    # This page's own version bump must not trigger a reseed on the next rerun.
+    st.session_state["refinance_cash_version"] = st.session_state[PROFILE_VERSION_KEY]
     with st.container(border=True):
         st.subheader("Depreciation Summary")
         c1, c2, c3 = st.columns(3)
