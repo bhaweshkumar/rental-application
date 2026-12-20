@@ -474,3 +474,14 @@ def test_refresh_deal_calculations_recomputes_financing_verdict_and_underwriting
     assert deal.verdict_outputs.monthly_cash_flow == pytest.approx(408.97, abs=0.01)
     assert deal.underwriting_outputs.noi == pytest.approx(deal.verdict_outputs.noi)
     assert deal.underwriting_outputs.dscr == pytest.approx(deal.verdict_outputs.dscr)
+
+
+def test_refresh_unknown_purchase_price():
+    from rental_platform.models import DealProfile
+    from rental_platform.services.verdict_service import refresh_deal_calculations
+
+    deal = DealProfile()
+    deal.acquisition_details.purchase_price = None
+    refresh_deal_calculations(deal)
+    assert deal.acquisition_details.purchase_price is None
+    assert deal.verdict_outputs.verdict_status != "Pass"

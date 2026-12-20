@@ -30,3 +30,22 @@ show_underwriting_engine()
     assert at.slider[0].value == 8.25
     assert deal.verdict_inputs.vacancy_pct == 8.25
     assert isinstance(deal.verdict_inputs.vacancy_pct, float)
+    assert deal.property_details.vacancy_override == 8.25
+    assert deal.property_details.vacancy_override_pct == 8.25
+    assert deal.property_details.vacancy_is_override
+
+
+@pytest.mark.parametrize(("expenses", "expected"), [(0, "$0/yr"), (1200, "$-1,200/yr")])
+def test_scorecard_shows_nonpositive_noi_at_full_vacancy(expenses, expected):
+    at = AppTest.from_string("""
+from rental_platform.pages.underwriting_engine import show_underwriting_engine
+show_underwriting_engine()
+""")
+    deal = DealProfile()
+    deal.capital_markets_details.annual_debt_service = 12000
+    deal.verdict_inputs.vacancy_pct = 100
+    deal.expense_line_items.annual_insurance = expenses
+    at.session_state["deal_profile"] = deal
+    at.run()
+    assert not at.exception
+    assert {m.label: m.value for m in at.metric}["Net Operating Income (NOI)"] == expected

@@ -40,6 +40,11 @@ def apply_market_assumptions(deal, *, sync_verdict: bool = True) -> MarketAssump
     override = prop.vacancy_override
     if override is None:
         override = getattr(prop, "vacancy_override_pct", None)
+    if override is None and prop.vacancy_is_override:
+        override = (
+            prop.vacancy_pct if prop.vacancy_pct is not None
+            else deal.verdict_inputs.vacancy_pct
+        )
 
     is_override = override is not None or bool(prop.vacancy_is_override)
     assumptions = get_market_assumptions(
@@ -62,3 +67,12 @@ def apply_market_assumptions(deal, *, sync_verdict: bool = True) -> MarketAssump
     deal.market_assumptions = assumptions
     prop.market_assumptions = assumptions
     return assumptions
+
+
+def set_vacancy_override(deal, vacancy_pct: float) -> None:
+    """Record an investor edit consistently across all shared vacancy fields."""
+    prop = deal.property_details
+    prop.vacancy_override = vacancy_pct
+    prop.vacancy_override_pct = vacancy_pct
+    prop.vacancy_is_override = True
+    apply_market_assumptions(deal)

@@ -52,7 +52,9 @@ with assumed values.
   vacancy. Hyper-Supply/Recession default to 8% vacancy.
 - Acceptance: Switching market phase updates only an implicit vacancy default.
   An explicit investor override survives market-phase changes. Unknown state
-  displays a clearly labeled Unknown risk.
+  displays a clearly labeled Unknown risk. Vacancy edits in the wizard or
+  underwriting are explicit overrides; displayed market vacancy matches the
+  shared calculation input.
 
 ### REQ-002: Regulatory risk
 
@@ -77,14 +79,15 @@ with assumed values.
   all-in cost`.
 - Acceptance: Unknown ARV produces unavailable ARV-dependent outputs. Explicit
   zero ARV is retained and warnings are shown. Positive and negative equity
-  produce exact testable values.
+  produce exact testable values. Refinance LTV is retained in saved assessments.
 
 ### REQ-005: Saved-assessment comparison
 
 - Behavior: Select saved assessments and choose a ranking metric.
 - Acceptance: The comparison is read-only; source assessments are not mutated.
   Properties missing the selected metric remain visible as Unknown. Missing
-  properties are excluded from ranking and never display zero or Pass.
+  properties are excluded from ranking and never display zero or Pass. Explicit
+  zero income and expenses are known values, not missing fields.
 
 ## Non-Functional Requirements
 
@@ -98,7 +101,8 @@ with assumed values.
 
 - Behavior: Preserve existing DealProfile pages and legacy verdict behavior.
 - Acceptance: Existing frontend and backend suites pass without changing
-  historical formula results.
+  historical formula results. Saving and loading restores verdict inputs,
+  expenses, outputs, and nested market assumptions.
 
 ## Errors, Data, and State
 

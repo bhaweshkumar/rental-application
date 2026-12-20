@@ -9,6 +9,7 @@ from rental_platform.constants import (
 from rental_platform.services.market_service import (
     apply_market_assumptions,
     get_market_assumptions,
+    set_vacancy_override,
 )
 from rental_platform.services.verdict_service import refresh_deal_calculations
 from rental_platform.session import mark_profile_mutated
@@ -28,6 +29,12 @@ def show_market_regulatory_intake() -> None:
 
     deal_profile = st.session_state["deal_profile"]
     prop = deal_profile.property_details
+    expected_vacancy = (
+        prop.vacancy_pct if prop.vacancy_pct is not None
+        else get_market_assumptions(prop.market_phase, prop.state).vacancy_pct
+    )
+    if deal_profile.verdict_inputs.vacancy_pct != expected_vacancy:
+        set_vacancy_override(deal_profile, deal_profile.verdict_inputs.vacancy_pct)
 
     with st.container(border=True):
         st.subheader("Property Details")
@@ -62,12 +69,25 @@ def show_market_regulatory_intake() -> None:
         if existing_override is None:
             existing_override = getattr(prop, "vacancy_override_pct", None)
         had_override = bool(prop.vacancy_is_override or existing_override is not None)
+        canonical_override = (deal_profile.id, had_override, existing_override)
+        if st.session_state.get("market_last_override_state") != canonical_override:
+            st.session_state["market_explicit_vacancy_override"] = had_override
+            st.session_state["market_vacancy_override"] = float(
+                existing_override if existing_override is not None else (
+                    prop.vacancy_pct if prop.vacancy_pct is not None else 5.0
+                )
+            )
         explicit_override = st.checkbox(
             "Use explicit vacancy override",
             value=had_override,
             key="market_explicit_vacancy_override",
         )
         if explicit_override:
+            if not had_override:
+                st.session_state["market_vacancy_override"] = float(
+                    prop.vacancy_pct if prop.vacancy_pct is not None
+                    else deal_profile.verdict_inputs.vacancy_pct
+                )
             vacancy_override = st.number_input(
                 "Vacancy Override (%)",
                 min_value=0.0,
@@ -97,15 +117,6 @@ def show_market_regulatory_intake() -> None:
             f"**Source:** {assumptions.state_risk.source}"
         )
 
-    market_changed = (
-        market_phase != MARKET_PHASE_OPTIONS[get_safe_index(MARKET_PHASE_OPTIONS, prop.market_phase)]
-        or state != US_STATES[get_safe_index(US_STATES, prop.state)]
-        or explicit_override != had_override
-        or (explicit_override and vacancy_override != (
-            existing_override if existing_override is not None else 5.0
-        ))
-    )
-
     # Write to canonical profile and signal the mutation to the session layer
     prop.address = address
     prop.asset_type = asset_type
@@ -116,7 +127,10 @@ def show_market_regulatory_intake() -> None:
     prop.vacancy_override = vacancy_override
     prop.vacancy_override_pct = vacancy_override
     prop.vacancy_is_override = explicit_override
-    apply_market_assumptions(deal_profile, sync_verdict=market_changed)
+    apply_market_assumptions(deal_profile)
+    st.session_state["market_last_override_state"] = (
+        deal_profile.id, prop.vacancy_is_override, prop.vacancy_override
+    )
     refresh_deal_calculations(deal_profile)
     mark_profile_mutated()
 

@@ -87,7 +87,7 @@ def show_acquisition_rehab_modeler() -> None:
 
     with st.container(border=True):
         st.subheader("BRRRR Analysis")
-        refi_ltv = st.slider("Refi LTV (%)", 50, 80, 75, 5,
+        refi_ltv = st.slider("Refi LTV (%)", 50, 80, acq.refi_ltv_pct, 5,
             help="Expected LTV on the cash-out refinance after rehab.",
             key="acquisition_refi_ltv_pct")
 
@@ -114,6 +114,7 @@ def show_acquisition_rehab_modeler() -> None:
 
     # Persist to canonical profile
     acq.purchase_price = purchase_price
+    acq.refi_ltv_pct = refi_ltv
     acq.arv = arv
     acq.rehab_level = rehab_level
     acq.rehab_cost_per_sqft = (

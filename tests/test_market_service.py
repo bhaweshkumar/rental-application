@@ -82,3 +82,14 @@ def test_apply_market_assumptions_preserves_explicit_vacancy_override():
     apply_market_assumptions(deal)
     assert deal.property_details.vacancy_pct == 3
     assert deal.verdict_inputs.vacancy_pct == 3
+def test_legacy_override_flag_preserves_existing_vacancy():
+    from rental_platform.models import DealProfile
+    from rental_platform.services.market_service import apply_market_assumptions
+
+    deal = DealProfile()
+    deal.property_details.vacancy_is_override = True
+    deal.property_details.vacancy_pct = 0.0
+    assumptions = apply_market_assumptions(deal)
+    assert assumptions.vacancy_pct == 0.0
+    assert assumptions.vacancy_is_override
+    assert deal.verdict_inputs.vacancy_pct == 0.0

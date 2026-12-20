@@ -90,7 +90,7 @@ def test_explicit_zero_arv_is_distinct_from_unknown_arv(tmp_path):
     assert unknown_row.metrics["equity_capture"] is None
 
 
-def test_default_zero_required_inputs_do_not_become_rankable_zero_metrics(tmp_path):
+def test_explicit_zero_rent_is_known_but_zero_debt_does_not_define_dscr(tmp_path):
     incomplete = _saved_deal()
     incomplete["verdict_inputs"]["monthly_rent"] = 0
     incomplete["capital_markets_details"]["annual_debt_service"] = 0
@@ -101,8 +101,8 @@ def test_default_zero_required_inputs_do_not_become_rankable_zero_metrics(tmp_pa
     row = load_saved_comparisons(str(filepath)).rows[0]
 
     assert row.metrics["equity_capture"] == pytest.approx(30000)
-    assert row.metrics["monthly_cash_flow"] is None
-    assert row.metrics["cap_rate"] is None
+    assert row.metrics["monthly_cash_flow"] == pytest.approx(-500)
+    assert row.metrics["cap_rate"] == pytest.approx(-3)
     assert row.metrics["dscr"] is None
 
 
@@ -203,19 +203,22 @@ def test_non_string_asset_type_does_not_block_comparison(tmp_path, asset_type):
 
 
 @pytest.mark.parametrize("asset_type", ["Condo", "Townhome"])
-def test_condo_and_townhome_still_require_hoa_for_operating_metrics(tmp_path, asset_type):
+def test_zero_expenses_are_known_for_operating_metrics(tmp_path, asset_type):
     deal = _saved_deal()
     deal["property_details"]["asset_type"] = asset_type
-    deal["expense_line_items"]["monthly_hoa"] = 0
+    deal["expense_line_items"] = {key: 0 for key in deal["expense_line_items"]}
     filepath = tmp_path / "deals.json"
     filepath.write_text(json.dumps([deal]), encoding="utf-8")
 
     metrics = load_saved_comparisons(filepath).rows[0].metrics
 
     assert metrics["all_in_cost"] == pytest.approx(220000)
-    assert metrics["monthly_cash_flow"] is None
-    assert metrics["cap_rate"] is None
-    assert metrics["dscr"] is None
+    assert metrics["monthly_cash_flow"] == pytest.approx(900)
+    assert metrics["cap_rate"] == pytest.approx(11.4)
+    assert metrics["dscr"] == pytest.approx(1.9)
+    del deal["expense_line_items"]["monthly_hoa"]
+    filepath.write_text(json.dumps([deal]), encoding="utf-8")
+    assert load_saved_comparisons(filepath).rows[0].metrics["monthly_cash_flow"] is None
 
 
 def test_empty_or_missing_saved_file_returns_no_matches(tmp_path):

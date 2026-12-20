@@ -279,6 +279,9 @@ def _on_field_change(field_name: str) -> None:
     """
     deal_profile = st.session_state["deal_profile"]
     _write_field_to_profile(field_name, deal_profile)
+    if field_name == "vacancy_pct":
+        from rental_platform.services.market_service import set_vacancy_override
+        set_vacancy_override(deal_profile, deal_profile.verdict_inputs.vacancy_pct)
     refresh_deal_calculations(deal_profile)
 
 

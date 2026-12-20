@@ -112,32 +112,19 @@ def _calculate_metrics(record: dict) -> dict[str, Optional[float]]:
     vacancy_pct = _number(verdict.get("vacancy_pct"))
     expense_values = [_number(expenses.get(field)) for field in _EXPENSE_FIELDS]
     annual_debt_service = _number(capital.get("annual_debt_service"))
-    asset_type = property_details.get("asset_type")
 
     noi = None
     expenses_are_known = all(
         value is not None and value >= 0 for value in expense_values
     )
-    required_expenses_are_known = (
-        expenses_are_known
-        and expense_values[0] > 0
-        and expense_values[1] > 0
-        and expense_values[3] > 0
-        and expense_values[4] > 0
-        and (
-            not isinstance(asset_type, str)
-            or asset_type not in {"Condo", "Townhome"}
-            or expense_values[2] > 0
-        )
-    )
     if (
         monthly_rent is not None
-        and monthly_rent > 0
+        and monthly_rent >= 0
         and monthly_other_income is not None
         and monthly_other_income >= 0
         and vacancy_pct is not None
         and 0 <= vacancy_pct <= 100
-        and required_expenses_are_known
+        and expenses_are_known
     ):
         annual_operating_expenses = sum(expense_values[:2]) + sum(expense_values[2:]) * 12
         effective_gross_income = (

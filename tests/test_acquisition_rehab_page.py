@@ -14,6 +14,27 @@ def _metrics(at):
     return {metric.label: metric.value for metric in at.metric}
 
 
+def test_unknown_purchase_price_and_persisted_refi_ltv():
+    deal = DealProfile()
+    deal.acquisition_details.purchase_price = None
+    deal.acquisition_details.refi_ltv_pct = 65
+    at = _page(deal).run()
+    assert not at.exception
+    assert _metrics(at)["All-In Cost"] == "Unavailable"
+    assert deal.acquisition_details.purchase_price is None
+    assert at.slider(key="acquisition_refi_ltv_pct").value == 65
+    at.slider(key="acquisition_refi_ltv_pct").set_value(70).run()
+    assert not at.exception
+    assert deal.acquisition_details.refi_ltv_pct == 70
+    other_deal = DealProfile()
+    other_deal.acquisition_details.refi_ltv_pct = 60
+    at.session_state["deal_profile"] = other_deal
+    at.run()
+    assert not at.exception
+    assert at.slider(key="acquisition_refi_ltv_pct").value == 60
+    assert other_deal.acquisition_details.refi_ltv_pct == 60
+
+
 @pytest.mark.parametrize(
     ("sq_ft", "message"),
     [(0, "unavailable"), (-1, "square footage cannot be negative")],

@@ -285,7 +285,7 @@ def get_missing_fields_for_step(step: str, deal: DealProfile) -> List[str]:
             missing.append("sq_ft")
         if deal.property_details.year_built <= 0:
             missing.append("year_built")
-        if deal.acquisition_details.purchase_price <= 0:
+        if deal.acquisition_details.purchase_price is None or deal.acquisition_details.purchase_price <= 0:
             missing.append("purchase_price")
         return missing
 
@@ -340,7 +340,7 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
     )
     dscr = calculate_dscr(noi, capital.annual_debt_service)
     monthly_cash_flow = (noi - capital.annual_debt_service) / 12 if capital.annual_debt_service else 0.0
-    cap_rate = calculate_cap_rate(noi, purchase_price)
+    cap_rate = calculate_cap_rate(noi, purchase_price) if purchase_price is not None else 0.0
     cash_on_cash_return = calculate_cash_on_cash(noi, capital.annual_debt_service, total_cash_required)
 
     has_missing_inputs = bool(
@@ -372,7 +372,7 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
 def refresh_deal_calculations(deal: DealProfile) -> None:
     """Keeps shared financing, verdict, and underwriting outputs in sync."""
     capital = deal.capital_markets_details
-    purchase_price = float(deal.acquisition_details.purchase_price)
+    purchase_price = float(deal.acquisition_details.purchase_price or 0)
     financing_mode = deal.other_details.get("wizard_financing_mode", "LTV %")
 
     if purchase_price <= 0:
