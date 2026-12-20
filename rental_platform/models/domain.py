@@ -263,3 +263,23 @@ class DealProfile:
     profit_first_outputs: ProfitFirstOutputs = field(default_factory=ProfitFirstOutputs)
     other_details: Dict[str, Any] = field(default_factory=dict)
     market_assumptions: Optional["MarketAssumptions"] = None
+
+    @property
+    def dcf_assumptions(self) -> DcfAssumptions:
+        # Keep this in the existing extensible payload for CRM round-trip compatibility.
+        stored = self.other_details.get("dcf_assumptions")
+        if isinstance(stored, DcfAssumptions):
+            return stored
+        if isinstance(stored, dict):
+            return DcfAssumptions(**stored)
+        return DcfAssumptions(
+            holding_period_years=self.proforma_assumptions.holding_period_years
+        )
+
+    @dcf_assumptions.setter
+    def dcf_assumptions(self, value: DcfAssumptions) -> None:
+        self.other_details["dcf_assumptions"] = {
+            "holding_period_years": value.holding_period_years,
+            "discount_rate_pct": value.discount_rate_pct,
+            "exit_cap_rate_pct": value.exit_cap_rate_pct,
+        }

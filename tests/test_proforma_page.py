@@ -19,7 +19,7 @@ def test_unavailable_proforma_has_warning_and_no_success_or_next_step(monkeypatc
     st = MagicMock()
     st.session_state = {"deal_profile": deal}
     st.columns.return_value = [MagicMock(), MagicMock(), MagicMock()]
-    st.slider.side_effect = lambda label, minimum, maximum, value, step: value
+    st.slider.side_effect = lambda label, minimum, maximum, value, step, **kwargs: value
     st.number_input.side_effect = lambda label, **kwargs: kwargs["value"]
     monkeypatch.setattr(proforma_generator, "st", st)
     monkeypatch.setattr(proforma_generator, "mark_profile_mutated", lambda: None)
@@ -55,7 +55,7 @@ def test_invalid_operating_inputs_show_unavailable(monkeypatch, field, value):
     st = MagicMock()
     st.session_state = {"deal_profile": deal}
     st.columns.return_value = [MagicMock(), MagicMock(), MagicMock()]
-    st.slider.side_effect = lambda label, minimum, maximum, value, step: value
+    st.slider.side_effect = lambda label, minimum, maximum, value, step, **kwargs: value
     st.number_input.side_effect = lambda label, **kwargs: kwargs["value"]
     monkeypatch.setattr(proforma_generator, "st", st)
     monkeypatch.setattr(proforma_generator, "mark_profile_mutated", lambda: None)
@@ -83,7 +83,7 @@ def test_available_proforma_is_shown_even_if_dcf_irr_is_unavailable(monkeypatch,
     st = MagicMock()
     st.session_state = {"deal_profile": deal}
     st.columns.return_value = [MagicMock(), MagicMock(), MagicMock()]
-    st.slider.side_effect = lambda label, minimum, maximum, value, step: value
+    st.slider.side_effect = lambda label, minimum, maximum, value, step, **kwargs: value
     st.number_input.side_effect = lambda label, **kwargs: kwargs["value"]
     monkeypatch.setattr(proforma_generator, "st", st)
     monkeypatch.setattr(proforma_generator, "mark_profile_mutated", lambda: None)

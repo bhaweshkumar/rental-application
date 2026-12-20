@@ -45,6 +45,65 @@ def test_dcf_controls_defaults_and_financed_results():
     assert len(app.dataframe[1].value) == 5
 
 
+def test_dcf_assumptions_load_from_and_update_deal_profile():
+    deal = available_deal()
+    deal.dcf_assumptions = DcfAssumptions(
+        holding_period_years=7,
+        discount_rate_pct=6.25,
+        exit_cap_rate_pct=7.5,
+    )
+
+    app = page(deal)
+    assert next(w for w in app.slider if w.label == "Holding Period (Years)").value == 7
+    assert next(w for w in app.number_input if w.label == "Discount Rate (%)").value == 6.25
+    assert next(w for w in app.number_input if w.label == "Exit Cap Rate (%)").value == 7.5
+
+    next(w for w in app.number_input if w.label == "Discount Rate (%)").set_value(8.25).run()
+    assert deal.dcf_assumptions.discount_rate_pct == 8.25
+    next(w for w in app.number_input if w.label == "Exit Cap Rate (%)").set_value(9.5).run()
+    assert deal.dcf_assumptions.exit_cap_rate_pct == 9.5
+    next(w for w in app.slider if w.label == "Holding Period (Years)").set_value(4).run()
+    assert deal.dcf_assumptions.holding_period_years == 4
+    assert deal.proforma_assumptions.holding_period_years == 4
+
+
+def test_existing_proforma_holding_period_seeds_dcf_control():
+    deal = available_deal()
+    deal.proforma_assumptions.holding_period_years = 8
+
+    app = page(deal)
+
+    assert next(w for w in app.slider if w.label == "Holding Period (Years)").value == 8
+
+
+def test_dcf_assumptions_reseed_after_navigation():
+    deal = available_deal()
+    deal.dcf_assumptions = DcfAssumptions(
+        holding_period_years=6,
+        discount_rate_pct=6.75,
+        exit_cap_rate_pct=7.25,
+    )
+    app = page(deal)
+
+    next(w for w in app.number_input if w.label == "Discount Rate (%)").set_value(8.5).run()
+    assert deal.dcf_assumptions.discount_rate_pct == 8.5
+
+    app.session_state["test_page"] = "elsewhere"
+    app.run()
+    deal.dcf_assumptions = DcfAssumptions(
+        holding_period_years=3,
+        discount_rate_pct=4.75,
+        exit_cap_rate_pct=8.25,
+    )
+    app.session_state["test_page"] = "proforma"
+    app.run()
+
+    assert not app.exception
+    assert next(w for w in app.slider if w.label == "Holding Period (Years)").value == 3
+    assert next(w for w in app.number_input if w.label == "Discount Rate (%)").value == 4.75
+    assert next(w for w in app.number_input if w.label == "Exit Cap Rate (%)").value == 8.25
+
+
 @pytest.mark.parametrize("years", [1, 10])
 def test_holding_period_boundaries_update_both_tables(years):
     app = page(available_deal())
@@ -144,5 +203,11 @@ def test_nonpositive_noi_does_not_hide_projection(rent):
 
 
 if __name__ == "__main__":
+    import streamlit as st
+
     from rental_platform.pages.proforma_generator import show_proforma_generator
-    show_proforma_generator()
+
+    if st.session_state.get("test_page") == "elsewhere":
+        st.write("Another page")
+    else:
+        show_proforma_generator()

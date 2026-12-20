@@ -27,23 +27,37 @@ def show_proforma_generator() -> None:
     with st.container(border=True):
         st.subheader("Growth & Holding Assumptions")
         assumptions = deal_profile.proforma_assumptions
+        dcf_assumptions = deal_profile.dcf_assumptions
         col1, col2, col3 = st.columns(3)
         with col1:
             rent_growth_pct = st.slider("Annual Rent Growth (%)", 0.0, 10.0, assumptions.rent_growth_pct, 0.5)
         with col2:
             expense_growth_pct = st.slider("Annual Expense Growth (%)", 0.0, 10.0, assumptions.expense_growth_pct, 0.5)
         with col3:
-            holding_period_years = st.slider("Holding Period (Years)", 1, 10, assumptions.holding_period_years, 1)
-        discount_rate_pct = st.number_input("Discount Rate (%)", min_value=0.0, value=5.0, step=0.01)
+            holding_period_years = st.slider(
+                "Holding Period (Years)", 1, 10,
+                dcf_assumptions.holding_period_years, 1, key="dcf_holding_period_years",
+            )
+        discount_rate_pct = st.number_input(
+            "Discount Rate (%)", min_value=0.0,
+            value=dcf_assumptions.discount_rate_pct, step=0.01,
+            key="dcf_discount_rate_pct",
+        )
         exit_cap_rate_pct = st.number_input(
             "Exit Cap Rate (%)", min_value=0.0, max_value=100.0,
-            value=5.0, step=0.01, format="%.6f",
+            value=dcf_assumptions.exit_cap_rate_pct, step=0.01, format="%.6f",
+            key="dcf_exit_cap_rate_pct",
         )
 
     deal_profile.proforma_assumptions = ProformaAssumptions(
         holding_period_years=holding_period_years,
         rent_growth_pct=rent_growth_pct,
         expense_growth_pct=expense_growth_pct,
+    )
+    deal_profile.dcf_assumptions = DcfAssumptions(
+        holding_period_years=holding_period_years,
+        discount_rate_pct=discount_rate_pct,
+        exit_cap_rate_pct=exit_cap_rate_pct,
     )
     mark_profile_mutated()
 
@@ -110,7 +124,7 @@ def show_proforma_generator() -> None:
         try:
             dcf = calculate_dcf(
                 proforma_data,
-                DcfAssumptions(holding_period_years, discount_rate_pct, exit_cap_rate_pct),
+                deal_profile.dcf_assumptions,
                 outputs.total_cash_invested,
                 cap.loan_amount,
                 cap.interest_rate_pct,
