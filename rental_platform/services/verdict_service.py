@@ -281,7 +281,7 @@ def get_missing_fields_for_step(step: str, deal: DealProfile) -> List[str]:
             missing.append("address")
         if not deal.property_details.state:
             missing.append("state")
-        if deal.property_details.sq_ft <= 0:
+        if deal.property_details.sq_ft is None or deal.property_details.sq_ft <= 0:
             missing.append("sq_ft")
         if deal.property_details.year_built <= 0:
             missing.append("year_built")

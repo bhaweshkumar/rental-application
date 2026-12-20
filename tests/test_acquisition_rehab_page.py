@@ -55,6 +55,30 @@ def test_unknown_square_footage_is_shown_as_unavailable():
     assert deal.acquisition_details.total_rehab_budget is None
 
 
+def test_unknown_square_footage_still_refreshes_shared_acquisition_state():
+    deal = DealProfile()
+    deal.verdict_inputs.monthly_rent = 2500
+    at = _page(deal).run()
+    old_debt_service = deal.capital_markets_details.annual_debt_service
+    old_cap_rate = deal.verdict_outputs.cap_rate
+    deal.property_details.sq_ft = None
+
+    at.number_input(key="acquisition_purchase_price").set_value(300000)
+    at.number_input(key="acquisition_arv").set_value(400000).run()
+
+    assert not at.exception
+    assert deal.acquisition_details.purchase_price == 300000
+    assert deal.acquisition_details.arv == 400000
+    assert deal.acquisition_details.total_rehab_budget is None
+    assert deal.property_details.sq_ft is None
+    assert "All-In Cost" not in _metrics(at)
+    assert deal.capital_markets_details.loan_amount == 225000
+    assert deal.capital_markets_details.annual_debt_service > old_debt_service
+    assert deal.verdict_outputs.cap_rate != old_cap_rate
+    assert deal.verdict_outputs.cap_rate == pytest.approx(old_cap_rate * 250000 / 300000)
+    assert deal.underwriting_outputs.cap_rate_purchase == deal.verdict_outputs.cap_rate
+
+
 def test_unknown_rehab_level_is_not_replaced_with_a_default():
     deal = DealProfile()
     deal.acquisition_details.rehab_level = "Unrecognized rehab"

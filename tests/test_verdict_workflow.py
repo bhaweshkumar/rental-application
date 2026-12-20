@@ -31,6 +31,23 @@ def test_versioned_assessment_preserves_unknown_and_explicit_zero():
     assert assessment.monthly_expenses == 0
 
 
+def test_refresh_with_unknown_square_footage_and_rehab_updates_financing():
+    deal = DealProfile()
+    deal.property_details.sq_ft = None
+    deal.acquisition_details.base_rehab_cost = None
+    deal.acquisition_details.total_rehab_budget = None
+    deal.acquisition_details.purchase_price = 300000
+
+    refresh_deal_calculations(deal)
+
+    assert deal.capital_markets_details.loan_amount == 225000
+    assert deal.capital_markets_details.annual_debt_service > 0
+    assert "sq_ft" in get_missing_fields_for_step("property", deal)
+    assert deal.property_details.sq_ft is None
+    assert deal.acquisition_details.total_rehab_budget is None
+    assert deal.underwriting_outputs.cap_rate_purchase == deal.verdict_outputs.cap_rate
+
+
 def test_evaluate_assessment_normalizes_monthly_and_annual_expenses_without_double_counting():
     monthly = VersionedAssessment(
         purchase_price=250000,

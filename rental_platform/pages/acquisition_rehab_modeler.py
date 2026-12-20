@@ -121,8 +121,7 @@ def show_acquisition_rehab_modeler() -> None:
     acq.base_rehab_cost = base_cost
     acq.contingency_pct = contingency_pct
     acq.total_rehab_budget = total_budget
-    if prop.sq_ft is not None:
-        refresh_deal_calculations(deal_profile)
+    refresh_deal_calculations(deal_profile)
     mark_profile_mutated()
 
     if rehab_costs is not None:
