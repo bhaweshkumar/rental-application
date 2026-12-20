@@ -1,0 +1,167 @@
+import json
+
+import pytest
+
+from rental_platform.services.comparison_service import (
+    load_saved_comparisons,
+    rank_comparisons,
+)
+
+
+def _saved_deal(deal_id="complete", address="123 Main St"):
+    return {
+        "id": deal_id,
+        "status": "Analysis",
+        "property_details": {"address": address},
+        "acquisition_details": {
+            "purchase_price": 200000,
+            "total_rehab_budget": 20000,
+            "arv": 250000,
+        },
+        "capital_markets_details": {"annual_debt_service": 12000},
+        "verdict_inputs": {
+            "monthly_rent": 2000,
+            "monthly_other_income": 0,
+            "vacancy_pct": 5,
+        },
+        "expense_line_items": {
+            "annual_property_taxes": 2400,
+            "annual_insurance": 1200,
+            "monthly_hoa": 100,
+            "monthly_property_management": 100,
+            "monthly_maintenance_reserve": 100,
+            "monthly_owner_paid_utilities": 0,
+            "monthly_other_expenses": 0,
+        },
+    }
+
+
+def test_comparison_calculates_saved_deal_metrics_without_mutating_source(tmp_path):
+    source_record = _saved_deal()
+    original_json = json.dumps([source_record], indent=2)
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(original_json, encoding="utf-8")
+
+    result = load_saved_comparisons(str(filepath))
+
+    assert len(result.rows) == 1
+    metrics = result.rows[0].metrics
+    assert metrics["all_in_cost"] == pytest.approx(220000)
+    assert metrics["equity_capture"] == pytest.approx(30000)
+    assert metrics["monthly_cash_flow"] == pytest.approx(300)
+    assert metrics["cap_rate"] == pytest.approx(7.8)
+    assert metrics["dscr"] == pytest.approx(1.3)
+    assert filepath.read_text(encoding="utf-8") == original_json
+    assert source_record["acquisition_details"]["total_rehab_budget"] == 20000
+
+
+def test_unknown_metrics_stay_visible_but_are_excluded_from_ranking(tmp_path):
+    complete = _saved_deal()
+    incomplete = _saved_deal("incomplete", "456 Oak Ave")
+    incomplete["acquisition_details"].pop("arv")
+    incomplete["verdict_inputs"].pop("monthly_rent")
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(json.dumps([complete, incomplete]), encoding="utf-8")
+
+    result = load_saved_comparisons(str(filepath))
+    ranked = rank_comparisons(result.rows, "equity_capture")
+
+    incomplete_row = next(row for row in ranked if row.deal_id == "incomplete")
+    complete_row = next(row for row in ranked if row.deal_id == "complete")
+    assert incomplete_row.metrics["equity_capture"] is None
+    assert incomplete_row.metrics["monthly_cash_flow"] is None
+    assert incomplete_row.rank is None
+    assert complete_row.rank == 1
+
+
+def test_explicit_zero_arv_is_distinct_from_unknown_arv(tmp_path):
+    zero_arv = _saved_deal("zero-arv")
+    zero_arv["acquisition_details"]["arv"] = 0
+    unknown_arv = _saved_deal("unknown-arv")
+    unknown_arv["acquisition_details"].pop("arv")
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(json.dumps([zero_arv, unknown_arv]), encoding="utf-8")
+
+    result = load_saved_comparisons(str(filepath))
+
+    zero_row = next(row for row in result.rows if row.deal_id == "zero-arv")
+    unknown_row = next(row for row in result.rows if row.deal_id == "unknown-arv")
+    assert zero_row.metrics["equity_capture"] == pytest.approx(-220000)
+    assert unknown_row.metrics["equity_capture"] is None
+
+
+def test_default_zero_required_inputs_do_not_become_rankable_zero_metrics(tmp_path):
+    incomplete = _saved_deal()
+    incomplete["verdict_inputs"]["monthly_rent"] = 0
+    incomplete["capital_markets_details"]["annual_debt_service"] = 0
+    incomplete["expense_line_items"]["monthly_property_management"] = 0
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(json.dumps([incomplete]), encoding="utf-8")
+
+    row = load_saved_comparisons(str(filepath)).rows[0]
+
+    assert row.metrics["equity_capture"] == pytest.approx(30000)
+    assert row.metrics["monthly_cash_flow"] is None
+    assert row.metrics["cap_rate"] is None
+    assert row.metrics["dscr"] is None
+
+
+def test_ranking_uses_metric_direction_and_keeps_unknown_rows_unranked(tmp_path):
+    complete = _saved_deal()
+    less_expensive = _saved_deal("lower-cost", "456 Oak Ave")
+    less_expensive["acquisition_details"]["purchase_price"] = 150000
+    unknown = _saved_deal("unknown-cost", "789 Pine St")
+    unknown["acquisition_details"].pop("total_rehab_budget")
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(json.dumps([complete, less_expensive, unknown]), encoding="utf-8")
+
+    result = load_saved_comparisons(str(filepath))
+
+    by_cost = rank_comparisons(result.rows, "all_in_cost")
+    assert [(row.deal_id, row.rank) for row in by_cost] == [
+        ("lower-cost", 1),
+        ("complete", 2),
+        ("unknown-cost", None),
+    ]
+
+    by_equity = rank_comparisons(result.rows, "equity_capture")
+    assert [(row.deal_id, row.rank) for row in by_equity] == [
+        ("lower-cost", 1),
+        ("complete", 2),
+        ("unknown-cost", None),
+    ]
+
+
+def test_malformed_and_duplicate_records_are_reported_and_not_compared_twice(tmp_path):
+    duplicate = _saved_deal()
+    malformed = {"id": "missing-property"}
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(
+        json.dumps([duplicate, _saved_deal(), malformed, "not a deal"]),
+        encoding="utf-8",
+    )
+
+    result = load_saved_comparisons(str(filepath))
+
+    assert [row.deal_id for row in result.rows] == ["complete"]
+    assert result.duplicate_count == 1
+    assert result.malformed_count == 2
+
+
+def test_empty_or_missing_saved_file_returns_no_matches(tmp_path):
+    result = load_saved_comparisons(str(tmp_path / "not-created.json"))
+
+    assert result.rows == ()
+    assert result.malformed_count == 0
+    assert result.duplicate_count == 0
+
+
+def test_malformed_json_is_reported_as_malformed_input(tmp_path):
+    filepath = tmp_path / "deals.json"
+    filepath.write_text("{invalid json", encoding="utf-8")
+
+    result = load_saved_comparisons(str(filepath))
+
+    assert result.rows == ()
+    assert result.malformed_count == 1
+    assert result.source_error

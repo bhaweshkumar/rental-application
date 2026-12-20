@@ -13,6 +13,7 @@ from rental_platform.pages.dashboard import show_dashboard
 from rental_platform.pages.deal_summary_report import show_deal_summary_report
 from rental_platform.pages.deal_verdict_wizard import show_deal_verdict_wizard
 from rental_platform.pages.market_regulatory_intake import show_market_regulatory_intake
+from rental_platform.pages.property_comparison import show_property_comparison
 from rental_platform.pages.proforma_generator import show_proforma_generator
 from rental_platform.pages.profit_first_allocator import show_profit_first_allocator
 from rental_platform.pages.settings_page import show_settings_page
@@ -47,6 +48,7 @@ def main() -> None:
             st.Page(show_proforma_generator, title="Proforma & DCF", icon="\U0001f4c4"),
             st.Page(show_tax_optimizer, title="Tax & Refinance", icon="\U0001f4b0"),
             st.Page(show_profit_first_allocator, title="Profit Allocation", icon="\U0001f4b8"),
+            st.Page(show_property_comparison, title="Property Comparison", icon="\U0001f4ca"),
         ],
         "Reporting": [
             st.Page(show_deal_summary_report, title="Deal Summary Report", icon="\U0001f4ca"),
