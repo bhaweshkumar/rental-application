@@ -51,7 +51,7 @@ def test_missing_or_invalid_rehab_does_not_render_stale_brrrr(sq_ft, message):
     assert not at.exception
     assert any(message in item.value.lower() for item in [*at.warning, *at.error, *at.info])
     assert "Total Rehab Budget" not in _metrics(at)
-    assert "All-In Cost" not in _metrics(at)
+    assert _metrics(at)["All-In Cost"] == "Unavailable"
     assert deal.acquisition_details.base_rehab_cost is None
     assert deal.acquisition_details.total_rehab_budget is None
 
@@ -72,7 +72,7 @@ def test_unknown_square_footage_is_shown_as_unavailable():
     assert any("Unknown sq ft" in item.value for item in at.caption)
     assert deal.property_details.sq_ft is None
     assert "Total Rehab Budget" not in _metrics(at)
-    assert "All-In Cost" not in _metrics(at)
+    assert _metrics(at)["All-In Cost"] == "Unavailable"
     assert deal.acquisition_details.total_rehab_budget is None
 
 
@@ -92,7 +92,7 @@ def test_unknown_square_footage_still_refreshes_shared_acquisition_state():
     assert deal.acquisition_details.arv == 400000
     assert deal.acquisition_details.total_rehab_budget is None
     assert deal.property_details.sq_ft is None
-    assert "All-In Cost" not in _metrics(at)
+    assert _metrics(at)["All-In Cost"] == "Unavailable"
     assert deal.capital_markets_details.loan_amount == 225000
     assert deal.capital_markets_details.annual_debt_service > old_debt_service
     assert deal.verdict_outputs.cap_rate != old_cap_rate
@@ -110,7 +110,7 @@ def test_unknown_rehab_level_is_not_replaced_with_a_default():
     assert at.selectbox(key="acquisition_rehab_level").value is None
     assert any("Unknown rehab level" in item.value for item in at.caption)
     assert "Total Rehab Budget" not in _metrics(at)
-    assert "All-In Cost" not in _metrics(at)
+    assert _metrics(at)["All-In Cost"] == "Unavailable"
     assert deal.acquisition_details.rehab_level is None
     assert deal.acquisition_details.rehab_cost_per_sqft is None
     assert deal.acquisition_details.base_rehab_cost is None
@@ -130,7 +130,7 @@ def test_selecting_unknown_clears_canonical_rehab_values_across_reruns():
         assert deal.acquisition_details.rehab_cost_per_sqft is None
         assert deal.acquisition_details.base_rehab_cost is None
         assert deal.acquisition_details.total_rehab_budget is None
-        assert "All-In Cost" not in _metrics(at)
+        assert _metrics(at)["All-In Cost"] == "Unavailable"
         at.run()
 
     at.selectbox(key="acquisition_rehab_level").select("None").run()
@@ -139,6 +139,37 @@ def test_selecting_unknown_clears_canonical_rehab_values_across_reruns():
     assert deal.acquisition_details.rehab_cost_per_sqft == 0
     assert deal.acquisition_details.base_rehab_cost == 0
     assert deal.acquisition_details.total_rehab_budget == 0
+
+
+@pytest.mark.parametrize(
+    ("sq_ft", "rehab_level", "arv", "expected_refi"),
+    [
+        (None, "Light (Cosmetic/Paint)", 400000, "$300,000"),
+        (0, "Light (Cosmetic/Paint)", 400000, "$300,000"),
+        (-1, "Light (Cosmetic/Paint)", 400000, "$300,000"),
+        (1000, "Unrecognized rehab", 400000, "$300,000"),
+        (None, "Light (Cosmetic/Paint)", None, "Unavailable"),
+        (None, "Light (Cosmetic/Paint)", 0, "$0"),
+    ],
+)
+def test_unknown_rehab_keeps_independent_refinance_loan(sq_ft, rehab_level, arv, expected_refi):
+    deal = DealProfile()
+    deal.property_details.sq_ft = sq_ft
+    deal.acquisition_details.rehab_level = rehab_level
+    deal.acquisition_details.arv = arv
+    at = _page(deal).run()
+
+    assert not at.exception
+    metrics = _metrics(at)
+    assert metrics["Refi Loan Amount"] == expected_refi
+    for label in ("All-In Cost", "Equity Captured", "Cash Out"):
+        assert metrics[label] == "Unavailable"
+    assert not next(metric for metric in at.metric if metric.label == "Cash Out").delta
+
+    if arv == 400000:
+        at.slider(key="acquisition_refi_ltv_pct").set_value(65).run()
+        assert not at.exception
+        assert _metrics(at)["Refi Loan Amount"] == "$260,000"
 
 
 def test_explicit_zero_rehab_remains_a_valid_estimate():

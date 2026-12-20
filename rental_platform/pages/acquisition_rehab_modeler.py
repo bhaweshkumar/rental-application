@@ -92,25 +92,25 @@ def show_acquisition_rehab_modeler() -> None:
             key="acquisition_refi_ltv_pct")
 
         if total_budget is None:
-            st.info("BRRRR analysis unavailable without a rehab estimate.")
+            st.info("All-in cost, equity captured, and cash out require a rehab estimate.")
+
+        try:
+            brrrr = calculate_brrrr_metrics(purchase_price, total_budget, arv, refi_ltv)
+        except ValueError as exc:
+            st.error(f"Invalid BRRRR inputs: {exc}")
         else:
-            try:
-                brrrr = calculate_brrrr_metrics(purchase_price, total_budget, arv, refi_ltv)
-            except ValueError as exc:
-                st.error(f"Invalid BRRRR inputs: {exc}")
-            else:
-                b1, b2, b3, b4 = st.columns(4)
-                b1.metric("All-In Cost", _format_metric(brrrr.all_in_cost))
-                b2.metric("Equity Captured", _format_metric(brrrr.equity_capture))
-                b3.metric("Refi Loan Amount", _format_metric(brrrr.refi_loan_amount))
-                cash_out = brrrr.cash_out_proceeds
-                delta = None
-                if cash_out is not None:
-                    if cash_out > 0:
-                        delta = "Positive = money back"
-                    elif cash_out < 0:
-                        delta = "Negative = money left in"
-                b4.metric("Cash Out", _format_metric(cash_out), delta=delta)
+            b1, b2, b3, b4 = st.columns(4)
+            b1.metric("All-In Cost", _format_metric(brrrr.all_in_cost))
+            b2.metric("Equity Captured", _format_metric(brrrr.equity_capture))
+            b3.metric("Refi Loan Amount", _format_metric(brrrr.refi_loan_amount))
+            cash_out = brrrr.cash_out_proceeds
+            delta = None
+            if cash_out is not None:
+                if cash_out > 0:
+                    delta = "Positive = money back"
+                elif cash_out < 0:
+                    delta = "Negative = money left in"
+            b4.metric("Cash Out", _format_metric(cash_out), delta=delta)
 
     # Persist to canonical profile
     acq.purchase_price = purchase_price
