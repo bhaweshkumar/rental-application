@@ -32,9 +32,10 @@ def show_underwriting_engine() -> None:
         vacancy_pct = st.slider("Vacancy Rate (%)", 0.0, 100.0, float(vi.vacancy_pct), 0.01)
 
         implied_opex = deal_profile.underwriting_inputs.opex_pct
+        implied_opex_display = f"{implied_opex:.2f}%" if implied_opex is not None else "Unavailable"
         st.info(
             f"Operating expenses are pulled from shared line-item inputs. "
-            f"Implied OpEx: **{implied_opex:.2f}%** of Effective Gross Income (EGI)."
+            f"Implied OpEx: **{implied_opex_display}** of Effective Gross Income (EGI)."
         )
 
     vi.monthly_rent = max(monthly_gross_rent - vi.monthly_other_income, 0)
@@ -67,5 +68,7 @@ def show_underwriting_engine() -> None:
 <p style="font-size:0.8rem;color:#808495;margin:0">&gt; 1.20 required by most lenders</p>
 </div>""", unsafe_allow_html=True)
 
-    st.success("Underwriting scorecard updated.")
-    st.info("Next, proceed to **Proforma & DCF** to project future performance.")
+        st.success("Underwriting scorecard updated.")
+        st.info("Next, proceed to **Proforma & DCF** to project future performance.")
+    else:
+        st.warning("Underwriting scorecard unavailable: enter valid operating expenses.")

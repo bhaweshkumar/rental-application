@@ -49,3 +49,21 @@ show_underwriting_engine()
     at.run()
     assert not at.exception
     assert {m.label: m.value for m in at.metric}["Net Operating Income (NOI)"] == expected
+
+
+def test_invalid_expenses_make_underwriting_unavailable_on_repeated_renders():
+    at = AppTest.from_string("""
+from rental_platform.pages.underwriting_engine import show_underwriting_engine
+show_underwriting_engine()
+""")
+    deal = DealProfile()
+    deal.capital_markets_details.annual_debt_service = 12000
+    deal.expense_line_items.monthly_hoa = -1
+    at.session_state["deal_profile"] = deal
+
+    at.run().run()
+
+    assert not at.exception
+    assert any("unavailable" in warning.value.lower() for warning in at.warning)
+    assert not at.success
+    assert not at.metric

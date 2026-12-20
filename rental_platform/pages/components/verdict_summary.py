@@ -42,5 +42,10 @@ def render_verdict_summary(deal_profile, *, title: str = "Deal Verdict") -> None
 
     detail_col1, detail_col2, detail_col3 = st.columns(3)
     detail_col1.metric("Effective Gross Income", f"${outputs.effective_gross_income:,.0f}/yr")
-    detail_col2.metric("Operating Expenses", f"${outputs.annual_operating_expenses:,.0f}/yr")
-    detail_col3.metric("Net Operating Income", f"${outputs.noi:,.0f}/yr")
+    expenses = (
+        f"${outputs.annual_operating_expenses:,.0f}/yr"
+        if outputs.annual_operating_expenses is not None else "Unavailable"
+    )
+    noi = f"${outputs.noi:,.0f}/yr" if outputs.noi is not None else "Unavailable"
+    detail_col2.metric("Operating Expenses", expenses)
+    detail_col3.metric("Net Operating Income", noi)

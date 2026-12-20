@@ -121,7 +121,13 @@ def evaluate_assessment(assessment: VersionedAssessment) -> VersionedEvaluation:
         if assessment.expense_items is None:
             missing.append("expense_items")
         else:
-            annual_expenses = calculate_annual_operating_expenses(assessment.expense_items)
+            try:
+                annual_expenses = calculate_annual_operating_expenses(assessment.expense_items)
+            except ValueError:
+                missing.extend(
+                    field for field in _EXPENSE_FIELDS
+                    if not _is_valid_expense_amount(getattr(assessment.expense_items, field))
+                )
     else:
         missing.append("expense_mode")
 
@@ -357,9 +363,15 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
     purchase_price = deal.acquisition_details.purchase_price
 
     annual_gross_rent = (verdict_inputs.monthly_rent + verdict_inputs.monthly_other_income) * 12
-    annual_operating_expenses = calculate_annual_operating_expenses(expenses)
+    try:
+        annual_operating_expenses = calculate_annual_operating_expenses(expenses)
+    except ValueError:
+        annual_operating_expenses = None
     effective_gross_income = annual_gross_rent * (1 - (verdict_inputs.vacancy_pct / 100.0))
-    noi = calculate_noi(annual_gross_rent, verdict_inputs.vacancy_pct, annual_operating_expenses)
+    noi = (
+        calculate_noi(annual_gross_rent, verdict_inputs.vacancy_pct, annual_operating_expenses)
+        if annual_operating_expenses is not None else None
+    )
     if purchase_price is None or purchase_price <= 0:
         dscr = monthly_cash_flow = None
         cap_rate = cash_on_cash_return = total_cash_required = None
@@ -369,10 +381,13 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
             capital.closing_costs if capital.closing_costs is not None else 0.0,
             verdict_inputs.rent_ready_repairs if verdict_inputs.rent_ready_repairs is not None else 0.0,
         )
-        dscr = calculate_dscr(noi, capital.annual_debt_service)
-        monthly_cash_flow = (noi - capital.annual_debt_service) / 12 if capital.annual_debt_service else 0.0
-        cap_rate = calculate_cap_rate(noi, purchase_price)
-        cash_on_cash_return = calculate_cash_on_cash(noi, capital.annual_debt_service, total_cash_required)
+        if noi is None:
+            dscr = monthly_cash_flow = cap_rate = cash_on_cash_return = None
+        else:
+            dscr = calculate_dscr(noi, capital.annual_debt_service)
+            monthly_cash_flow = (noi - capital.annual_debt_service) / 12 if capital.annual_debt_service else 0.0
+            cap_rate = calculate_cap_rate(noi, purchase_price)
+            cash_on_cash_return = calculate_cash_on_cash(noi, capital.annual_debt_service, total_cash_required)
 
     has_missing_inputs = bool(
         get_missing_fields_for_step("property", deal)
@@ -448,11 +463,9 @@ def apply_verdict_to_underwriting_fields(deal: DealProfile) -> None:
     verdict_outputs = deal.verdict_outputs
     annual_gross_rent = (verdict_inputs.monthly_rent + verdict_inputs.monthly_other_income) * 12
     egi = annual_gross_rent * (1 - (verdict_inputs.vacancy_pct / 100.0))
-    opex_pct = (
-        (verdict_outputs.annual_operating_expenses / egi) * 100.0
-        if egi > 0
-        else 0.0
-    )
+    opex_pct = None
+    if verdict_outputs.annual_operating_expenses is not None:
+        opex_pct = (verdict_outputs.annual_operating_expenses / egi) * 100.0 if egi > 0 else 0.0
 
     deal.underwriting_inputs = UnderwritingInputs(
         monthly_gross_rent=verdict_inputs.monthly_rent + verdict_inputs.monthly_other_income,
