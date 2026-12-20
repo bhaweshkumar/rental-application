@@ -2,6 +2,8 @@
 
 ## Current direction
 
+- [Phase 2 market, rehab, and comparison](2026-12-20-phase-2-market-rehab-comparison.md):
+  approved implementation plan.
 - [Local decision foundation](2026-12-19-local-decision-foundation.md): phase 1
   plan; implementation requires a separate decision to proceed.
 - [SDD document reorganization](2026-12-20-sdd-document-reorganization.md):
