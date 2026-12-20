@@ -1,6 +1,6 @@
 import pytest
 
-from rental_platform.models import ProfitFirstInputs
+from rental_platform.models import ProfitFirstInputs, ProfitFirstOutputs
 from rental_platform.services.profit_first_service import (
     calculate_profit_first_allocations,
 )
@@ -120,6 +120,35 @@ def test_zero_gross_income_produces_zero_allocations():
     assert result.opex_allocation == 0
     assert result.opex_limit == 0
     assert result.opex_status == "Within modeled limit"
+
+
+def test_profit_first_output_amounts_default_to_unavailable():
+    result = ProfitFirstOutputs()
+
+    assert result.profit_allocation is None
+    assert result.owners_pay_allocation is None
+    assert result.tax_allocation is None
+    assert result.opex_allocation is None
+    assert result.opex_limit is None
+    assert result.opex_status == "unavailable"
+
+
+@pytest.mark.parametrize(
+    "gross_income",
+    [True, False, -1, float("inf"), float("-inf"), float("nan")],
+)
+def test_rejects_boolean_negative_or_non_finite_gross_income(gross_income):
+    with pytest.raises(ValueError, match="gross_income"):
+        calculate_profit_first_allocations(gross_income, _taps())
+
+
+@pytest.mark.parametrize(
+    "true_opex",
+    [True, False, -1, float("inf"), float("-inf"), float("nan")],
+)
+def test_rejects_boolean_negative_or_non_finite_true_opex(true_opex):
+    with pytest.raises(ValueError, match="true_opex"):
+        calculate_profit_first_allocations(60_000, _taps(), true_opex=true_opex)
 
 
 @pytest.mark.parametrize(

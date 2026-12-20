@@ -32,6 +32,18 @@ def _validate_taps(taps: ProfitFirstInputs) -> None:
         )
 
 
+def _validate_nonnegative_amount(value: Optional[float], field: str) -> None:
+    if value is None:
+        return
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or (isinstance(value, float) and not isfinite(value))
+        or value < 0
+    ):
+        raise ValueError(f"{field} must be a finite non-negative number.")
+
+
 def calculate_profit_first_allocations(
     gross_income: Optional[float],
     taps: ProfitFirstInputs,
@@ -39,6 +51,8 @@ def calculate_profit_first_allocations(
 ) -> ProfitFirstOutputs:
     """Calculate annual allocations and the 10th/25th sweep guide."""
     _validate_taps(taps)
+    _validate_nonnegative_amount(gross_income, "gross_income")
+    _validate_nonnegative_amount(true_opex, "true_opex")
     if gross_income is None:
         return ProfitFirstOutputs(
             profit_allocation=None,

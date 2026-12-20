@@ -265,10 +265,10 @@ class ProfitFirstInputs:
 
 @dataclass
 class ProfitFirstOutputs:
-    profit_allocation: Optional[float] = 0.0
-    owners_pay_allocation: Optional[float] = 0.0
-    tax_allocation: Optional[float] = 0.0
-    opex_allocation: Optional[float] = 0.0
+    profit_allocation: Optional[float] = None
+    owners_pay_allocation: Optional[float] = None
+    tax_allocation: Optional[float] = None
+    opex_allocation: Optional[float] = None
     opex_limit: Optional[float] = None
     opex_status: str = "unavailable"
     monthly_sweeps: Optional[Dict[str, float]] = None
