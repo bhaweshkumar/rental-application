@@ -333,15 +333,19 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
     annual_operating_expenses = calculate_annual_operating_expenses(expenses)
     effective_gross_income = annual_gross_rent * (1 - (verdict_inputs.vacancy_pct / 100.0))
     noi = calculate_noi(annual_gross_rent, verdict_inputs.vacancy_pct, annual_operating_expenses)
-    total_cash_required = calculate_total_cash_invested(
-        capital.down_payment,
-        capital.closing_costs,
-        verdict_inputs.rent_ready_repairs,
-    )
-    dscr = calculate_dscr(noi, capital.annual_debt_service)
-    monthly_cash_flow = (noi - capital.annual_debt_service) / 12 if capital.annual_debt_service else 0.0
-    cap_rate = calculate_cap_rate(noi, purchase_price) if purchase_price is not None else 0.0
-    cash_on_cash_return = calculate_cash_on_cash(noi, capital.annual_debt_service, total_cash_required)
+    if purchase_price is None:
+        total_cash_required = dscr = monthly_cash_flow = cash_on_cash_return = 0.0
+        cap_rate = None
+    else:
+        total_cash_required = calculate_total_cash_invested(
+            capital.down_payment,
+            capital.closing_costs,
+            verdict_inputs.rent_ready_repairs,
+        )
+        dscr = calculate_dscr(noi, capital.annual_debt_service)
+        monthly_cash_flow = (noi - capital.annual_debt_service) / 12 if capital.annual_debt_service else 0.0
+        cap_rate = calculate_cap_rate(noi, purchase_price)
+        cash_on_cash_return = calculate_cash_on_cash(noi, capital.annual_debt_service, total_cash_required)
 
     has_missing_inputs = bool(
         get_missing_fields_for_step("property", deal)
@@ -377,6 +381,8 @@ def refresh_deal_calculations(deal: DealProfile) -> None:
 
     if purchase_price <= 0:
         capital.loan_amount = 0.0
+        if deal.acquisition_details.purchase_price is None:
+            capital.down_payment = 0.0
         capital.closing_costs = 0.0
         capital.monthly_payment = 0.0
         capital.annual_debt_service = 0.0

@@ -84,7 +84,7 @@ class UnderwritingInputs:
 @dataclass
 class UnderwritingOutputs:
     noi: float = 0.0
-    cap_rate_purchase: float = 0.0
+    cap_rate_purchase: Optional[float] = 0.0
     dscr: float = 0.0
     cash_on_cash_return: float = 0.0
     total_cash_invested: float = 0.0
@@ -116,7 +116,7 @@ class VerdictOutputs:
     noi: float = 0.0
     monthly_cash_flow: float = 0.0
     dscr: float = 0.0
-    cap_rate: float = 0.0
+    cap_rate: Optional[float] = 0.0
     cash_on_cash_return: float = 0.0
     total_cash_required: float = 0.0
     verdict_status: str = "Fail"

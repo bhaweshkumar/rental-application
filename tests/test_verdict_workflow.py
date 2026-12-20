@@ -476,12 +476,53 @@ def test_refresh_deal_calculations_recomputes_financing_verdict_and_underwriting
     assert deal.underwriting_outputs.dscr == pytest.approx(deal.verdict_outputs.dscr)
 
 
-def test_refresh_unknown_purchase_price():
-    from rental_platform.models import DealProfile
-    from rental_platform.services.verdict_service import refresh_deal_calculations
-
+@pytest.mark.parametrize("financing_mode", ["LTV %", "Down Payment $"])
+def test_refresh_unknown_purchase_price_clears_purchase_dependent_outputs(financing_mode):
     deal = DealProfile()
+    deal.other_details["wizard_financing_mode"] = financing_mode
+    deal.capital_markets_details.down_payment = 50000
+    deal.verdict_inputs.monthly_rent = 2500
+    deal.verdict_inputs.rent_ready_repairs = 5000
+    refresh_deal_calculations(deal)
+    assert deal.capital_markets_details.down_payment > 0
+    assert deal.verdict_outputs.total_cash_required > 0
+
     deal.acquisition_details.purchase_price = None
     refresh_deal_calculations(deal)
+
     assert deal.acquisition_details.purchase_price is None
+    capital = deal.capital_markets_details
+    assert capital.down_payment == capital.loan_amount == capital.closing_costs == 0
+    assert capital.monthly_payment == capital.annual_debt_service == 0
+    assert deal.verdict_outputs.cap_rate is None
+    assert deal.underwriting_outputs.cap_rate_purchase is None
+    assert deal.verdict_outputs.total_cash_required == 0
+    assert deal.verdict_outputs.cash_on_cash_return == 0
+    assert deal.verdict_outputs.monthly_cash_flow == 0
+    assert deal.verdict_outputs.dscr == 0
+    assert deal.underwriting_outputs.total_cash_invested == 0
     assert deal.verdict_outputs.verdict_status != "Pass"
+
+
+def test_evaluate_unknown_purchase_price_has_unavailable_cap_rate():
+    deal = DealProfile()
+    deal.acquisition_details.purchase_price = None
+    deal.verdict_inputs.monthly_rent = 2500
+
+    assert evaluate_deal_verdict(deal).cap_rate is None
+
+
+def test_verdict_summary_renders_unknown_cap_rate_as_unavailable(monkeypatch):
+    from unittest.mock import MagicMock
+    from rental_platform.pages.components import verdict_summary
+
+    streamlit = MagicMock()
+    metrics = [MagicMock() for _ in range(5)]
+    streamlit.columns.side_effect = [metrics, [MagicMock() for _ in range(3)]]
+    monkeypatch.setattr(verdict_summary, "st", streamlit)
+    deal = DealProfile()
+    deal.acquisition_details.purchase_price = None
+
+    verdict_summary.render_verdict_summary(deal)
+
+    metrics[2].metric.assert_called_once_with("Cap Rate", "Unavailable")
