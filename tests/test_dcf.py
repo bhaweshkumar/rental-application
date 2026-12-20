@@ -61,6 +61,15 @@ def test_holding_after_loan_term_has_no_outstanding_principal():
 
 
 @pytest.mark.parametrize(
+    ("holding_period", "expected"), [(4, None), (5, 0), (6, 0)]
+)
+def test_unknown_rate_payoff_depends_on_whether_loan_has_matured(
+    holding_period, expected
+):
+    assert estimate_outstanding_principal(120_000, None, 5, holding_period) == expected
+
+
+@pytest.mark.parametrize(
     ("loan_amount", "annual_interest_rate_pct", "loan_term_years"),
     [
         (None, 7.5, 30),

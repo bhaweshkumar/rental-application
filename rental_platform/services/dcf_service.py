@@ -39,7 +39,7 @@ def estimate_outstanding_principal(
     """Estimate remaining amortized principal after the holding period.
 
     Returns ``None`` if a financed purchase is missing a required loan input.
-    Explicit cash purchases return zero principal.
+    Cash purchases and loans held to maturity return zero principal.
     """
     _validate_holding_period(holding_period_years)
 
@@ -58,10 +58,10 @@ def estimate_outstanding_principal(
         return None
     if loan_amount == 0:
         return 0.0
+    if loan_term_years is not None and holding_period_years >= loan_term_years:
+        return 0.0
     if annual_interest_rate_pct is None or loan_term_years is None:
         return None
-    if holding_period_years >= loan_term_years:
-        return 0.0
 
     total_payments = loan_term_years * 12
     elapsed_payments = holding_period_years * 12
