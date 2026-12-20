@@ -88,14 +88,37 @@ def test_unavailable_or_invalid_opex_is_not_success(value):
     assert {m.label: m.value for m in app.metric}["True Annual OpEx"] == "Unavailable"
 
 
-def test_zero_gross_and_zero_opex_are_available():
-    deal = deal_with_income()
-    deal.verdict_inputs.monthly_rent = 0
-    deal.verdict_outputs.annual_operating_expenses = 0
+def test_fresh_deal_has_unavailable_gross_and_no_success():
+    deal = DealProfile()
     app = page(deal)
     assert not app.exception
-    assert deal.profit_first_outputs.opex_status == "Within modeled limit"
-    assert {m.label: m.value for m in app.metric}["Annual OpEx Limit"] == "$0"
+    assert not app.success
+    assert not app.metric
+    assert deal.profit_first_outputs.profit_allocation is None
+    assert any("gross revenue unavailable" in warning.value for warning in app.warning)
+
+
+def test_zero_gross_clears_previous_allocations():
+    deal = deal_with_income()
+    app = page(deal)
+    deal.verdict_inputs.monthly_rent = 0
+    app.run()
+    assert not app.exception
+    assert not app.success
+    assert not app.metric
+    assert deal.profit_first_outputs.profit_allocation is None
+    assert any("gross revenue unavailable" in warning.value for warning in app.warning)
+
+
+def test_default_zero_opex_is_unavailable_with_positive_income():
+    deal = DealProfile()
+    deal.verdict_inputs.monthly_rent = 5_000
+    app = page(deal)
+    assert not app.exception
+    assert not app.success
+    assert deal.profit_first_outputs.opex_status == "unavailable"
+    assert {m.label: m.value for m in app.metric}["True Annual OpEx"] == "Unavailable"
+    assert any("OpEx status unavailable" in warning.value for warning in app.warning)
 
 
 def test_income_change_recalculates_and_unavailable_income_clears_previous_result():

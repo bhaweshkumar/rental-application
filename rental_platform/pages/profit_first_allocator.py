@@ -76,8 +76,13 @@ def show_profit_first_allocator() -> None:
         return
 
     gross_income = (vi.monthly_rent + vi.monthly_other_income) * 12
+    if gross_income <= 0:
+        st.warning("Annual gross revenue unavailable: enter positive rent or other income.")
+        return
+
     true_opex = deal_profile.verdict_outputs.annual_operating_expenses
-    opex_valid = _valid_amount(true_opex)
+    # Underwriting's default zero does not distinguish missing expenses from known zero.
+    opex_valid = _valid_amount(true_opex) and true_opex > 0
     try:
         pf_outputs = calculate_profit_first_allocations(
             gross_income, pf_inputs, true_opex if opex_valid else None
