@@ -13,7 +13,7 @@ def generate_proforma(
     annual_debt_service: Optional[float],
     assumptions: Optional[ProformaAssumptions],
 ) -> List[ProformaYear]:
-    """Generate projections, or return an empty list for unknown operating inputs.
+    """Generate projections, or return an empty list when they are unavailable.
 
     Unknown or invalid holding-period and growth assumptions are rejected.
     """
@@ -62,11 +62,17 @@ def generate_proforma(
         if year > 1:
             current_gpr *= (1 + assumptions.rent_growth_pct / 100.0)
             current_opex *= (1 + assumptions.expense_growth_pct / 100.0)
+            if not math.isfinite(current_gpr) or not math.isfinite(current_opex):
+                return []
 
         vacancy_loss = current_gpr * (vacancy_pct / 100.0)
         egi = current_gpr - vacancy_loss
         noi = egi - current_opex
+        if not all(math.isfinite(value) for value in (vacancy_loss, egi, noi)):
+            return []
         cfbt = noi - annual_debt_service
+        if not math.isfinite(cfbt):
+            return []
 
         proforma_years.append(
             ProformaYear(

@@ -46,28 +46,35 @@ def show_proforma_generator() -> None:
     egi_y1 = initial_gross_rent * (1 - (inputs.vacancy_pct / 100.0))
     initial_opex = egi_y1 * (inputs.opex_pct / 100.0)
 
-    proforma_data = generate_proforma(
-        initial_gross_rent=initial_gross_rent,
-        initial_opex=initial_opex,
-        vacancy_pct=inputs.vacancy_pct,
-        annual_debt_service=cap.annual_debt_service,
-        assumptions=deal_profile.proforma_assumptions,
-    )
+    try:
+        proforma_data = generate_proforma(
+            initial_gross_rent=initial_gross_rent,
+            initial_opex=initial_opex,
+            vacancy_pct=inputs.vacancy_pct,
+            annual_debt_service=cap.annual_debt_service,
+            assumptions=deal_profile.proforma_assumptions,
+        )
+    except ValueError as exc:
+        st.warning(f"Proforma unavailable: {exc}")
+        return
 
-    if proforma_data:
-        with st.container(border=True):
-            st.subheader(f"{holding_period_years}-Year Proforma", divider="violet")
-            df = pd.DataFrame([asdict(p) for p in proforma_data]).set_index("year")
-            formatted_df = df.style.format({
-                "gross_potential_rent": "${:,.0f}", "vacancy_loss": "(${:,.0f})",
-                "effective_gross_income": "${:,.0f}", "operating_expenses": "(${:,.0f})",
-                "noi": "${:,.0f}", "debt_service": "(${:,.0f})", "cash_flow_before_tax": "${:,.0f}",
-            }).set_properties(**{"text-align": "right"})
-            st.dataframe(formatted_df, use_container_width=True)
+    if not proforma_data:
+        st.warning("Proforma unavailable. Check the operating inputs and growth assumptions.")
+        return
 
-        with st.container(border=True):
-            st.subheader("Cash Flow Projection", divider="violet")
-            st.bar_chart(df, y="cash_flow_before_tax")
+    with st.container(border=True):
+        st.subheader(f"{holding_period_years}-Year Proforma", divider="violet")
+        df = pd.DataFrame([asdict(p) for p in proforma_data]).set_index("year")
+        formatted_df = df.style.format({
+            "gross_potential_rent": "${:,.0f}", "vacancy_loss": "(${:,.0f})",
+            "effective_gross_income": "${:,.0f}", "operating_expenses": "(${:,.0f})",
+            "noi": "${:,.0f}", "debt_service": "(${:,.0f})", "cash_flow_before_tax": "${:,.0f}",
+        }).set_properties(**{"text-align": "right"})
+        st.dataframe(formatted_df, use_container_width=True)
+
+    with st.container(border=True):
+        st.subheader("Cash Flow Projection", divider="violet")
+        st.bar_chart(df, y="cash_flow_before_tax")
 
     st.success("Proforma projection updated.")
     st.info("Next, proceed to **Tax & Refinance** to explore tax benefits.")

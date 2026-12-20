@@ -122,3 +122,12 @@ def test_invalid_input_is_rejected_even_when_another_is_unknown():
 def test_unknown_assumptions_are_rejected():
     with pytest.raises(ValueError, match="assumptions"):
         generate_proforma(24000, 9120, 5, 10000, None)
+
+
+@pytest.mark.parametrize(("rent", "opex", "debt", "assumptions"), [
+    (1e308, 0, 0, ProformaAssumptions(holding_period_years=2, rent_growth_pct=100)),
+    (0, 1e308, 0, ProformaAssumptions(holding_period_years=2, expense_growth_pct=100)),
+    (0, 1e308, 1e308, ProformaAssumptions(holding_period_years=1)),
+])
+def test_nonfinite_projection_is_unavailable(rent, opex, debt, assumptions):
+    assert generate_proforma(rent, opex, 0, debt, assumptions) == []
