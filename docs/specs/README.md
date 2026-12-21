@@ -2,6 +2,8 @@
 
 ## Product direction
 
+- [UI/UX redesign](2026-12-20-ui-ux-redesign-spec.md): draft specification
+  for the dashboard, guided navigation, and analysis history.
 - [Rental investment decisions](product-north-star-spec.md): approved phase 1
   direction and a roadmap for review.
 - [Phase 3 Proforma and DCF](phase-3-proforma-dcf-spec.md): approved first
