@@ -2,9 +2,14 @@ import json
 
 import pytest
 from rental_platform.services.crm_service import (
+    DEAL_STATUSES,
+    group_deals_by_status,
     import_legacy_deals,
+    normalize_deal_status,
     save_deals,
+    save_deal_profile,
     load_deals,
+    update_deal_status,
 )
 from rental_platform.models import DealProfile, PropertyDetails
 from rental_platform.services.market_service import apply_market_assumptions
@@ -82,3 +87,104 @@ def test_import_legacy_deals_preserves_source_and_reports_mixed_results(tmp_path
     assert result.skipped == 1
     assert result.failed == 2
     assert result.deals[0].other_details["unknown_field"] == "keep"
+
+
+def test_phase4_status_helpers_normalize_and_group_deals():
+    analysis = DealProfile(id="analysis", status="Analysis")
+    contracted = DealProfile(id="contracted", status="Under Contract")
+    closed = DealProfile(id="closed", status="Closed")
+    rejected = DealProfile(id="rejected", status="Rejected")
+    unknown = DealProfile(id="unknown", status="Lost")
+
+    assert DEAL_STATUSES == (
+        "Analysis",
+        "Under Contract",
+        "Closed",
+        "Rejected",
+    )
+    assert normalize_deal_status("Lost") == "Analysis"
+
+    grouped = group_deals_by_status(
+        [analysis, contracted, closed, rejected, unknown]
+    )
+    assert [deal.id for deal in grouped["Analysis"]] == ["analysis", "unknown"]
+    assert [deal.id for deal in grouped["Under Contract"]] == ["contracted"]
+    assert [deal.id for deal in grouped["Closed"]] == ["closed"]
+    assert [deal.id for deal in grouped["Rejected"]] == ["rejected"]
+
+
+def test_update_deal_status_persists_and_preserves_fields(tmp_path):
+    deal = DealProfile(id="deal-1", status="Analysis")
+    deal.property_details.address = "123 Main St"
+    deal.acquisition_details.purchase_price = 250000
+    filepath = tmp_path / "deals.json"
+    save_deals([deal], str(filepath))
+
+    update_deal_status(str(filepath), "deal-1", "Under Contract")
+
+    loaded = load_deals(str(filepath))[0]
+    assert loaded.status == "Under Contract"
+    assert loaded.id == "deal-1"
+    assert loaded.property_details.address == "123 Main St"
+    assert loaded.acquisition_details.purchase_price == 250000
+
+
+def test_update_deal_status_rejects_unknown_status(tmp_path):
+    filepath = tmp_path / "deals.json"
+    save_deals([DealProfile(id="deal-1")], str(filepath))
+
+    with pytest.raises(ValueError, match="Invalid deal status"):
+        update_deal_status(str(filepath), "deal-1", "Lost")
+
+
+def test_load_deals_normalizes_unknown_persisted_status(tmp_path):
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(
+        json.dumps([{"id": "deal-1", "status": "Lost", "property_details": {}}]),
+        encoding="utf-8",
+    )
+
+    loaded = load_deals(str(filepath))
+
+    assert loaded[0].status == "Analysis"
+
+
+def test_save_deal_profile_adds_and_updates_by_stable_id(tmp_path):
+    filepath = tmp_path / "deals.json"
+    first = DealProfile(id="deal-1", status="Analysis")
+    first.property_details.address = "123 Main St"
+    save_deal_profile(first, str(filepath))
+
+    updated = DealProfile(id="deal-1", status="Closed")
+    updated.property_details.address = "456 Oak Ave"
+    save_deal_profile(updated, str(filepath))
+    save_deal_profile(DealProfile(id="deal-2", status="Under Contract"), str(filepath))
+
+    loaded = load_deals(str(filepath))
+    assert [deal.id for deal in loaded] == ["deal-1", "deal-2"]
+    assert loaded[0].status == "Closed"
+    assert loaded[0].property_details.address == "456 Oak Ave"
+    assert loaded[1].status == "Under Contract"
+
+
+def test_save_deals_preserves_existing_file_when_serialization_fails(
+    tmp_path,
+    monkeypatch,
+):
+    filepath = tmp_path / "deals.json"
+    original = [{"id": "existing", "status": "Closed"}]
+    filepath.write_text(json.dumps(original), encoding="utf-8")
+    before = filepath.read_bytes()
+
+    def fail_dump(*args, **kwargs):
+        raise TypeError("cannot serialize")
+
+    monkeypatch.setattr(
+        "rental_platform.services.crm_service.json.dump",
+        fail_dump,
+    )
+
+    with pytest.raises(TypeError, match="cannot serialize"):
+        save_deals([DealProfile(id="new")], str(filepath))
+
+    assert filepath.read_bytes() == before

@@ -1,7 +1,9 @@
 """CRM persistence service — deal save/load."""
 import json
+import os
+import tempfile
 from dataclasses import asdict, dataclass, is_dataclass
-from typing import List
+from typing import Dict, Iterable, List
 
 from rental_platform.models import (
     AcquisitionDetails,
@@ -39,10 +41,82 @@ class LegacyImportResult:
     failed: int
 
 
+DEAL_STATUSES = (
+    "Analysis",
+    "Under Contract",
+    "Closed",
+    "Rejected",
+)
+
+
+def normalize_deal_status(status: str) -> str:
+    return status if status in DEAL_STATUSES else "Analysis"
+
+
+def group_deals_by_status(
+    deals: Iterable[DealProfile],
+) -> Dict[str, List[DealProfile]]:
+    grouped = {status: [] for status in DEAL_STATUSES}
+    for deal in deals:
+        grouped[normalize_deal_status(deal.status)].append(deal)
+    return grouped
+
+
+def save_deal_profile(
+    deal: DealProfile,
+    filepath: str,
+) -> None:
+    existing = load_deals(filepath)
+    deal.status = normalize_deal_status(deal.status)
+    matching = next((item for item in existing if item.id == deal.id), None)
+    if matching is None:
+        existing.append(deal)
+    else:
+        existing[existing.index(matching)] = deal
+    save_deals(existing, filepath)
+
+
+def update_deal_status(
+    filepath: str,
+    deal_id: str,
+    status: str,
+) -> None:
+    if status not in DEAL_STATUSES:
+        raise ValueError(f"Invalid deal status: {status}")
+
+    deals = load_deals(filepath)
+    matching = next((deal for deal in deals if deal.id == deal_id), None)
+    if matching is None:
+        raise KeyError(f"Saved deal not found: {deal_id}")
+    matching.status = status
+    save_deals(deals, filepath)
+
+
 def save_deals(deals: List[DealProfile], filepath: str) -> None:
     """Saves a list of DealProfile objects to a JSON file."""
-    with open(filepath, "w") as f:
-        json.dump(deals, f, cls=DataclassJSONEncoder, indent=4)
+    directory = os.path.dirname(os.path.abspath(filepath))
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=directory,
+            prefix=".deals.",
+            suffix=".tmp",
+            delete=False,
+        ) as temp_file:
+            temp_path = temp_file.name
+            json.dump(deals, temp_file, cls=DataclassJSONEncoder, indent=4)
+            temp_file.flush()
+            os.fsync(temp_file.fileno())
+        os.replace(temp_path, filepath)
+    except Exception:
+        if temp_path is not None:
+            try:
+                os.unlink(temp_path)
+            except FileNotFoundError:
+                pass
+        raise
 
 
 def _market_assumptions(data):
@@ -59,7 +133,7 @@ def _deal_from_record(d):
         prop["market_assumptions"] = _market_assumptions(prop["market_assumptions"])
     return DealProfile(
         id=d.get("id"),
-        status=d.get("status", "Analysis"),
+        status=normalize_deal_status(d.get("status", "Analysis")),
         property_details=PropertyDetails(**prop),
         acquisition_details=AcquisitionDetails(**d.get("acquisition_details", {})),
         capital_markets_details=CapitalMarketsDetails(**d.get("capital_markets_details", {})),
