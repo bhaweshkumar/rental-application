@@ -1,4 +1,5 @@
 """Verdict evaluation service — deal scoring and calculation refresh."""
+from math import isfinite
 from typing import List, Optional, Tuple
 
 from rental_platform.models import (
@@ -24,16 +25,48 @@ from rental_platform.services.underwriting_service import (
 )
 
 
+_EXPENSE_FIELDS = (
+    "annual_property_taxes",
+    "annual_insurance",
+    "monthly_hoa",
+    "monthly_property_management",
+    "monthly_maintenance_reserve",
+    "monthly_owner_paid_utilities",
+    "monthly_other_expenses",
+)
+
+
+def _is_valid_expense_amount(value) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        amount = float(value)
+    except OverflowError:
+        return False
+    return isfinite(amount) and amount >= 0
+
+
 def calculate_annual_operating_expenses(expenses: ExpenseLineItems) -> float:
     """Converts line-item operating costs into a single annual expense figure."""
-    monthly_total = (
-        expenses.monthly_hoa
-        + expenses.monthly_property_management
-        + expenses.monthly_maintenance_reserve
-        + expenses.monthly_owner_paid_utilities
-        + expenses.monthly_other_expenses
-    )
-    return expenses.annual_property_taxes + expenses.annual_insurance + (monthly_total * 12)
+    for field in _EXPENSE_FIELDS:
+        value = getattr(expenses, field)
+        if not _is_valid_expense_amount(value):
+            raise ValueError(f"{field} must be a finite non-negative number.")
+
+    try:
+        monthly_total = (
+            expenses.monthly_hoa
+            + expenses.monthly_property_management
+            + expenses.monthly_maintenance_reserve
+            + expenses.monthly_owner_paid_utilities
+            + expenses.monthly_other_expenses
+        )
+        total = expenses.annual_property_taxes + expenses.annual_insurance + (monthly_total * 12)
+    except OverflowError:
+        raise ValueError("Annual operating expenses must be a finite non-negative number.") from None
+    if not _is_valid_expense_amount(total):
+        raise ValueError("Annual operating expenses must be a finite non-negative number.")
+    return total
 
 
 def classify_verdict(
@@ -83,20 +116,31 @@ def evaluate_assessment(assessment: VersionedAssessment) -> VersionedEvaluation:
 
     annual_expenses: Optional[float] = None
     if assessment.expense_mode == "monthly_total":
-        if assessment.monthly_expenses is None:
+        if not _is_valid_expense_amount(assessment.monthly_expenses):
             missing.append("monthly_expenses")
         else:
-            annual_expenses = assessment.monthly_expenses * 12
+            annualized = float(assessment.monthly_expenses) * 12
+            if _is_valid_expense_amount(annualized):
+                annual_expenses = annualized
+            else:
+                missing.append("monthly_expenses")
     elif assessment.expense_mode == "annual_total":
-        if assessment.annual_expenses is None:
+        if not _is_valid_expense_amount(assessment.annual_expenses):
             missing.append("annual_expenses")
         else:
-            annual_expenses = assessment.annual_expenses
+            annual_expenses = float(assessment.annual_expenses)
     elif assessment.expense_mode == "itemized":
         if assessment.expense_items is None:
             missing.append("expense_items")
         else:
-            annual_expenses = calculate_annual_operating_expenses(assessment.expense_items)
+            try:
+                annual_expenses = calculate_annual_operating_expenses(assessment.expense_items)
+            except ValueError:
+                invalid_fields = [
+                    field for field in _EXPENSE_FIELDS
+                    if not _is_valid_expense_amount(getattr(assessment.expense_items, field))
+                ]
+                missing.extend(invalid_fields or ["expense_items"])
     else:
         missing.append("expense_mode")
 
@@ -304,19 +348,29 @@ def get_missing_fields_for_step(step: str, deal: DealProfile) -> List[str]:
         return missing
 
     if step == "expenses":
-        if deal.expense_line_items.annual_property_taxes <= 0:
-            missing.append("annual_property_taxes")
-        if deal.expense_line_items.annual_insurance <= 0:
-            missing.append("annual_insurance")
-        if (
-            deal.property_details.asset_type in {"Condo", "Townhome"}
-            and deal.expense_line_items.monthly_hoa <= 0
+        required_fields = {
+            "annual_property_taxes",
+            "annual_insurance",
+            "monthly_property_management",
+            "monthly_maintenance_reserve",
+        }
+        if deal.property_details.asset_type in {"Condo", "Townhome"}:
+            required_fields.add("monthly_hoa")
+
+        for field in _EXPENSE_FIELDS:
+            value = getattr(deal.expense_line_items, field)
+            if not _is_valid_expense_amount(value) or (
+                field in required_fields and value == 0
+            ):
+                missing.append(field)
+        if all(
+            _is_valid_expense_amount(getattr(deal.expense_line_items, field))
+            for field in _EXPENSE_FIELDS
         ):
-            missing.append("monthly_hoa")
-        if deal.expense_line_items.monthly_property_management <= 0:
-            missing.append("monthly_property_management")
-        if deal.expense_line_items.monthly_maintenance_reserve <= 0:
-            missing.append("monthly_maintenance_reserve")
+            try:
+                calculate_annual_operating_expenses(deal.expense_line_items)
+            except ValueError:
+                missing.append("expense_items")
         return missing
 
     return missing
@@ -330,9 +384,15 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
     purchase_price = deal.acquisition_details.purchase_price
 
     annual_gross_rent = (verdict_inputs.monthly_rent + verdict_inputs.monthly_other_income) * 12
-    annual_operating_expenses = calculate_annual_operating_expenses(expenses)
+    try:
+        annual_operating_expenses = calculate_annual_operating_expenses(expenses)
+    except ValueError:
+        annual_operating_expenses = None
     effective_gross_income = annual_gross_rent * (1 - (verdict_inputs.vacancy_pct / 100.0))
-    noi = calculate_noi(annual_gross_rent, verdict_inputs.vacancy_pct, annual_operating_expenses)
+    noi = (
+        calculate_noi(annual_gross_rent, verdict_inputs.vacancy_pct, annual_operating_expenses)
+        if annual_operating_expenses is not None else None
+    )
     if purchase_price is None or purchase_price <= 0:
         dscr = monthly_cash_flow = None
         cap_rate = cash_on_cash_return = total_cash_required = None
@@ -342,10 +402,13 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
             capital.closing_costs if capital.closing_costs is not None else 0.0,
             verdict_inputs.rent_ready_repairs if verdict_inputs.rent_ready_repairs is not None else 0.0,
         )
-        dscr = calculate_dscr(noi, capital.annual_debt_service)
-        monthly_cash_flow = (noi - capital.annual_debt_service) / 12 if capital.annual_debt_service else 0.0
-        cap_rate = calculate_cap_rate(noi, purchase_price)
-        cash_on_cash_return = calculate_cash_on_cash(noi, capital.annual_debt_service, total_cash_required)
+        if noi is None:
+            dscr = monthly_cash_flow = cap_rate = cash_on_cash_return = None
+        else:
+            dscr = calculate_dscr(noi, capital.annual_debt_service)
+            monthly_cash_flow = (noi - capital.annual_debt_service) / 12 if capital.annual_debt_service else 0.0
+            cap_rate = calculate_cap_rate(noi, purchase_price)
+            cash_on_cash_return = calculate_cash_on_cash(noi, capital.annual_debt_service, total_cash_required)
 
     has_missing_inputs = bool(
         get_missing_fields_for_step("property", deal)
@@ -421,11 +484,9 @@ def apply_verdict_to_underwriting_fields(deal: DealProfile) -> None:
     verdict_outputs = deal.verdict_outputs
     annual_gross_rent = (verdict_inputs.monthly_rent + verdict_inputs.monthly_other_income) * 12
     egi = annual_gross_rent * (1 - (verdict_inputs.vacancy_pct / 100.0))
-    opex_pct = (
-        (verdict_outputs.annual_operating_expenses / egi) * 100.0
-        if egi > 0
-        else 0.0
-    )
+    opex_pct = None
+    if verdict_outputs.annual_operating_expenses is not None:
+        opex_pct = (verdict_outputs.annual_operating_expenses / egi) * 100.0 if egi > 0 else 0.0
 
     deal.underwriting_inputs = UnderwritingInputs(
         monthly_gross_rent=verdict_inputs.monthly_rent + verdict_inputs.monthly_other_income,

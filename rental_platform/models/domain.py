@@ -79,12 +79,12 @@ class CapitalMarketsDetails:
 class UnderwritingInputs:
     monthly_gross_rent: int = 2000
     vacancy_pct: int = 5
-    opex_pct: int = 40  # As a percentage of Effective Gross Income (EGI)
+    opex_pct: Optional[float] = 40  # As a percentage of Effective Gross Income (EGI)
 
 
 @dataclass
 class UnderwritingOutputs:
-    noi: float = 0.0
+    noi: Optional[float] = 0.0
     cap_rate_purchase: Optional[float] = 0.0
     dscr: Optional[float] = 0.0
     cash_on_cash_return: Optional[float] = 0.0
@@ -112,9 +112,9 @@ class VerdictInputs:
 
 @dataclass
 class VerdictOutputs:
-    annual_operating_expenses: float = 0.0
+    annual_operating_expenses: Optional[float] = 0.0
     effective_gross_income: float = 0.0
-    noi: float = 0.0
+    noi: Optional[float] = 0.0
     monthly_cash_flow: Optional[float] = 0.0
     dscr: Optional[float] = 0.0
     cap_rate: Optional[float] = 0.0
@@ -260,14 +260,19 @@ class ProfitFirstInputs:
     profit_tap_pct: int = 5
     owners_pay_tap_pct: int = 15
     tax_tap_pct: int = 10
+    opex_tap_pct: int = 70
 
 
 @dataclass
 class ProfitFirstOutputs:
-    profit_allocation: float = 0.0
-    owners_pay_allocation: float = 0.0
-    tax_allocation: float = 0.0
-    opex_allocation: float = 0.0
+    profit_allocation: Optional[float] = None
+    owners_pay_allocation: Optional[float] = None
+    tax_allocation: Optional[float] = None
+    opex_allocation: Optional[float] = None
+    opex_limit: Optional[float] = None
+    opex_status: str = "unavailable"
+    monthly_sweeps: Optional[Dict[str, float]] = None
+    twice_monthly_sweeps: Optional[Dict[str, Dict[str, float]]] = None
 
 
 @dataclass

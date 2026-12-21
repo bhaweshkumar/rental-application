@@ -60,7 +60,8 @@ Expected: valid TAPs allocate exactly to gross revenue; invalid TAPs and unknown
   - [ ] Persist TAPs and derived outputs in `DealProfile`.
   - [ ] Block allocation and show field-level validation when TAP sum is not 100.
   - [ ] Render annual allocations, OpEx limit, Operationally Bloated status, and unavailable reasons.
-  - [ ] Render monthly and 10th/25th twice-monthly sweep amounts.
+  - [ ] Render monthly and 10th/25th twice-monthly sweep amounts, splitting
+        displayed cents exactly and assigning an extra cent to the 25th (REQ-004).
   - [ ] Never render 0 or success for unknown gross revenue or true OpEx.
 - Tests:
 
@@ -98,7 +99,7 @@ Expected: valid allocations and sweep totals pass; invalid/unavailable cases do 
 | REQ-001 allocation inputs | 1, 2 | Exact 100%, range, and field-level validation tests |
 | REQ-002 annual allocations | 1, 2 | Exact gross allocation and unknown gross tests |
 | REQ-003 OpEx limit | 1, 2 | Below/equal/above/unknown OpEx tests |
-| REQ-004 sweep guide | 1, 2 | Monthly and 10th/25th totals |
+| REQ-004 sweep guide | 1, 2 | Monthly and 10th/25th totals, including odd-cent rendering |
 | NFR-001 transparency | 1–3 | Units, warnings, unavailable states |
 | NFR-002 compatibility | 1–3 | Existing and full suites |
 

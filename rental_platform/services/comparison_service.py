@@ -100,9 +100,9 @@ def _calculate_metrics(record: dict) -> dict[str, Optional[float]]:
         and rehab_budget is not None
         and rehab_budget >= 0
     ):
-        all_in_cost = purchase_price + rehab_budget
+        all_in_cost = _number(purchase_price + rehab_budget)
     equity_capture = (
-        arv - all_in_cost
+        _number(arv - all_in_cost)
         if arv is not None and arv >= 0 and all_in_cost is not None
         else None
     )
@@ -127,25 +127,26 @@ def _calculate_metrics(record: dict) -> dict[str, Optional[float]]:
         and expenses_are_known
     ):
         annual_operating_expenses = sum(expense_values[:2]) + sum(expense_values[2:]) * 12
-        effective_gross_income = (
-            (monthly_rent + monthly_other_income) * 12 * (1 - vacancy_pct / 100)
-        )
-        noi = effective_gross_income - annual_operating_expenses
+        if math.isfinite(annual_operating_expenses):
+            effective_gross_income = (
+                (monthly_rent + monthly_other_income) * 12 * (1 - vacancy_pct / 100)
+            )
+            noi = _number(effective_gross_income - annual_operating_expenses)
 
     monthly_cash_flow = None
     if (
         purchase_price is not None and purchase_price > 0
         and noi is not None and annual_debt_service is not None and annual_debt_service >= 0
     ):
-        monthly_cash_flow = (noi - annual_debt_service) / 12
+        monthly_cash_flow = _number((noi - annual_debt_service) / 12)
 
     cap_rate = (
-        noi / purchase_price * 100
+        _number(noi / purchase_price * 100)
         if noi is not None and purchase_price is not None and purchase_price > 0
         else None
     )
     dscr = (
-        noi / annual_debt_service
+        _number(noi / annual_debt_service)
         if purchase_price is not None
         and purchase_price > 0
         and noi is not None

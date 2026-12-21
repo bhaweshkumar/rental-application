@@ -72,6 +72,88 @@ def test_evaluate_assessment_normalizes_monthly_and_annual_expenses_without_doub
     assert evaluate_assessment(monthly).noi.value is not None
 
 
+@pytest.mark.parametrize(
+    ("mode", "field"),
+    [("monthly_total", "monthly_expenses"), ("annual_total", "annual_expenses")],
+)
+@pytest.mark.parametrize(
+    "value",
+    [None, -1, True, "100", float("nan"), float("inf"), float("-inf"), 10**400, -(10**400)],
+)
+def test_invalid_total_expense_marks_dependent_results_unavailable(mode, field, value):
+    assessment = VersionedAssessment(
+        purchase_price=250_000,
+        monthly_rent=2_500,
+        expense_mode=mode,
+        purchase_mode="financed",
+        loan_amount=187_500,
+        annual_interest_rate_pct=7.5,
+        term_years=30,
+        closing_costs=0,
+        rent_ready_repairs=0,
+    )
+    setattr(assessment, field, value)
+
+    evaluation = evaluate_assessment(assessment)
+
+    assert field in evaluation.missing_fields
+    assert evaluation.status == "investigate"
+    for metric in (evaluation.noi, evaluation.monthly_cash_flow, evaluation.dscr,
+                   evaluation.cap_rate, evaluation.cash_on_cash):
+        assert metric.state == "unavailable"
+        assert metric.value is None
+
+
+@pytest.mark.parametrize(
+    ("mode", "field"),
+    [("monthly_total", "monthly_expenses"), ("annual_total", "annual_expenses")],
+)
+def test_zero_total_expense_remains_available(mode, field):
+    assessment = VersionedAssessment(
+        purchase_price=250_000, monthly_rent=2_500, expense_mode=mode,
+        purchase_mode="cash", closing_costs=0, rent_ready_repairs=0,
+    )
+    setattr(assessment, field, 0)
+    evaluation = evaluate_assessment(assessment)
+    assert field not in evaluation.missing_fields
+    assert evaluation.noi.state == "available"
+
+
+def test_overflowing_monthly_expense_marks_dependent_results_unavailable():
+    assessment = VersionedAssessment(
+        purchase_price=250_000, monthly_rent=2_500, expense_mode="monthly_total",
+        monthly_expenses=1e308, purchase_mode="cash", closing_costs=0, rent_ready_repairs=0,
+    )
+    evaluation = evaluate_assessment(assessment)
+    assert "monthly_expenses" in evaluation.missing_fields
+    assert evaluation.noi.state == "unavailable"
+
+
+def test_monthly_integer_expense_that_overflows_when_annualized_is_unavailable():
+    assessment = VersionedAssessment(
+        purchase_price=250_000, monthly_rent=2_500, expense_mode="monthly_total",
+        monthly_expenses=10**308, purchase_mode="cash", closing_costs=0, rent_ready_repairs=0,
+    )
+    evaluation = evaluate_assessment(assessment)
+    assert "monthly_expenses" in evaluation.missing_fields
+    assert evaluation.noi.state == "unavailable"
+
+
+@pytest.mark.parametrize(
+    ("mode", "field"),
+    [("monthly_total", "monthly_expenses"), ("annual_total", "annual_expenses")],
+)
+def test_large_representable_integer_total_expense_remains_available(mode, field):
+    assessment = VersionedAssessment(
+        purchase_price=250_000, monthly_rent=2_500, expense_mode=mode,
+        purchase_mode="cash", closing_costs=0, rent_ready_repairs=0,
+    )
+    setattr(assessment, field, 10**307)
+    evaluation = evaluate_assessment(assessment)
+    assert field not in evaluation.missing_fields
+    assert evaluation.noi.state == "available"
+
+
 def test_evaluate_assessment_cash_purchase_makes_dscr_not_applicable():
     assessment = VersionedAssessment(
         purchase_price=250000,
@@ -172,6 +254,195 @@ def test_calculate_annual_operating_expenses_from_line_items():
     total = calculate_annual_operating_expenses(expenses)
 
     assert total == pytest.approx(10800)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"annual_property_taxes": 1e308, "annual_insurance": 1e308},
+        {"monthly_hoa": 1e308, "monthly_property_management": 1e308},
+        {"monthly_hoa": 10**308, "monthly_property_management": 10**308,
+         "monthly_other_expenses": 1.0},
+        {"monthly_hoa": 1e308},
+        {"annual_property_taxes": 1e308, "monthly_hoa": 1e307},
+    ],
+)
+def test_itemized_expense_overflow_is_unavailable_in_all_evaluation_paths(overrides):
+    expenses = ExpenseLineItems(
+        annual_property_taxes=1,
+        annual_insurance=1,
+        monthly_hoa=1,
+        monthly_property_management=1,
+        monthly_maintenance_reserve=1,
+        monthly_owner_paid_utilities=1,
+        monthly_other_expenses=1,
+    )
+    for field, value in overrides.items():
+        setattr(expenses, field, value)
+
+    with pytest.raises(ValueError, match="finite non-negative"):
+        calculate_annual_operating_expenses(expenses)
+
+    assessment = VersionedAssessment(
+        purchase_price=250000, monthly_rent=2500, purchase_mode="financed",
+        loan_amount=187500, annual_interest_rate_pct=7.5, term_years=30,
+        closing_costs=7500, rent_ready_repairs=5000, expense_mode="itemized",
+        expense_items=expenses,
+    )
+    evaluation = evaluate_assessment(assessment)
+    assert "expense_items" in evaluation.missing_fields
+    assert evaluation.status == "investigate"
+    assert evaluation.effective_gross_income.state == "available"
+    assert evaluation.total_cash_required.state == "available"
+    for metric in (evaluation.noi, evaluation.monthly_cash_flow, evaluation.dscr,
+                   evaluation.cap_rate, evaluation.cash_on_cash):
+        assert metric.state == "unavailable"
+        assert metric.value is None
+
+    deal = DealProfile(expense_line_items=expenses)
+    deal.acquisition_details.purchase_price = 250000
+    deal.verdict_inputs.monthly_rent = 2500
+    assert "expense_items" in get_missing_fields_for_step("expenses", deal)
+    refresh_deal_calculations(deal)
+    outputs = deal.verdict_outputs
+    assert outputs.annual_operating_expenses is None
+    assert outputs.noi is None
+    assert outputs.monthly_cash_flow is None
+    assert outputs.dscr is None
+    assert outputs.cap_rate is None
+    assert outputs.cash_on_cash_return is None
+    assert outputs.total_cash_required is not None
+    assert outputs.verdict_status == "Fail"
+    assert deal.underwriting_inputs.opex_pct is None
+    assert deal.underwriting_outputs.noi is None
+    assert deal.underwriting_outputs.dscr is None
+
+
+@pytest.mark.parametrize(
+    "value",
+    [None, True, "100", float("nan"), float("inf"), float("-inf"), 10**400, -(10**400)],
+)
+@pytest.mark.parametrize(
+    "field",
+    [
+        "annual_property_taxes",
+        "annual_insurance",
+        "monthly_hoa",
+        "monthly_property_management",
+        "monthly_maintenance_reserve",
+        "monthly_owner_paid_utilities",
+        "monthly_other_expenses",
+    ],
+)
+def test_invalid_expense_amounts_are_missing_and_not_summed(field, value):
+    expenses = ExpenseLineItems(
+        annual_property_taxes=3000,
+        annual_insurance=1200,
+        monthly_hoa=100,
+        monthly_property_management=150,
+        monthly_maintenance_reserve=125,
+        monthly_owner_paid_utilities=75,
+        monthly_other_expenses=50,
+    )
+    setattr(expenses, field, value)
+    deal = DealProfile(expense_line_items=expenses)
+
+    assert field in get_missing_fields_for_step("expenses", deal)
+    with pytest.raises(ValueError, match=field):
+        calculate_annual_operating_expenses(expenses)
+
+
+@pytest.mark.parametrize("value", [None, -1, True, "100", float("nan"), float("inf"), 10**400])
+def test_invalid_itemized_assessment_marks_expenses_and_dependent_values_unavailable(value):
+    expenses = ExpenseLineItems(annual_insurance=value, monthly_hoa=-1)
+    assessment = VersionedAssessment(
+        purchase_price=250000, monthly_rent=2500, purchase_mode="financed",
+        loan_amount=187500, annual_interest_rate_pct=7.5, term_years=30,
+        closing_costs=7500, rent_ready_repairs=5000, expense_mode="itemized",
+        expense_items=expenses,
+    )
+
+    evaluation = evaluate_assessment(assessment)
+
+    assert {"annual_insurance", "monthly_hoa"} <= set(evaluation.missing_fields)
+    assert evaluation.effective_gross_income.state == "available"
+    assert evaluation.total_cash_required.state == "available"
+    for metric in (evaluation.noi, evaluation.monthly_cash_flow, evaluation.dscr,
+                   evaluation.cap_rate, evaluation.cash_on_cash):
+        assert metric.state == "unavailable"
+        assert metric.value is None
+
+
+@pytest.mark.parametrize("value", [None, -1, True, "100", float("nan"), float("inf"), 10**400])
+def test_invalid_expenses_clear_verdict_and_refreshed_underwriting(value):
+    deal = DealProfile()
+    deal.acquisition_details.purchase_price = 250000
+    deal.verdict_inputs.monthly_rent = 2500
+    refresh_deal_calculations(deal)
+    assert deal.verdict_outputs.noi is not None
+    deal.expense_line_items.monthly_hoa = value
+
+    outputs = evaluate_deal_verdict(deal)
+    assert "monthly_hoa" in get_missing_fields_for_step("expenses", deal)
+    assert outputs.annual_operating_expenses is None
+    assert outputs.noi is None
+    assert outputs.monthly_cash_flow is None
+    assert outputs.dscr is None
+    assert outputs.cap_rate is None
+    assert outputs.cash_on_cash_return is None
+    assert outputs.total_cash_required is not None
+    assert outputs.verdict_status == "Fail"
+    assert "missing" in outputs.verdict_reasons[0]
+
+    refresh_deal_calculations(deal)
+    assert deal.verdict_outputs.annual_operating_expenses is None
+    assert deal.underwriting_inputs.opex_pct is None
+    assert deal.underwriting_outputs.noi is None
+    assert deal.underwriting_outputs.dscr is None
+
+    deal.expense_line_items.monthly_hoa = 0
+    refresh_deal_calculations(deal)
+    assert deal.verdict_outputs.noi is not None
+    assert deal.underwriting_inputs.opex_pct == 0
+
+
+def test_verdict_summary_renders_invalid_expenses_as_unavailable(monkeypatch):
+    from unittest.mock import MagicMock
+    from rental_platform.pages.components import verdict_summary
+
+    streamlit = MagicMock()
+    details = [MagicMock() for _ in range(3)]
+    streamlit.columns.side_effect = [[MagicMock() for _ in range(5)], details]
+    monkeypatch.setattr(verdict_summary, "st", streamlit)
+    deal = DealProfile()
+    deal.expense_line_items.monthly_hoa = -1
+
+    verdict_summary.render_verdict_summary(deal)
+
+    details[1].metric.assert_called_once_with("Operating Expenses", "Unavailable")
+    details[2].metric.assert_called_once_with("Net Operating Income", "Unavailable")
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "annual_property_taxes",
+        "annual_insurance",
+        "monthly_property_management",
+        "monthly_maintenance_reserve",
+    ],
+)
+def test_zero_required_expenses_remain_incomplete(field):
+    expenses = ExpenseLineItems(
+        annual_property_taxes=3000,
+        annual_insurance=1200,
+        monthly_property_management=150,
+        monthly_maintenance_reserve=125,
+    )
+    setattr(expenses, field, 0)
+    deal = DealProfile(expense_line_items=expenses)
+
+    assert field in get_missing_fields_for_step("expenses", deal)
 
 
 @pytest.mark.parametrize("cash_flow, dscr", [(None, 1.5), (500, None)])

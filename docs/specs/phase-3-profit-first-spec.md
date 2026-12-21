@@ -69,7 +69,9 @@ exceed the modeled Profit First OpEx limit.
 
 - Behavior: Provide monthly allocations and split each monthly sweep in half.
 - Acceptance: The default guide identifies 10th and 25th of each month. The guide
-  is unavailable when its allocation inputs are unavailable.
+  is unavailable when its allocation inputs are unavailable. Display the monthly
+  amount in cents and split it into two cent amounts that sum to that displayed
+  amount; assign any extra cent to the 25th.
 
 ## Non-Functional Requirements
 
