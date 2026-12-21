@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     auth_hash_algorithm: str = "bcrypt"
     deployment_mode: str = "hosted"
     local_credential_path: str = ""
+    local_deals_path: str = ""
 
     # ── cors ─────────────────────────────────────────────────────────────
     # Comma-separated list of allowed origins.

@@ -311,6 +311,14 @@ dashboard elements depend on workstream 2.
   persist a non-imported deal's status and its event while retaining
   compatibility with existing JSON readers. Activity events have stable IDs
   so that import can preserve them without duplicates.
+- **Concurrent local import (REQ-UI-06, REQ-UI-07):** Local-mode imports and
+  local JSON mutations share one cross-process lock for the canonical source
+  file configured by `LOCAL_DEALS_PATH`. Import validates selected content
+  against that file while holding the lock through database commit. A stale
+  selection is reported as conflicting, never imported as the current record.
+  Local writes check backend provenance under the same lock before writing.
+  Missing or mismatched configuration fails explicitly without changing data.
+  Hosted record-import contracts remain unchanged.
 - **Atomicity:** Creating an analysis snapshot or decision and its activity
   event is one transaction. Failure leaves no success-shaped partial event.
 - **Backend unavailable:** The interface shows a distinct unavailable state,

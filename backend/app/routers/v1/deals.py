@@ -1,6 +1,8 @@
 import hashlib
 import json
 import uuid
+from contextlib import nullcontext
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any
 
@@ -12,6 +14,7 @@ from sqlalchemy import or_, update
 from sqlmodel import Session, select
 
 from app.auth.dependencies import LocalPrincipal, get_current_user
+from app.config import get_settings
 from app.database import get_db
 from app.models.db.activity_event import ActivityEvent, ActivityEventType
 from app.models.db.analysis_snapshot import AnalysisSnapshot
@@ -35,6 +38,7 @@ from app.repositories.deal_repo import (
 )
 from app.repositories.user_repo import user_repo
 from app.repositories.legacy_import_repo import import_record, source_metadata
+from app.services.local_deal_source import canonical_source_path, source_lock
 
 
 router = APIRouter(prefix="/deals", tags=["deals"])
@@ -471,6 +475,22 @@ def list_portfolio(
         "snapshot": token, "has_more": has_more,
         "next_offset": end if has_more else None, "complete": not has_more,
     })
+
+
+def _local_source_path():
+    try:
+        return canonical_source_path(get_settings().local_deals_path)
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.get("/local-source")
+def get_local_source(
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    if not isinstance(current_user, LocalPrincipal):
+        raise HTTPException(status_code=403, detail="Local source is available only in local mode")
+    return _envelope({"path": str(_local_source_path())})
 
 
 @router.get("/{deal_id}")
@@ -975,25 +995,49 @@ def import_legacy_deals(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    owner_id = _deal_owner_id(db, current_user)
-    results = []
-    counts = {"imported": 0, "duplicate": 0, "conflicting": 0, "failed": 0}
-    for index, selection in enumerate(request.records):
-        selected = selection.model_dump(mode="json", exclude_unset=True)
-        result = _import_one_legacy_record(
-            db,
-            user_id=owner_id,
-            selected=selected,
+    path = _local_source_path() if isinstance(current_user, LocalPrincipal) else None
+    if path is not None and request.source_path is not None and Path(request.source_path).resolve() != path:
+        raise HTTPException(
+            status_code=409, detail="Source path differs from LOCAL_DEALS_PATH; check both processes.",
         )
-        counts[result["outcome"]] += 1
-        results.append(
-            {
-                "legacy_id": selected.get("legacy_id"),
-                **result,
-                "index": index,
-            }
-        )
-    db.commit()
+    try:
+        with source_lock(path) if path is not None else nullcontext():
+            records = None
+            if path is not None:
+                try:
+                    records = json.loads(path.read_text(encoding="utf-8"))
+                    if not isinstance(records, list):
+                        raise ValueError("Local JSON must contain a list")
+                except (OSError, UnicodeError, ValueError) as exc:
+                    raise HTTPException(
+                        status_code=503, detail="Local JSON source is unreadable; check LOCAL_DEALS_PATH.",
+                    ) from exc
+            owner_id = _deal_owner_id(db, current_user)
+            results = []
+            counts = {"imported": 0, "duplicate": 0, "conflicting": 0, "failed": 0}
+            for index, selection in enumerate(request.records):
+                selected = selection.model_dump(mode="json", exclude_unset=True)
+                result = None
+                if records is not None:
+                    matching = [record for record in records if isinstance(record, dict)
+                                and record.get("id") == selected.get("legacy_id")]
+                    details = matching[0].get("other_details") if len(matching) == 1 else None
+                    activity = details.get("_rental_activity") if isinstance(details, dict) else None
+                    events = activity.get("events", []) if isinstance(activity, dict) else []
+                    if (len(matching) != 1
+                        or json.dumps(matching[0], sort_keys=True) != json.dumps(selected.get("record"), sort_keys=True)
+                        or ("events" in selected and selected["events"] not in ([], events))):
+                        result = {
+                            "outcome": "conflicting",
+                            "reason": "Local record changed or is ambiguous; reload and select it again.",
+                        }
+                if result is None:
+                    result = _import_one_legacy_record(db, user_id=owner_id, selected=selected)
+                counts[result["outcome"]] += 1
+                results.append({"legacy_id": selected.get("legacy_id"), **result, "index": index})
+            db.commit()
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return _envelope({"counts": counts, "results": results})
 
 

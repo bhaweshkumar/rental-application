@@ -185,6 +185,8 @@ running as the same operating-system user can read it.
 1. Start the backend API in local mode:
 
    ```bash
+   # Run from the repository root before changing directory.
+   export LOCAL_DEALS_PATH="$PWD/deals.json"
    cd backend
    source .venv/bin/activate
    export LOCAL_CREDENTIAL_PATH="$HOME/.config/rental-platform/credential"
@@ -198,6 +200,7 @@ running as the same operating-system user can read it.
    ```bash
    source .venv/bin/activate
    export LOCAL_CREDENTIAL_PATH="$HOME/.config/rental-platform/credential"
+   export LOCAL_DEALS_PATH="$PWD/deals.json"
    streamlit run app.py --server.address 127.0.0.1
    ```
    The app will open at `http://localhost:8501` in your browser.
@@ -206,6 +209,21 @@ The deal pipeline identifies local JSON records and backend records separately.
 Saved analyses and decisions are stored in the backend; Home provides links
 to recent history when the backend is available. If import status cannot be
 verified, local writes are disabled rather than risking duplicate records.
+
+Set `LOCAL_DEALS_PATH` to the same absolute JSON file path in both processes.
+Read-only pages fall back to `deals.json` when it is unset, but local-mode
+imports and protected JSON writes require the backend source configuration.
+The frontend verifies the backend path before writing. A stale import reports
+a record-level conflict; reload the pipeline and select the current record.
+Imported JSON copies remain read-only in the UI.
+
+Local mutations and imports share a SQLite sidecar named
+`<source-path>.rental-lock.sqlite3`. It stores no deal content, releases its
+lock on process exit, and must remain in place while either process runs.
+The source directory must be writable and support local SQLite file locking;
+network filesystems and external editors do not participate in this protocol.
+Do not delete the sidecar to clear a busy error: wait for the other operation
+to finish and retry. A failed operation does not report success.
 
 ---
 

@@ -31,6 +31,21 @@ def test_wizard_explicit_save_without_credential_preserves_draft(monkeypatch):
     assert not any("saved" in item.value.lower() for item in app.success)
 
 
+def test_wizard_checks_configured_local_source_before_creating_backend_deal(tmp_path, monkeypatch):
+    from rental_platform.services.crm_service import save_deals
+    source = tmp_path / "configured.json"
+    monkeypatch.setenv("LOCAL_DEALS_PATH", str(source))
+    profile = DealProfile(id="local-draft")
+    save_deals([profile], str(source))
+    app = AppTest.from_file(RUNNER, default_timeout=30).run()
+    app.session_state["deal_profile"] = profile
+    app.session_state["deal_wizard_step"] = 4
+    app.run()
+    next(button for button in app.button if button.label == "Save analysis").click().run()
+    assert any("local JSON deal" in item.value for item in app.error)
+    assert not app.success
+
+
 def test_api_client_fails_closed_without_credential():
     client = AssessmentApiClient()
     with patch("rental_platform.services.api_client.urlopen") as send:
@@ -565,7 +580,6 @@ def test_loading_json_copy_with_same_id_does_not_reuse_prior_binding(monkeypatch
 
 def test_real_local_api_restart_and_restore(tmp_path, monkeypatch):
     """AppTest crosses the actual authenticated API without starting a server."""
-    from types import SimpleNamespace
     from urllib.error import HTTPError
     from urllib.parse import urlsplit
     from io import BytesIO
@@ -575,15 +589,25 @@ def test_real_local_api_restart_and_restore(tmp_path, monkeypatch):
     import app.auth.dependencies as auth
     from app.main import create_app
     from app.models.db.deal_verdict import DealVerdict
+    from app.config import Settings
+    from rental_platform.services.portfolio_sources import (
+        comparison_rows, import_selected, load_portfolio,
+    )
     from rental_platform.pages.components import analysis_history
 
     secret_file = tmp_path / "secret"
     secret_file.write_text("test-local-secret", encoding="utf-8")
     secret_file.chmod(0o600)
     monkeypatch.setenv("LOCAL_CREDENTIAL_PATH", str(secret_file))
-    monkeypatch.setattr(auth, "get_settings", lambda: SimpleNamespace(
-        deployment_mode="local", local_credential_path=str(secret_file)
-    ))
+    local_source = tmp_path / "deals.json"
+    local_source.write_text("[]", encoding="utf-8")
+    monkeypatch.setenv("LOCAL_DEALS_PATH", str(local_source))
+    settings = Settings(
+        deployment_mode="local", local_credential_path=str(secret_file),
+        local_deals_path=str(local_source),
+    )
+    monkeypatch.setattr(auth, "get_settings", lambda: settings)
+    monkeypatch.setattr("app.routers.v1.deals.get_settings", lambda: settings)
     monkeypatch.setattr(analysis_history, "load_deals_strict", lambda _: [])
     engine = create_engine(
         f"sqlite:///{tmp_path / 'history.sqlite'}",
@@ -630,6 +654,19 @@ def test_real_local_api_restart_and_restore(tmp_path, monkeypatch):
             stored = session.exec(select(DealVerdict)).one()
             assert stored.total_cash_required is None
             assert stored.cash_on_cash_return is None
+            backend_id = stored.deal_id
+
+        client = AssessmentApiClient.from_local_environment()
+        saved = client.get(backend_id)
+        changed = copy.deepcopy(saved["deal_data"])
+        changed["verdict_inputs"]["monthly_other_income"] = 400
+        edited = client.update(backend_id, saved["revision"], {"deal_data": changed})
+        assert client.list_decisions(backend_id)[0]["outdated"] is True
+        moved = client.update_status(
+            backend_id, "closed", expected_revision=edited["revision"],
+            operation_id="restart-status-change",
+        )
+        assert moved["status"] == "closed"
 
         restarted = AppTest.from_file(RUNNER, default_timeout=30).run()
         restarted.session_state["deal_wizard_step"] = 4
@@ -642,4 +679,22 @@ def test_real_local_api_restart_and_restore(tmp_path, monkeypatch):
         _button(restarted, "Restore selected analysis").click().run()
         _button(restarted, "Confirm restore draft").click().run()
         assert restarted.session_state["deal_profile"].verdict_inputs.monthly_other_income == 0
+
+        import json
+        legacy = {
+            "id": "restart-legacy", "status": "Analysis",
+            "property_details": {"address": "Imported after restart"},
+            "acquisition_details": {"purchase_price": 100000, "total_rehab_budget": 0},
+            "other_details": {"unknown": 0},
+        }
+        source_bytes = json.dumps([legacy], indent=3).encode()
+        local_source.write_bytes(source_bytes)
+        assert import_selected(client, local_source, [legacy["id"]])["counts"]["imported"] == 1
+        assert import_selected(client, local_source, [legacy["id"]])["counts"]["duplicate"] == 1
+        portfolio = load_portfolio(client, local_source)
+        assert portfolio.mapping_error is None
+        assert portfolio.local_only == []
+        assert len(portfolio.backend) == 2
+        assert len(comparison_rows(portfolio)) == 2
+        assert local_source.read_bytes() == source_bytes
     engine.dispose()

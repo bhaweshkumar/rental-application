@@ -2,6 +2,7 @@
 import streamlit as st
 
 from rental_platform.pages.components.tool_guidance import render_tool_guidance
+from rental_platform.services.crm_service import local_deals_file
 from rental_platform.services.comparison_service import (
     METRIC_LABELS,
     ComparisonRow,
@@ -37,14 +38,15 @@ def _display_row(row: ComparisonRow) -> dict[str, str | int]:
 
 
 def show_property_comparison() -> None:
+    deals_file = local_deals_file(DEALS_FILE)
     st.header("Saved Property Comparison")
     render_tool_guidance(st, "comparison")
     st.markdown(
         "Compare saved assessment snapshots. Unknown values stay visible and "
         "are excluded from the selected ranking."
     )
-    result = load_saved_comparisons(DEALS_FILE)
-    portfolio = load_portfolio(local_client(), DEALS_FILE)
+    result = load_saved_comparisons(deals_file)
+    portfolio = load_portfolio(local_client(), deals_file)
     if portfolio.mapping_error:
         st.error("Import status unavailable. Showing local JSON separately to avoid duplicate comparisons.")
     if portfolio.backend_error:

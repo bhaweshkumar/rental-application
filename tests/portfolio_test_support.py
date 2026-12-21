@@ -1,7 +1,12 @@
 """Paginated backend contract for pre-existing page test doubles."""
+import os
+from pathlib import Path
 
 
 class PaginatedPortfolioClient:
+    def local_source(self):
+        return {"path": str(Path(os.environ.get("LOCAL_DEALS_PATH", "deals.json")).resolve())}
+
     def list_deals_page(self, *, limit=100, offset=0, snapshot=None):
         mapping_page = self.list_legacy_mappings(limit=100, offset=0, snapshot=None)
         if mapping_page.get("complete") is not True:

@@ -25,7 +25,7 @@ class FakeClient(PaginatedPortfolioClient):
     def list(self):
         return self.deals
 
-    def import_deals(self, records):
+    def import_deals(self, records, *, source_path=None):
         self.calls.append(records)
         outcome = "imported" if len(self.calls) == 1 else "duplicate"
         return {"counts": {"imported": int(outcome == "imported"), "duplicate": int(outcome == "duplicate"),
@@ -109,6 +109,74 @@ def test_local_save_rejects_backend_record_with_unknown_profile_identity():
         assert_local_save_safe(client, "local-id")
 
 
+def test_local_save_rejects_backend_source_path_mismatch(tmp_path):
+    from rental_platform.services.portfolio_sources import assert_local_save_safe
+    client = FakeClient()
+    client.local_source = lambda: {"path": str(tmp_path / "other.json")}
+    with pytest.raises(AssessmentApiError, match="LOCAL_DEALS_PATH"):
+        assert_local_save_safe(client, "local-id", filepath=tmp_path / "deals.json")
+
+
+def test_import_commit_wins_before_waiting_local_status_write(client, tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError
+    from threading import Event
+    from app.auth.dependencies import LocalPrincipal, get_current_user
+    from app.config import Settings
+    from app.routers.v1 import deals as router
+    from rental_platform.services.api_client import AssessmentApiClient
+    from rental_platform.services.crm_service import update_deal_status
+    from rental_platform.services.portfolio_sources import assert_local_save_safe
+
+    source = tmp_path / "deals.json"
+    record = _record("import-wins")
+    original = json.dumps([record], indent=3).encode()
+    source.write_bytes(original)
+    settings = Settings(deployment_mode="local", local_deals_path=str(source))
+    monkeypatch.setattr(router, "get_settings", lambda: settings)
+    client.app.dependency_overrides[get_current_user] = LocalPrincipal
+    inserted, release = Event(), Event()
+    import_record = router.import_record
+
+    def pause_before_commit(*args, **kwargs):
+        result = import_record(*args, **kwargs)
+        inserted.set()
+        if not release.wait(10):
+            raise RuntimeError("Test did not release import")
+        return result
+
+    class LocalApi(AssessmentApiClient):
+        def _request(self, method, path, payload=None):
+            response = client.request(method, f"/api/v1{path}", json=payload)
+            assert response.status_code == 200
+            return response.json()["data"]
+
+    monkeypatch.setattr(router, "import_record", pause_before_commit)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            importing = executor.submit(client.post, "/api/v1/deals/import", json={
+                "records": [{"legacy_id": record["id"], "record": record}],
+            })
+            assert inserted.wait(10)
+            writing = executor.submit(
+                update_deal_status, str(source), record["id"], "Closed",
+                before_write=lambda: assert_local_save_safe(
+                    LocalApi(), record["id"], filepath=source,
+                ),
+            )
+            try:
+                with pytest.raises(TimeoutError):
+                    writing.result(timeout=0.25)
+            finally:
+                release.set()
+            assert importing.result(timeout=10).json()["data"]["results"][0]["outcome"] == "imported"
+            with pytest.raises(AssessmentApiError, match="backend"):
+                writing.result(timeout=10)
+        assert source.read_bytes() == original
+    finally:
+        release.set()
+        client.app.dependency_overrides.pop(get_current_user, None)
+
+
 def test_explicit_import_preserves_original_and_retry_payload(tmp_path):
     from rental_platform.services.portfolio_sources import import_selected
     path = tmp_path / "deals.json"
@@ -129,7 +197,7 @@ def test_import_rejects_success_shaped_incomplete_results(tmp_path):
     path = tmp_path / "deals.json"
     path.write_text(json.dumps([_record("one")]))
     client = FakeClient()
-    client.import_deals = lambda records: {"counts": {"imported": 1}, "results": [{}]}
+    client.import_deals = lambda records, **kwargs: {"counts": {"imported": 1}, "results": [{}]}
     with pytest.raises(AssessmentApiError):
         import_selected(client, path, ["one"])
 
@@ -151,7 +219,7 @@ def test_mixed_import_keeps_events_and_reports_each_outcome_on_retry(tmp_path):
         def __init__(self):
             self.requests = []
 
-        def import_deals(self, selected):
+        def import_deals(self, selected, *, source_path=None):
             self.requests.append(selected)
             outcomes = ["imported" if len(self.requests) == 1 else "duplicate", "failed", "duplicate"]
             return {

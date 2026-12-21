@@ -301,7 +301,7 @@ def test_pipeline_imports_selected_mixed_records_and_retry_keeps_source(tmp_path
         def list(self):
             return []
 
-        def import_deals(self, selected):
+        def import_deals(self, selected, *, source_path=None):
             self.calls.append(selected)
             first = "imported" if len(self.calls) == 1 else "duplicate"
             return {"counts": {"imported": int(first == "imported"),

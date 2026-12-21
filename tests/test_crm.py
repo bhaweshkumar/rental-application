@@ -17,6 +17,114 @@ from rental_platform.services.crm_service import (
 from rental_platform.models import DealProfile, PropertyDetails
 from rental_platform.services.market_service import apply_market_assumptions
 
+
+@pytest.mark.parametrize("operation", ["save", "status"])
+def test_local_write_checks_provenance_under_cross_process_lock(tmp_path, operation):
+    import sqlite3
+    path = tmp_path / "deals.json"
+    deal = DealProfile(id="local")
+    save_deals([deal], str(path))
+    before = path.read_bytes()
+
+    def deny_imported_record():
+        with sqlite3.connect(str(path.resolve()) + ".rental-lock.sqlite3", timeout=0) as other:
+            with pytest.raises(sqlite3.OperationalError, match="locked"):
+                other.execute("BEGIN IMMEDIATE")
+        raise ValueError("Already imported")
+
+    with pytest.raises(ValueError, match="Already imported"):
+        if operation == "save":
+            save_deal_profile(deal, str(path), before_write=deny_imported_record)
+        else:
+            update_deal_status(str(path), deal.id, "Closed", before_write=deny_imported_record)
+    assert path.read_bytes() == before
+
+
+def test_local_status_waits_for_other_process_and_preserves_its_fields(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError
+    import subprocess
+    import sys
+
+    path = tmp_path / "deals.json"
+    save_deals([DealProfile(id="local")], str(path))
+    writer = subprocess.Popen([sys.executable, "-c", """
+import json, sqlite3, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+connection = sqlite3.connect(str(path.resolve()) + ".rental-lock.sqlite3")
+connection.execute("BEGIN IMMEDIATE")
+print("locked", flush=True)
+sys.stdin.readline()
+records = json.loads(path.read_text())
+records[0]["concurrent_unknown"] = 0
+path.write_text(json.dumps(records))
+connection.close()
+""", str(path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert writer.stdout.readline().strip() == "locked"
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            update = executor.submit(update_deal_status, str(path), "local", "Closed")
+            try:
+                with pytest.raises(TimeoutError):
+                    update.result(timeout=0.25)
+            finally:
+                writer.stdin.write("\n")
+                writer.stdin.flush()
+            update.result(timeout=10)
+        record = json.loads(path.read_text())[0]
+        assert record["status"] == "Closed"
+        assert record["concurrent_unknown"] == 0
+        assert len(record["other_details"]["_rental_activity"]["events"]) == 1
+    finally:
+        writer.communicate(timeout=10)
+    assert writer.returncode == 0
+
+
+def test_source_lock_is_released_when_process_exits(tmp_path):
+    import subprocess
+    import sys
+    from backend.app.services.local_deal_source import source_lock
+
+    path = tmp_path / "deals.json"
+    process = subprocess.Popen([sys.executable, "-c", """
+import sys
+from pathlib import Path
+from backend.app.services.local_deal_source import source_lock
+with source_lock(Path(sys.argv[1])):
+    print("locked", flush=True)
+    sys.stdin.readline()
+""", str(path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert process.stdout.readline().strip() == "locked"
+        process.terminate()
+        process.wait(timeout=10)
+        with source_lock(path):
+            pass
+    finally:
+        if process.poll() is None:
+            process.terminate()
+        process.communicate(timeout=10)
+
+
+@pytest.mark.parametrize("operation", ["save", "status", "replace_all"])
+def test_local_writes_update_canonical_source_without_replacing_symlink(tmp_path, operation):
+    source = tmp_path / "canonical.json"
+    alias = tmp_path / "deals.json"
+    profile = DealProfile(id="local")
+    save_deals([profile], str(source))
+    alias.symlink_to(source)
+
+    profile.status = "Closed"
+    if operation == "save":
+        save_deal_profile(profile, str(alias))
+    elif operation == "status":
+        update_deal_status(str(alias), profile.id, "Closed")
+    else:
+        save_deals([profile], str(alias))
+
+    assert alias.is_symlink()
+    assert load_deals(str(source))[0].status == "Closed"
+
 def test_save_and_load_deals(tmp_path):
     """Tests that deals can be saved to and loaded from a JSON file."""
     # 1. Create some sample deals

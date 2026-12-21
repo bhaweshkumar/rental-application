@@ -132,7 +132,18 @@ def complete_deals(client):
             raise AssessmentApiError("Backend listing is incomplete; retry.")
 
 
-def assert_local_save_safe(client, profile_id):
+def assert_local_save_safe(client, profile_id, *, filepath=None):
+    """Call from the persistence service's before_write callback, under its lock."""
+    if filepath is not None:
+        try:
+            source = client.local_source()
+        except AssessmentApiError as exc:
+            raise AssessmentApiError(
+                "Local source unavailable; check LOCAL_DEALS_PATH in both processes."
+            ) from exc
+        if (not isinstance(source, dict) or not isinstance(source.get("path"), str)
+            or Path(source["path"]).resolve() != Path(filepath).resolve()):
+            raise AssessmentApiError("LOCAL_DEALS_PATH must match in frontend and backend.")
     deals = complete_deals(client)
     for deal in deals:
         data = deal.get("deal_data")
@@ -189,7 +200,7 @@ def import_selected(client, path, selected_ids):
         selections.append({"legacy_id": selected, "record": matches[0]})
     if not selections:
         raise ValueError("Select at least one local record.")
-    response = client.import_deals(selections)
+    response = client.import_deals(selections, source_path=str(Path(path).resolve()))
     if not isinstance(response, dict) or not isinstance(response.get("counts"), dict) or not isinstance(response.get("results"), list) or len(response["results"]) != len(selections):
         raise AssessmentApiError("Import response is incomplete; retry the same selection.")
     counts = {name: 0 for name in ("imported", "duplicate", "conflicting", "failed")}

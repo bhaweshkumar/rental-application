@@ -8,6 +8,7 @@ from rental_platform.services.crm_service import (
     DEAL_STATUSES,
     group_deals_by_status,
     load_deals_strict,
+    local_deals_file,
     _deal_from_record,
     save_deal_profile,
     update_deal_status,
@@ -23,13 +24,14 @@ DEALS_FILE = "deals.json"
 
 
 def show_crm_funnel() -> None:
+    deals_file = local_deals_file(DEALS_FILE)
     st.header("Lead Funnel (CRM)")
     st.markdown("Manage and track deals through your acquisition pipeline.")
     st.caption("Deals from local JSON and backend are distinct sources. Import is explicit.")
 
     deal_profile = st.session_state["deal_profile"]
     client = local_client()
-    portfolio = load_portfolio(client, DEALS_FILE)
+    portfolio = load_portfolio(client, deals_file)
     if portfolio.mapping_error:
         st.error(portfolio.mapping_error)
     if portfolio.backend_error:
@@ -43,7 +45,7 @@ def show_crm_funnel() -> None:
             st.session_state.pop("crm_focus_id", None)
             st.rerun()
     try:
-        deals = load_deals_strict(DEALS_FILE)
+        deals = load_deals_strict(deals_file)
     except (OSError, ValueError, TypeError, KeyError):
         st.error("Some local deal data could not be read. Repair it before changing local records.")
         deals = []
@@ -88,10 +90,12 @@ def show_crm_funnel() -> None:
             updated = copy.deepcopy(deal_profile)
             updated.status = status
             try:
-                assert_local_save_safe(client, updated.id)
-                save_deal_profile(updated, DEALS_FILE)
-            except (AssessmentApiError, OSError, ValueError, TypeError, KeyError):
-                st.error("Could not save the deal. Check the local file and try again.")
+                save_deal_profile(
+                    updated, deals_file,
+                    before_write=lambda: assert_local_save_safe(client, updated.id, filepath=deals_file),
+                )
+            except (AssessmentApiError, OSError, ValueError, TypeError, KeyError) as exc:
+                st.error(f"Could not save the deal. {exc} Check the local source configuration and retry.")
             else:
                 deal_profile.status = status
                 mark_profile_mutated()
@@ -132,10 +136,12 @@ def show_crm_funnel() -> None:
                             disabled=not writes_available,
                         ):
                             try:
-                                assert_local_save_safe(client, d.id)
-                                update_deal_status(DEALS_FILE, d.id, selected_status)
-                            except (AssessmentApiError, OSError, ValueError, TypeError, KeyError):
-                                st.error("Could not update the status. Check the local file and try again.")
+                                update_deal_status(
+                                    deals_file, d.id, selected_status,
+                                    before_write=lambda: assert_local_save_safe(client, d.id, filepath=deals_file),
+                                )
+                            except (AssessmentApiError, OSError, ValueError, TypeError, KeyError) as exc:
+                                st.error(f"Could not update the status. {exc} Check the local source configuration and retry.")
                             else:
                                 mark_profile_mutated()
                                 st.rerun()
@@ -256,7 +262,7 @@ def show_crm_funnel() -> None:
     selected_ids = st.multiselect("Local deals to import", options)
     if st.button("Import selected", disabled=bool(portfolio.backend_error) or not selected_ids):
         try:
-            result = import_selected(client, DEALS_FILE, selected_ids)
+            result = import_selected(client, deals_file, selected_ids)
         except (AssessmentApiError, OSError, ValueError, TypeError, KeyError):
             st.error("Import could not be confirmed. Retry the same selection.")
         else:

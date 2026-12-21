@@ -282,6 +282,11 @@ decision against that specific persisted snapshot.
 - [ ] Implement the guided home and combined deal list. Keep unimported JSON
   records visible, identify them as local JSON, and show unavailable backend
   history as unavailable rather than empty.
+- [x] Complete REQ-UI-06/07 concurrency protection: configure a canonical
+  `LOCAL_DEALS_PATH`, serialize local writes and local-mode imports with a
+  crash-released cross-process lock, and reject stale import selections.
+  Verify both race orderings, source-path mismatches, and failure cleanup
+  against temporary files/databases. Preserve hosted import behavior.
 - [ ] Run `python -m pytest tests/test_dashboard.py tests/test_crm_funnel_page.py
   tests/test_comparison_service.py tests/test_analysis_history.py`; expect pass.
 
@@ -308,9 +313,9 @@ decision against that specific persisted snapshot.
 - **Requirements:** All REQ-UI and NFR-UI requirements.
 - **Dependencies:** Tasks 2 through 8.
 - **Files:** `README.md`, relevant tests and approved specification.
-- [ ] Run `python -m pytest tests/` from the repository root and
+- [x] Run `python -m pytest tests/` from the repository root and
   `cd backend && python -m pytest tests/`; report exact counts and skips.
-- [ ] Exercise an isolated restart journey: create deal, save two analyses,
+- [x] Exercise an isolated restart journey: create deal, save two analyses,
   record a decision, edit, detect outdated decision, change status, restart,
   view history, restore a snapshot, import legacy JSON twice, and compare deals.
 - [ ] Validate keyboard focus, labels, contrast, reduced motion, and the
@@ -319,7 +324,7 @@ decision against that specific persisted snapshot.
 - [ ] Observe one beginner and one experienced investor locating the guided
   start, identifying an advanced tool, and reopening an analysis and decision.
   Record failures and design changes; do not claim user testing if unavailable.
-- [ ] Update `README.md` with actual navigation, local startup, data sources,
+- [x] Update `README.md` with actual navigation, local startup, data sources,
   history, explicit import, and recovery guidance. Include the SDD declaration
   in any pull request with this spec and plan path.
 
@@ -346,3 +351,34 @@ decision against that specific persisted snapshot.
   user validation remains unperformed.
 - Data checks: retain the original legacy JSON bytes and representative
   database backup; verify no historical snapshots or events were invented.
+
+### Latest implementation evidence
+
+- `.venv/bin/python -m pytest tests/ -q --tb=short`: **795 passed,
+  4 skipped**, 134 warnings.
+- `cd backend && .venv/bin/python -m pytest tests/ -q --tb=short`:
+  **126 passed**, 832 warnings.
+- `git diff --check`: passed. Existing dependency deprecation warnings remain.
+- The isolated API/AppTest restart journey covers two saved analyses, a
+  decision becoming outdated after editing, status changes, history and
+  restore after frontend restart, duplicate-safe import, and comparison.
+- Concurrency regressions cover a local write preceding import and an import
+  commit preceding a waiting local write, stale selections, mismatched source
+  paths, failed commits, process termination, and writes through symlinks.
+  Original JSON bytes remain unchanged on rejected writes/import retries.
+- VS Code integrated browser (Electron 43.8.13, Chrome 150.0.7871.250,
+  macOS): all 13 navigation destinations rendered without Streamlit exception
+  elements or document-level horizontal overflow at 375, 768, 1024, and 1440
+  CSS pixels. This check used an isolated, empty JSON source and unavailable
+  backend; populated workflows are covered by automated integration tests.
+- Home's primary action opens the guided wizard. The tool-guide disclosure
+  opens with Enter, shows Streamlit's focus shadow, and tabs into its tool
+  link. Reduced-motion emulation was exercised; the primary button uses white
+  text on `#12635d`. These spot checks are not a full accessibility audit.
+- Browser smoke checks also logged resource 404s and a `react-json-view`
+  console error; a clean-console release gate is not claimed.
+- Screen-reader testing and beginner/experienced-investor usability sessions
+  have **not** been performed. Their checklist items remain open.
+- No live database migration or modification was performed. Deployment still
+  requires matching absolute `LOCAL_DEALS_PATH` values in both processes,
+  backend credentials, and the documented backup/migration procedure.

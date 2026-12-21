@@ -4,9 +4,12 @@ import json
 import os
 import tempfile
 import uuid
+from pathlib import Path
 from dataclasses import asdict, dataclass, is_dataclass
 from datetime import datetime, timezone
-from typing import Dict, Iterable, List
+from typing import Callable, Dict, Iterable, List
+
+from backend.app.services.local_deal_source import source_lock
 
 from rental_platform.models import (
     AcquisitionDetails,
@@ -51,6 +54,9 @@ DEAL_STATUSES = (
     "Rejected",
 )
 
+def local_deals_file(default: str = "deals.json") -> str:
+    return os.environ.get("LOCAL_DEALS_PATH") or default
+
 
 def normalize_deal_status(status: str) -> str:
     return status if status in DEAL_STATUSES else "Analysis"
@@ -68,25 +74,31 @@ def group_deals_by_status(
 def save_deal_profile(
     deal: DealProfile,
     filepath: str,
+    *,
+    before_write: Callable[[], None] | None = None,
 ) -> None:
-    existing = _load_records_strict(filepath)
-    deal.status = normalize_deal_status(deal.status)
-    matching = next((item for item in existing if item.get("id") == deal.id), None)
-    if matching is None:
-        existing.append(asdict(deal))
-    else:
-        updated = _merge_records(matching, asdict(deal))
-        old_details = matching.get("other_details", {})
-        if not isinstance(old_details, dict):
-            raise ValueError("Deal other_details must be an object")
-        old_activity = old_details.get("_rental_activity")
-        if old_activity is not None:
-            updated["other_details"]["_rental_activity"] = copy.deepcopy(old_activity)
-        old_status = matching.get("status", "Analysis")
-        if old_status != deal.status:
-            _append_status_event(updated, old_status, deal.status)
-        existing[existing.index(matching)] = updated
-    _write_records(existing, filepath)
+    filepath = str(Path(filepath).resolve())
+    with source_lock(Path(filepath)):
+        if before_write is not None:
+            before_write()
+        existing = _load_records_strict(filepath)
+        deal.status = normalize_deal_status(deal.status)
+        matching = next((item for item in existing if item.get("id") == deal.id), None)
+        if matching is None:
+            existing.append(asdict(deal))
+        else:
+            updated = _merge_records(matching, asdict(deal))
+            old_details = matching.get("other_details", {})
+            if not isinstance(old_details, dict):
+                raise ValueError("Deal other_details must be an object")
+            old_activity = old_details.get("_rental_activity")
+            if old_activity is not None:
+                updated["other_details"]["_rental_activity"] = copy.deepcopy(old_activity)
+            old_status = matching.get("status", "Analysis")
+            if old_status != deal.status:
+                _append_status_event(updated, old_status, deal.status)
+            existing[existing.index(matching)] = updated
+        _write_records(existing, filepath)
 
 
 def _merge_records(old: dict, new: dict) -> dict:
@@ -103,20 +115,26 @@ def update_deal_status(
     filepath: str,
     deal_id: str,
     status: str,
+    *,
+    before_write: Callable[[], None] | None = None,
 ) -> None:
     if status not in DEAL_STATUSES:
         raise ValueError(f"Invalid deal status: {status}")
 
-    deals = _load_records_strict(filepath)
-    matching = next((deal for deal in deals if deal.get("id") == deal_id), None)
-    if matching is None:
-        raise KeyError(f"Saved deal not found: {deal_id}")
-    old_status = matching.get("status", "Analysis")
-    if old_status == status:
-        return
-    _append_status_event(matching, old_status, status)
-    matching["status"] = status
-    _write_records(deals, filepath)
+    filepath = str(Path(filepath).resolve())
+    with source_lock(Path(filepath)):
+        if before_write is not None:
+            before_write()
+        deals = _load_records_strict(filepath)
+        matching = next((deal for deal in deals if deal.get("id") == deal_id), None)
+        if matching is None:
+            raise KeyError(f"Saved deal not found: {deal_id}")
+        old_status = matching.get("status", "Analysis")
+        if old_status == status:
+            return
+        _append_status_event(matching, old_status, status)
+        matching["status"] = status
+        _write_records(deals, filepath)
 
 
 def _append_status_event(record: dict, old_status: str, new_status: str) -> None:
@@ -137,7 +155,9 @@ def _append_status_event(record: dict, old_status: str, new_status: str) -> None
 
 def save_deals(deals: List[DealProfile], filepath: str) -> None:
     """Saves a list of DealProfile objects to a JSON file."""
-    _write_records(deals, filepath)
+    filepath = str(Path(filepath).resolve())
+    with source_lock(Path(filepath)):
+        _write_records(deals, filepath)
 
 
 def _write_records(records: list, filepath: str) -> None:

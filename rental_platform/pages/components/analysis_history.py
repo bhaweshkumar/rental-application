@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import streamlit as st
 
 from rental_platform.services.analysis_history import make_snapshot, restore_snapshot
-from rental_platform.services.crm_service import load_deals_strict
+from rental_platform.services.crm_service import load_deals_strict, local_deals_file
 from rental_platform.services.api_client import (
     AssessmentApiClient, AssessmentApiConflict, AssessmentApiError,
 )
@@ -61,7 +61,7 @@ def _save(profile):
             binding = None
         if not binding:
             try:
-                local_deals = load_deals_strict("deals.json")
+                local_deals = load_deals_strict(local_deals_file())
             except (OSError, ValueError, TypeError, KeyError):
                 raise AssessmentApiError(
                     "Cannot verify the local JSON source; repair it before saving."

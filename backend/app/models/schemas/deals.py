@@ -57,5 +57,6 @@ class LegacyImportRecord(BaseModel):
 
 class DealImportRequest(BaseModel):
     records: list[LegacyImportRecord]
+    source_path: str | None = None
 
 

@@ -39,6 +39,15 @@ def test_assessment_api_create_returns_data():
     assert result["id"] == "deal-1"
 
 
+def test_import_sends_canonical_source_path(tmp_path):
+    import json
+    client = AssessmentApiClient(credential="local-secret")
+    with patch("rental_platform.services.api_client.urlopen",
+               return_value=_Response({"success": True, "data": {}, "error": None})) as request:
+        client.import_deals([], source_path=str(tmp_path / "deals.json"))
+    assert json.loads(request.call_args.args[0].data)["source_path"] == str(tmp_path / "deals.json")
+
+
 def test_assessment_api_conflict_raises_typed_error():
     client = AssessmentApiClient("http://127.0.0.1:8000", credential="local-secret")
     response = Mock()

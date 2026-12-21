@@ -8,6 +8,7 @@ from rental_platform.pages.components.tool_guidance import TOOL_GUIDE, render_to
 from rental_platform.services.crm_service import (
     DEAL_STATUSES,
     load_deals_strict,
+    local_deals_file,
 )
 from rental_platform.session import reset_deal
 from rental_platform.services.portfolio_sources import activity_preview, load_portfolio, local_client
@@ -17,6 +18,7 @@ from rental_platform.pages.components.analysis_history import _refresh_history
 DEALS_FILE = "deals.json"
 
 def show_dashboard() -> None:
+    deals_file = local_deals_file(DEALS_FILE)
     targets = st.session_state["_navigation_targets"]
     st.title("Home")
     st.header("Your next step")
@@ -43,7 +45,7 @@ def show_dashboard() -> None:
 
     st.header("Saved work")
     client = local_client()
-    portfolio = load_portfolio(client, DEALS_FILE)
+    portfolio = load_portfolio(client, deals_file)
     if portfolio.mapping_error:
         st.error(portfolio.mapping_error)
     if portfolio.backend_error:
@@ -67,7 +69,7 @@ def show_dashboard() -> None:
     st.caption("Local JSON records" if portfolio.mappings is not None else "Local JSON records · import status unknown")
     deals = None
     try:
-        deals = load_deals_strict(DEALS_FILE)
+        deals = load_deals_strict(deals_file)
     except (OSError, ValueError, TypeError, KeyError):
         st.error("Could not read the local deal file. Check or restore it before continuing.")
     else:

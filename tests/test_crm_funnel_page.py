@@ -9,7 +9,8 @@ def _metrics(app):
     return {metric.label: metric.value for metric in app.metric}
 
 
-def _available_backend(monkeypatch):
+def _available_backend(monkeypatch, tmp_path):
+    monkeypatch.setenv("LOCAL_DEALS_PATH", str(tmp_path / "deals.json"))
     class Client(PaginatedPortfolioClient):
         def list(self):
             return []
@@ -37,7 +38,7 @@ def test_pipeline_identifies_its_local_data_source(tmp_path):
 
 
 def test_crm_pipeline_counts_and_status_transition(tmp_path, monkeypatch):
-    _available_backend(monkeypatch)
+    _available_backend(monkeypatch, tmp_path)
     deals = [
         DealProfile(id="analysis", status="Analysis"),
         DealProfile(id="contracted", status="Under Contract"),
@@ -92,7 +93,7 @@ def test_crm_displays_damaged_file_as_error_without_overwriting(tmp_path):
 
 
 def test_crm_reports_failed_status_write(tmp_path, monkeypatch):
-    _available_backend(monkeypatch)
+    _available_backend(monkeypatch, tmp_path)
     filepath = tmp_path / "deals.json"
     save_deals([DealProfile(id="saved")], str(filepath))
     before = filepath.read_bytes()

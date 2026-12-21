@@ -119,6 +119,9 @@ class AssessmentApiClient:
     def list(self) -> list[dict]:
         return self._request("GET", "/deals")
 
+    def local_source(self) -> dict:
+        return self._request("GET", "/deals/local-source")
+
     def list_deals_page(
         self, *, limit: int = 100, offset: int = 0, snapshot: str | None = None,
     ) -> dict:
@@ -216,8 +219,11 @@ class AssessmentApiClient:
         query = urlencode({"limit": limit, "offset": offset})
         return self._request("GET", f"/activity?{query}")
 
-    def import_deals(self, records: list[dict]) -> dict:
-        return self._request("POST", "/deals/import", {"records": records})
+    def import_deals(self, records: list[dict], *, source_path: str | None = None) -> dict:
+        payload: dict[str, list[dict] | str] = {"records": records}
+        if source_path is not None:
+            payload["source_path"] = source_path
+        return self._request("POST", "/deals/import", payload)
 
     def list_legacy_mappings(
         self, *, limit: int = 100, offset: int = 0, snapshot: str | None = None,
