@@ -182,6 +182,45 @@ The exclusive create command refuses to overwrite an existing credential.
 Keep this file private and do not commit or share its contents. A process
 running as the same operating-system user can read it.
 
+### Start and stop scripts (macOS/Linux)
+
+After creating both virtualenvs and the credential file above, run from the
+repository root; activating a virtualenv is not required:
+
+```bash
+./scripts/start_backend.sh     # http://127.0.0.1:8000
+./scripts/start_frontend.sh    # http://127.0.0.1:8501
+
+./scripts/stop_frontend.sh
+./scripts/stop_backend.sh
+```
+
+Each start command waits for its health endpoint before reporting readiness,
+then returns with the service running in the background. Open the frontend
+URL manually. Repeated starts do not create duplicate processes; repeated
+stops are harmless. The scripts also work from another directory when invoked
+by their absolute path.
+
+Both services default to the repository's absolute `deals.json` path and
+`$HOME/.config/rental-platform/credential`. To override these, export
+`LOCAL_DEALS_PATH` and `LOCAL_CREDENTIAL_PATH` with the same absolute paths
+before starting either service. These are local-only launchers and reject
+`DEPLOYMENT_MODE` values other than `local`. Other backend settings retain
+their existing environment and `backend/.env` behavior.
+
+PID files, process identity tokens, and append-only logs live in the ignored
+`.run/` directory (`frontend.log` and `backend.log`). Stop scripts verify the
+recorded process identity and never kill an unrelated process occupying a
+port. They manage only services started by these scripts. If a port is already
+occupied, stop its service using the original terminal or launcher.
+
+The scripts do not install dependencies, create credentials, or run database
+migrations. A failed startup reports its log path. Automatic code reload is
+disabled so shutdown tracks a single managed service; stop and restart after
+code changes. Do not remove PID files while a managed service is running.
+
+### Manual foreground startup
+
 1. Start the backend API in local mode:
 
    ```bash

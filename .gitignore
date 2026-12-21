@@ -28,3 +28,4 @@ __pycache__/
 
 .gemini/
 .superpowers/
+.run/
