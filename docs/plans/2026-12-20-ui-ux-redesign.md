@@ -2,9 +2,8 @@
 
 > **For agentic workers:** Execute these workstreams in reviewed increments
 > using `executing-plans`. Write and run failing tests before implementation.
-> A separate user decision is required before implementation starts.
 
-**Status:** Draft — awaiting user review.
+**Status:** Approved by the user on 2026-12-20; implementation may proceed.
 
 ## Goal
 
@@ -27,6 +26,17 @@ backend records, with no change to existing financial formulas.
 
 **Technology:** Python 3.13, Streamlit, FastAPI, SQLModel, Alembic, SQLite,
 pytest, and Streamlit AppTest. No new dependency is required by this plan.
+
+## Design execution
+
+Use the project-local Impeccable skill alongside the approved specification.
+Treat the dashboard and tools as task-oriented product interfaces: favor
+familiar controls, restrained color, readable financial data, consistent
+interaction states, and helpful empty and error states. Preserve the approved
+light theme and guided-home layout. Inspect the rendered interface at the
+specified viewport sizes and document accessibility limitations; do not
+substitute automated checks for the required keyboard, screen-reader, and
+usability reviews. Keep project data and reports local.
 
 ## Existing Constraints
 

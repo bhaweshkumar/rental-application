@@ -75,6 +75,9 @@ tools for experienced investors.
 - The local UI UX Pro Max design guide informed the dashboard and accessibility
   direction. Its suggested dark theme is not adopted because the user selected
   a light theme.
+- The project-local Impeccable skill supplements implementation and review
+  with task-oriented interface guidance. The approved visual direction,
+  financial constraints, privacy, and acceptance criteria remain authoritative.
 
 ### Dashboard layout
 
