@@ -30,3 +30,18 @@ initialize_session_state()
     assert "Use when:" in text
     assert "Inputs:" in text
     assert "Output:" in text
+
+
+def test_comparison_guidance_mentions_both_deal_sources():
+    page = AppTest.from_string("""
+from rental_platform.session import initialize_session_state
+from rental_platform.pages.property_comparison import show_property_comparison
+initialize_session_state()
+show_property_comparison()
+""", default_timeout=30).run()
+
+    assert not page.exception
+    guide = next(item for item in page.expander if item.label == "About this tool")
+    text = " ".join(item.value for item in guide.markdown)
+    assert "local JSON" in text
+    assert "backend" in text

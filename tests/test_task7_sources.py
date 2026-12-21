@@ -3,9 +3,10 @@ import json
 import pytest
 
 from rental_platform.services.api_client import AssessmentApiError
+from tests.portfolio_test_support import PaginatedPortfolioClient
 
 
-class FakeClient:
+class FakeClient(PaginatedPortfolioClient):
     def __init__(self):
         self.mappings = []
         self.deals = []
@@ -27,10 +28,10 @@ class FakeClient:
     def import_deals(self, records):
         self.calls.append(records)
         outcome = "imported" if len(self.calls) == 1 else "duplicate"
-        return {"counts": {"imported": outcome == "imported", "duplicate": outcome == "duplicate",
+        return {"counts": {"imported": int(outcome == "imported"), "duplicate": int(outcome == "duplicate"),
                            "failed": 0, "conflicting": 0},
                 "results": [{"legacy_id": record["legacy_id"], "index": i,
-                             "outcome": outcome, "reason": None}
+                             "outcome": outcome, "reason": None, "deal_id": "backend"}
                             for i, record in enumerate(records)]}
 
 
@@ -61,12 +62,51 @@ def test_partial_mapping_cannot_authorize_local_write(tmp_path):
         assert_local_write_safe(client, "local")
 
 
+def test_mapping_loader_requires_complete_consistent_pages():
+    from rental_platform.services.portfolio_sources import complete_mappings
+
+    class Paged:
+        def __init__(self):
+            self.changed = False
+
+        def list_legacy_mappings(self, *, limit, offset, snapshot):
+            rows = [{"legacy_id": f"legacy-{i}", "deal_id": f"backend-{i}",
+                     "deleted": False, "archived": False} for i in range(101)]
+            more = offset == 0
+            return {"items": rows[offset:offset + 100], "total": 101, "offset": offset,
+                    "snapshot": "changed" if self.changed and offset else "stable",
+                    "has_more": more, "complete": not more,
+                    "next_offset": 100 if more else None}
+
+    client = Paged()
+    assert len(complete_mappings(client)) == 101
+    client.changed = True
+    with pytest.raises(AssessmentApiError):
+        complete_mappings(client)
+
+
 def test_deleted_mapping_blocks_local_write(tmp_path):
     from rental_platform.services.portfolio_sources import assert_local_write_safe
     client = FakeClient()
     client.mappings = [{"legacy_id": "local", "deal_id": "deleted-id", "deleted": True, "archived": False}]
     with pytest.raises(AssessmentApiError):
         assert_local_write_safe(client, "local")
+
+
+def test_local_save_rejects_profile_id_already_used_by_backend():
+    from rental_platform.services.portfolio_sources import assert_local_save_safe
+    client = FakeClient()
+    client.deals = [{"id": "server-id", "deal_data": {"id": "profile-id"}}]
+    with pytest.raises(AssessmentApiError):
+        assert_local_save_safe(client, "profile-id")
+
+
+def test_local_save_rejects_backend_record_with_unknown_profile_identity():
+    from rental_platform.services.portfolio_sources import assert_local_save_safe
+    client = FakeClient()
+    client.deals = [{"id": "server-id", "deal_data": {}}]
+    with pytest.raises(AssessmentApiError):
+        assert_local_save_safe(client, "local-id")
 
 
 def test_explicit_import_preserves_original_and_retry_payload(tmp_path):
@@ -81,6 +121,54 @@ def test_explicit_import_preserves_original_and_retry_payload(tmp_path):
     assert second["counts"]["duplicate"] == 1
     assert client.calls[0] == client.calls[1]
     assert client.calls[0][0]["record"]["other_details"]["unknown"] == 0
+    assert path.read_bytes() == original
+
+
+def test_import_rejects_success_shaped_incomplete_results(tmp_path):
+    from rental_platform.services.portfolio_sources import import_selected
+    path = tmp_path / "deals.json"
+    path.write_text(json.dumps([_record("one")]))
+    client = FakeClient()
+    client.import_deals = lambda records: {"counts": {"imported": 1}, "results": [{}]}
+    with pytest.raises(AssessmentApiError):
+        import_selected(client, path, ["one"])
+
+
+def test_mixed_import_keeps_events_and_reports_each_outcome_on_retry(tmp_path):
+    from rental_platform.services.portfolio_sources import import_selected
+    records = [_record("good"), _record("bad"), _record("duplicate")]
+    records[0]["unknown"] = {"zero": 0}
+    records[0]["other_details"]["_rental_activity"] = {"version": 1, "events": [{
+        "id": "event-1", "event_type": "status_changed", "new_status": "Closed",
+        "old_status": "Analysis", "created_at": "2026-12-19T12:00:00+00:00",
+    }]}
+    records[1]["property_details"] = "invalid"
+    path = tmp_path / "deals.json"
+    original = json.dumps(records, indent=4).encode()
+    path.write_bytes(original)
+
+    class Mixed:
+        def __init__(self):
+            self.requests = []
+
+        def import_deals(self, selected):
+            self.requests.append(selected)
+            outcomes = ["imported" if len(self.requests) == 1 else "duplicate", "failed", "duplicate"]
+            return {
+                "counts": {key: outcomes.count(key) for key in ("imported", "duplicate", "failed", "conflicting")},
+                "results": [{"index": i, "legacy_id": row["legacy_id"], "outcome": outcomes[i],
+                             "deal_id": "backend" if outcomes[i] != "failed" else None,
+                             "reason": "Invalid property" if outcomes[i] == "failed" else None}
+                            for i, row in enumerate(selected)],
+            }
+
+    client = Mixed()
+    first = import_selected(client, path, ["good", "bad", "duplicate"])
+    second = import_selected(client, path, ["good", "bad", "duplicate"])
+    assert first["counts"] == {"imported": 1, "duplicate": 1, "failed": 1, "conflicting": 0}
+    assert second["counts"]["duplicate"] == 2
+    assert client.requests[0] == client.requests[1]
+    assert client.requests[0][0]["record"] == records[0]
     assert path.read_bytes() == original
 
 

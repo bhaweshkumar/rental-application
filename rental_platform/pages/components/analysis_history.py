@@ -244,7 +244,11 @@ def _show_error(exc):
 
 def _render_decisions(profile, analyses):
     st.markdown("#### Recorded decisions")
-    for decision in st.session_state.get("wizard_history_decisions", []):
+    focus = st.session_state.get("wizard_history_focus_decision_id")
+    decisions = st.session_state.get("wizard_history_decisions", [])
+    for decision in sorted(decisions, key=lambda item: item.get("id") != focus):
+        if focus and decision.get("id") == focus:
+            st.markdown("**Selected decision from recent activity**")
         source = next((x for x in analyses if x["id"] == decision.get("analysis_snapshot_id")), None)
         outdated = decision.get("outdated") is True
         if source is not None:

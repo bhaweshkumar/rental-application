@@ -1,5 +1,5 @@
 """Dashboard / overview page."""
-from datetime import datetime, timezone
+from dataclasses import replace
 
 import streamlit as st
 
@@ -7,11 +7,10 @@ from rental_platform.models import DealProfile
 from rental_platform.pages.components.tool_guidance import TOOL_GUIDE, render_tool_details
 from rental_platform.services.crm_service import (
     DEAL_STATUSES,
-    group_deals_by_status,
     load_deals_strict,
 )
 from rental_platform.session import reset_deal
-from rental_platform.services.portfolio_sources import load_portfolio, local_client
+from rental_platform.services.portfolio_sources import activity_preview, load_portfolio, local_client
 from rental_platform.services.api_client import AssessmentApiError
 from rental_platform.pages.components.analysis_history import _refresh_history
 
@@ -39,7 +38,8 @@ def show_dashboard() -> None:
                 reset_deal()
                 st.switch_page(targets["analysis"])
     else:
-        st.page_link(targets["analysis"], label="Start an analysis")
+        if st.button("Start an analysis", type="primary"):
+            st.switch_page(targets["analysis"])
 
     st.header("Saved work")
     client = local_client()
@@ -53,6 +53,17 @@ def show_dashboard() -> None:
     else:
         if not portfolio.backend_error:
             st.metric("Backend deals", len(portfolio.backend))
+            names = {"analysis": "Analysis", "under_contract": "Under Contract",
+                     "closed": "Closed", "rejected": "Rejected"}
+            counts = [
+                f"{label}: {sum(d.get('status') == value for d in portfolio.backend)}"
+                for value, label in names.items()
+            ]
+            unknown = sum(not isinstance(d.get("status"), str) or d["status"] not in names
+                          for d in portfolio.backend)
+            if unknown:
+                counts.append(f"Unknown: {unknown}")
+            st.caption("Backend pipeline · " + " | ".join(counts))
     st.caption("Local JSON records" if portfolio.mappings is not None else "Local JSON records · import status unknown")
     deals = None
     try:
@@ -62,48 +73,43 @@ def show_dashboard() -> None:
     else:
         if portfolio.mappings is not None:
             deals = [deal for deal in deals if deal.id not in portfolio.mappings]
-        grouped = group_deals_by_status(deals)
+        records = portfolio.local_only if portfolio.mappings is not None else portfolio.local_records
         st.metric("Local JSON records", len(deals))
-        st.write(" | ".join(f"{status}: {len(grouped[status])}" for status in DEAL_STATUSES))
+        counts = [f"{status}: {sum(record.get('status') == status for record in records)}"
+                  for status in DEAL_STATUSES]
+        unknown = sum(not isinstance(record.get("status"), str)
+                      or record["status"] not in DEAL_STATUSES for record in records)
+        if unknown:
+            counts.append(f"Unknown: {unknown}")
+        st.write(" | ".join(counts))
         if not deals and not portfolio.backend and not portfolio.backend_error:
             st.info("No local JSON deals yet. Start an analysis to begin.")
         st.page_link(targets["deals"], label="Open deal pipeline")
 
     st.header("Recent activity")
-    if deals is not None:
-        activity = []
-        invalid_activity = False
-        for deal in deals:
-            details = deal.other_details
-            if not isinstance(details, dict):
-                invalid_activity = True
-                continue
-            history = details.get("_rental_activity")
-            if history is None:
-                continue
-            if not isinstance(history, dict) or history.get("version") != 1 or not isinstance(history.get("events"), list):
-                invalid_activity = True
-                continue
-            for event in history["events"]:
-                if not isinstance(event, dict) or event.get("event_type") != "status_changed" or not isinstance(event.get("new_status"), str):
-                    invalid_activity = True
-                    continue
-                recorded_at = event.get("created_at")
-                try:
-                    timestamp = datetime.fromisoformat(recorded_at) if isinstance(recorded_at, str) else None
-                    if timestamp is not None and timestamp.utcoffset() is None:
-                        timestamp = None
-                except ValueError:
-                    timestamp = None
-                activity.append((timestamp, deal.property_details.address or deal.id, event["new_status"]))
-        if invalid_activity:
-            st.error("Some local activity could not be read. Check the local deal file.")
-        if activity:
-            st.caption("Recorded status changes from local JSON")
-            activity.sort(key=lambda item: item[0] or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
-            for timestamp, name, status in activity[:5]:
-                st.page_link(targets["deals"], label=f"{name}: status changed to {status}")
-                st.caption(timestamp.astimezone(timezone.utc).isoformat(timespec="seconds") if timestamp else "Time unavailable")
+    local_for_activity = portfolio.local_only if portfolio.mappings is not None else portfolio.local_records
+    invalid_activity = False
+    for record in local_for_activity:
+        if not isinstance(record, dict):
+            continue
+        details = record.get("other_details")
+        if details is None:
+            continue
+        if not isinstance(details, dict):
+            invalid_activity = True
+            continue
+        history = details.get("_rental_activity")
+        if history is None:
+            continue
+        if (not isinstance(history, dict) or history.get("version") != 1
+            or not isinstance(history.get("events"), list)
+            or any(not isinstance(event, dict) or event.get("event_type") != "status_changed"
+                   or not isinstance(event.get("new_status"), str) for event in history["events"])):
+            invalid_activity = True
+    if invalid_activity:
+        st.error("Some local activity could not be read. Check the local deal file.")
+    events = []
+    activity_available = False
     try:
         page = client.list_activity(limit=5, offset=0)
         if not isinstance(page, dict) or not isinstance(page.get("items"), list):
@@ -111,29 +117,59 @@ def show_dashboard() -> None:
         events = page["items"]
         if any(not isinstance(item, dict) or not isinstance(item.get("deal_id"), str) for item in events):
             raise ValueError
-        if not events and not activity if deals is not None else not events:
-            st.caption("No recorded backend activity.")
-        for event in events:
-            backend_deal = next((d for d in portfolio.backend if d["id"] == event["deal_id"]), None)
-            name = (backend_deal or {}).get("address") or f"Deal {event['deal_id']}"
+        activity_available = True
+    except (AssessmentApiError, ValueError, TypeError, KeyError, OSError):
+        st.warning("Saved analysis and decision history is unavailable. Retry when the backend is running.")
+    if portfolio.mappings is None:
+        # Without provenance, never merge records that may be duplicates.
+        if activity_available and events:
+            st.warning("Backend activity cannot be combined while import status is unknown.")
+        unverified = [r for r in portfolio.local_records if isinstance(r, dict) and isinstance(r.get("id"), str)]
+        display = activity_preview(replace(portfolio, mappings={}, local_only=unverified), [])
+    else:
+        display = activity_preview(portfolio, events)
+    if not display and activity_available and portfolio.mappings is not None and not invalid_activity:
+        st.caption("No recorded activity.")
+    for index, event in enumerate(display[:5]):
+        backend_deal = next((d for d in portfolio.backend if d["id"] == event["deal_id"]), None)
+        name = event.get("address") or (backend_deal or {}).get("address") or f"Deal {event['deal_id']}"
+        if event["source"] == "Local JSON":
+            st.caption("Recorded status change · Local JSON")
+            st.page_link(targets["deals"], label=f"{name}: status changed to {event.get('new_status') or 'status unavailable'}")
+            if st.button("Open local deal", key=f"home_local_activity_{index}"):
+                st.session_state["crm_focus_id"] = event["deal_id"]
+                st.switch_page(targets["deals"])
+        else:
             kind = {"analysis_saved": "Saved analysis", "decision_recorded": "Decision recorded",
                     "status_changed": "Status changed"}.get(event.get("event_type"), "Recorded activity")
+            if event.get("event_type") == "status_changed" and isinstance(event.get("new_status"), str):
+                kind += f" to {event['new_status'].replace('_', ' ').title()}"
             st.write(f"{kind} · {name} · Backend")
-            st.caption(event.get("created_at") or "Time unavailable")
-            if st.button("Open history", key=f"home_activity_{event.get('id')}"):
+            button_label = "Open deal" if event.get("event_type") == "status_changed" else "Open history"
+            if st.button(button_label, key=f"home_activity_{index}"):
+                if event.get("event_type") == "status_changed":
+                    st.session_state["crm_focus_id"] = event["deal_id"]
+                    st.switch_page(targets["deals"])
                 try:
                     _refresh_history({"id": event["deal_id"]})
+                    st.session_state.pop("wizard_history_focus_decision_id", None)
+                    st.session_state.pop("wizard_history_analysis_choice", None)
                     if event.get("event_type") == "analysis_saved":
                         analyses = st.session_state.get("wizard_history_analyses", [])
-                        index = next((i for i, item in enumerate(analyses)
-                                      if item["id"] == event.get("source_record_id")), None)
-                        if index is not None:
-                            st.session_state["wizard_history_analysis_choice"] = index
+                        selected = next((i for i, item in enumerate(analyses)
+                                         if item["id"] == event.get("source_record_id")), None)
+                        if selected is None:
+                            raise ValueError("Referenced analysis unavailable")
+                        st.session_state["wizard_history_analysis_choice"] = selected
+                    if event.get("event_type") == "decision_recorded":
+                        decisions = st.session_state.get("wizard_history_decisions", [])
+                        if not any(d.get("id") == event.get("source_record_id") for d in decisions):
+                            raise ValueError("Referenced decision unavailable")
+                        st.session_state["wizard_history_focus_decision_id"] = event["source_record_id"]
                     st.switch_page(targets["analysis"])
                 except (AssessmentApiError, ValueError, TypeError, KeyError):
                     st.error("Could not open this history. Your draft is unchanged; retry.")
-    except (AssessmentApiError, ValueError, TypeError, KeyError, OSError):
-        st.warning("Saved analysis and decision history is unavailable. Retry when the backend is running.")
+        st.caption(event.get("created_at") or "Time unavailable")
 
     st.header("Which tool should I use?")
     st.write("Advanced tools are optional. Open the one that matches your question.")

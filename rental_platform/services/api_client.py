@@ -119,6 +119,14 @@ class AssessmentApiClient:
     def list(self) -> list[dict]:
         return self._request("GET", "/deals")
 
+    def list_deals_page(
+        self, *, limit: int = 100, offset: int = 0, snapshot: str | None = None,
+    ) -> dict:
+        params = {"limit": limit, "offset": offset}
+        if snapshot is not None:
+            params["snapshot"] = snapshot
+        return self._request("GET", f"/deals/portfolio?{urlencode(params)}")
+
     def get(self, deal_id: str) -> dict:
         return self._request("GET", f"/deals/{deal_id}")
 

@@ -81,6 +81,68 @@ def assert_local_write_safe(client, legacy_id):
         raise AssessmentApiError("This JSON deal was imported; use its backend record.")
 
 
+def complete_deals(client):
+    """Read one consistent complete snapshot, including deleted identities."""
+    offset = 0
+    snapshot = total = None
+    deals = []
+    seen_deals = set()
+    seen_legacy = set()
+    while True:
+        try:
+            page = client.list_deals_page(limit=100, offset=offset, snapshot=snapshot)
+        except AttributeError:
+            raise AssessmentApiError("Complete backend listing is unavailable.") from None
+        if not isinstance(page, dict):
+            raise AssessmentApiError("Backend listing is unavailable or incomplete.")
+        token, count, items = page.get("snapshot"), page.get("total"), page.get("items")
+        if (not isinstance(token, str) or not token or type(count) is not int or count < 0
+            or not isinstance(items, list) or len(items) > 100
+            or type(page.get("offset")) is not int or page["offset"] != offset
+            or (snapshot is not None and snapshot != token)
+            or (total is not None and total != count)):
+            raise AssessmentApiError("Backend listing is unavailable or incomplete.")
+        snapshot, total = token, count
+        for deal in items:
+            if (not isinstance(deal, dict) or not isinstance(deal.get("id"), str)
+                or not deal["id"] or deal["id"] in seen_deals
+                or type(deal.get("deleted")) is not bool
+                or type(deal.get("archived")) is not bool
+                or (deal.get("status") == "deleted") != deal["deleted"]):
+                raise AssessmentApiError("Backend listing contains invalid identities.")
+            source = deal.get("source")
+            if not isinstance(source, dict) or source.get("kind") not in ("backend", "legacy_json"):
+                raise AssessmentApiError("Backend listing contains invalid provenance.")
+            if source["kind"] == "legacy_json":
+                legacy_id = source.get("legacy_id")
+                if not isinstance(legacy_id, str) or not legacy_id or legacy_id in seen_legacy:
+                    raise AssessmentApiError("Backend listing contains invalid provenance.")
+                seen_legacy.add(legacy_id)
+            seen_deals.add(deal["id"])
+            deals.append(deal)
+        offset += len(items)
+        more = page.get("has_more")
+        if more is False:
+            if page.get("complete") is not True or page.get("next_offset") is not None or offset != total:
+                raise AssessmentApiError("Backend listing is incomplete; retry.")
+            return deals
+        if (more is not True or page.get("complete") is not False or not items
+            or type(page.get("next_offset")) is not int
+            or page["next_offset"] != offset or offset >= total):
+            raise AssessmentApiError("Backend listing is incomplete; retry.")
+
+
+def assert_local_save_safe(client, profile_id):
+    deals = complete_deals(client)
+    for deal in deals:
+        data = deal.get("deal_data")
+        if not isinstance(data, dict) or not isinstance(data.get("id"), str) or not data["id"]:
+            raise AssessmentApiError("Backend identities cannot be fully verified.")
+        if (deal["id"] == profile_id or data["id"] == profile_id
+            or deal["source"].get("legacy_id") == profile_id):
+            raise AssessmentApiError("This draft may belong to a backend deal; use backend history.")
+
+
 @dataclass
 class Portfolio:
     local_records: list
@@ -100,21 +162,21 @@ def load_portfolio(client, path):
     except ValueError as exc:
         local, local_error = [], str(exc)
     try:
-        mappings = complete_mappings(client)
-    except (AssessmentApiError, OSError, TypeError, ValueError, KeyError):
-        mappings, mapping_error = None, "Import status unavailable; local writes are disabled."
-    try:
-        backend = client.list()
-        if not isinstance(backend, list) or any(
-            not isinstance(d, dict) or not isinstance(d.get("id"), str)
-            for d in backend
-        ):
-            raise ValueError
+        all_deals = complete_deals(client)
+        mappings = {
+            deal["source"]["legacy_id"]: {
+                "legacy_id": deal["source"]["legacy_id"], "deal_id": deal["id"],
+                "deleted": deal["deleted"], "archived": deal["archived"],
+            }
+            for deal in all_deals if deal["source"]["kind"] == "legacy_json"
+        }
+        backend = [deal for deal in all_deals if not deal["deleted"]]
     except (AssessmentApiError, OSError, TypeError, ValueError, KeyError):
         backend, backend_error = [], "Backend deals unavailable; retry when the service is running."
+        mappings, mapping_error = None, "Import status unavailable; local writes are disabled."
     valid_local = [r for r in local if isinstance(r, dict) and isinstance(r.get("id"), str) and r["id"]]
     local_only = [r for r in valid_local if mappings is not None and r["id"] not in mappings]
-    return Portfolio(local, local_only, backend, mappings, local_error, mapping_error, backend_error, len(backend) >= 100)
+    return Portfolio(local, local_only, backend, mappings, local_error, mapping_error, backend_error)
 
 
 def import_selected(client, path, selected_ids):
@@ -129,6 +191,21 @@ def import_selected(client, path, selected_ids):
         raise ValueError("Select at least one local record.")
     response = client.import_deals(selections)
     if not isinstance(response, dict) or not isinstance(response.get("counts"), dict) or not isinstance(response.get("results"), list) or len(response["results"]) != len(selections):
+        raise AssessmentApiError("Import response is incomplete; retry the same selection.")
+    counts = {name: 0 for name in ("imported", "duplicate", "conflicting", "failed")}
+    for index, result in enumerate(response["results"]):
+        if (not isinstance(result, dict) or result.get("index") != index or
+            result.get("legacy_id") != selections[index]["legacy_id"] or
+            result.get("outcome") not in counts):
+            raise AssessmentApiError("Import response is incomplete; retry the same selection.")
+        outcome = result["outcome"]
+        if outcome in {"imported", "duplicate"} and (
+            not isinstance(result.get("deal_id"), str) or not result["deal_id"]
+        ):
+            raise AssessmentApiError("Import response is incomplete; retry the same selection.")
+        counts[outcome] += 1
+    if any(type(response["counts"].get(key)) is not int or response["counts"][key] != value
+           for key, value in counts.items()):
         raise AssessmentApiError("Import response is incomplete; retry the same selection.")
     return response
 

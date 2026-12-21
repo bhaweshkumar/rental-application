@@ -13,9 +13,10 @@ from rental_platform.services.crm_service import (
     update_deal_status,
 )
 from rental_platform.session import mark_profile_mutated
-from rental_platform.services.api_client import AssessmentApiError
+from rental_platform.pages.components.analysis_history import _refresh_history
+from rental_platform.services.api_client import AssessmentApiConflict, AssessmentApiError
 from rental_platform.services.portfolio_sources import (
-    assert_local_write_safe, import_selected, load_portfolio, local_client,
+    assert_local_save_safe, import_selected, load_portfolio, local_client,
 )
 
 DEALS_FILE = "deals.json"
@@ -35,12 +36,16 @@ def show_crm_funnel() -> None:
         st.error(portfolio.backend_error)
     if portfolio.backend_partial:
         st.warning("Backend deal list may be incomplete.")
+    focused = st.session_state.get("crm_focus_id")
+    if focused:
+        st.info(f"Showing deal {focused}.")
+        if st.button("Show all deals", key="crm_clear_focus"):
+            st.session_state.pop("crm_focus_id", None)
+            st.rerun()
     try:
         deals = load_deals_strict(DEALS_FILE)
     except (OSError, ValueError, TypeError, KeyError):
         st.error("Some local deal data could not be read. Repair it before changing local records.")
-        if portfolio.local_error:
-            return
         deals = []
         seen = set()
         for record in portfolio.local_records:
@@ -54,7 +59,16 @@ def show_crm_funnel() -> None:
 
     if portfolio.mappings is not None:
         deals = [deal for deal in deals if deal.id not in portfolio.mappings]
-    writes_available = not (portfolio.mapping_error or portfolio.backend_error or portfolio.local_error)
+    identities_unknown = any(
+        not isinstance(deal.get("deal_data"), dict)
+        or not isinstance(deal["deal_data"].get("id"), str)
+        or not deal["deal_data"]["id"]
+        for deal in portfolio.backend
+    )
+    if identities_unknown or portfolio.backend_partial:
+        st.warning("Some backend identities cannot be verified; local writes are disabled.")
+    writes_available = not (portfolio.mapping_error or portfolio.backend_error or
+                            portfolio.local_error or portfolio.backend_partial or identities_unknown)
     save_available = writes_available
     binding = st.session_state.get("wizard_history_binding")
     if binding and binding.get("profile_object") == id(deal_profile):
@@ -74,7 +88,7 @@ def show_crm_funnel() -> None:
             updated = copy.deepcopy(deal_profile)
             updated.status = status
             try:
-                assert_local_write_safe(client, updated.id)
+                assert_local_save_safe(client, updated.id)
                 save_deal_profile(updated, DEALS_FILE)
             except (AssessmentApiError, OSError, ValueError, TypeError, KeyError):
                 st.error("Could not save the deal. Check the local file and try again.")
@@ -85,9 +99,10 @@ def show_crm_funnel() -> None:
 
     with col_pipeline:
         st.subheader("Saved Pipeline")
-        if not deals:
-            st.info("No saved deals yet.")
-        else:
+        st.caption("Local JSON pipeline")
+        if not deals and not portfolio.local_error:
+            st.info("No local JSON deals to show.")
+        elif deals:
             grouped = group_deals_by_status(deals)
             st.metric("Saved Deals", str(len(deals)))
             metric_columns = st.columns(len(DEAL_STATUSES))
@@ -98,6 +113,8 @@ def show_crm_funnel() -> None:
             for pipeline_status in DEAL_STATUSES:
                 st.subheader(pipeline_status)
                 for d in grouped[pipeline_status]:
+                    if focused and d.id != focused:
+                        continue
                     addr = d.property_details.address or d.id[:8]
                     st.markdown(f"**{addr}**")
                     selected_status = st.selectbox(
@@ -115,7 +132,7 @@ def show_crm_funnel() -> None:
                             disabled=not writes_available,
                         ):
                             try:
-                                assert_local_write_safe(client, d.id)
+                                assert_local_save_safe(client, d.id)
                                 update_deal_status(DEALS_FILE, d.id, selected_status)
                             except (AssessmentApiError, OSError, ValueError, TypeError, KeyError):
                                 st.error("Could not update the status. Check the local file and try again.")
@@ -144,17 +161,43 @@ def show_crm_funnel() -> None:
     st.subheader("Backend deals")
     status_names = {"analysis": "Analysis", "under_contract": "Under Contract",
                     "closed": "Closed", "rejected": "Rejected"}
-    for deal in portfolio.backend:
+    backend_deals = list(portfolio.backend)
+    if focused and all(deal["id"] != focused for deal in backend_deals) and all(deal.id != focused for deal in deals):
+        try:
+            found = client.get(focused)
+            if not isinstance(found, dict) or found.get("id") != focused:
+                raise ValueError
+            backend_deals.append(found)
+        except (AssessmentApiError, OSError, TypeError, ValueError, KeyError):
+            st.error("The requested backend deal is unavailable. Retry or return to all deals.")
+    for deal in backend_deals:
         deal_id = deal["id"]
-        current = status_names.get(deal.get("status"))
+        if focused and deal_id != focused:
+            continue
+        raw_status = deal.get("status")
+        current = status_names.get(raw_status) if isinstance(raw_status, str) else None
         st.markdown(f"**{deal.get('address') or deal_id}** · Backend")
-        if current is None or not isinstance(deal.get("revision"), int):
+        if st.button("Open backend history", key=f"backend_history_{deal_id}"):
+            try:
+                target = st.session_state.get("_navigation_targets", {}).get("analysis")
+                if target is None:
+                    raise ValueError
+                _refresh_history({"id": deal_id})
+                st.session_state.pop("wizard_history_focus_decision_id", None)
+                st.session_state.pop("wizard_history_analysis_choice", None)
+                st.switch_page(target)
+            except (AssessmentApiError, OSError, ValueError, TypeError, KeyError):
+                st.error("Could not open this deal's history. Your draft is unchanged; retry.")
+        if current is None or type(deal.get("revision")) is not int or deal["revision"] < 1:
             st.error("Backend deal status or revision unavailable; reload before changing it.")
             continue
         selected = st.selectbox("Move backend deal to", list(DEAL_STATUSES),
                                 index=list(DEAL_STATUSES).index(current),
                                 key=f"backend_status_{deal_id}")
-        if st.button("Move backend deal", key=f"backend_move_{deal_id}"):
+        if st.button(
+            "Move backend deal", key=f"backend_move_{deal_id}",
+            disabled=selected == current and not st.session_state.get(f"backend_status_pending_{deal_id}"),
+        ):
             pending_key = f"backend_status_pending_{deal_id}"
             pending = st.session_state.get(pending_key)
             if pending is None:
@@ -168,20 +211,50 @@ def show_crm_funnel() -> None:
                     deal_id, {v: k for k, v in status_names.items()}[selected],
                     expected_revision=pending["revision"], operation_id=pending["operation"],
                 )
-                if not isinstance(result, dict) or result.get("id") != deal_id or result.get("status") != {v: k for k, v in status_names.items()}[selected]:
+                if (not isinstance(result, dict) or result.get("id") != deal_id or
+                    result.get("status") != {v: k for k, v in status_names.items()}[selected] or
+                    type(result.get("revision")) is not int or
+                    result["revision"] < pending["revision"] + 1):
                     raise ValueError
+            except AssessmentApiConflict:
+                st.session_state[f"backend_status_conflict_{deal_id}"] = True
+                st.error("The backend revision changed. Reload before trying a new status.")
             except (AssessmentApiError, OSError, ValueError, TypeError, KeyError):
                 st.error("Could not confirm the backend status change. Retry or reload; your draft is unchanged.")
             else:
                 st.session_state.pop(pending_key)
                 st.rerun()
+        if st.session_state.get(f"backend_status_conflict_{deal_id}"):
+            if st.button("Reload backend deal", key=f"backend_reload_{deal_id}"):
+                try:
+                    latest = client.get(deal_id)
+                    if (not isinstance(latest, dict) or latest.get("id") != deal_id
+                        or type(latest.get("revision")) is not int or latest["revision"] < 1):
+                        raise ValueError
+                except (AssessmentApiError, OSError, ValueError, TypeError, KeyError):
+                    st.error("Could not reload the backend deal. Your draft is unchanged.")
+                else:
+                    st.session_state.pop(f"backend_status_pending_{deal_id}", None)
+                    st.session_state.pop(f"backend_status_conflict_{deal_id}", None)
+                    st.rerun()
 
     st.subheader("Import local JSON")
     st.caption("Select records to import. The original file is not changed.")
+    if portfolio.mappings is not None:
+        mapped = [r for r in portfolio.local_records if isinstance(r, dict)
+                  and isinstance(r.get("id"), str) and r["id"] in portfolio.mappings]
+        if mapped:
+            with st.expander("Imported local JSON copies (read-only)"):
+                st.caption("These copies are retained but are not counted as additional deals.")
+                for record in mapped:
+                    mapping = portfolio.mappings[record["id"]]
+                    state = "deleted" if mapping["deleted"] else ("archived" if mapping["archived"] else "active")
+                    st.caption(f"{record['id']} · Backend {mapping['deal_id']} · {state}")
+                    st.json(record, expanded=False)
     ids = [r.get("id") for r in portfolio.local_records if isinstance(r, dict)]
     options = [item for item in ids if isinstance(item, str) and item and ids.count(item) == 1]
     selected_ids = st.multiselect("Local deals to import", options)
-    if st.button("Import selected", disabled=not writes_available or not selected_ids):
+    if st.button("Import selected", disabled=bool(portfolio.backend_error) or not selected_ids):
         try:
             result = import_selected(client, DEALS_FILE, selected_ids)
         except (AssessmentApiError, OSError, ValueError, TypeError, KeyError):

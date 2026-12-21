@@ -28,7 +28,7 @@ TOOL_GUIDE = (
      "Positive rental or other income.", "Allocation percentages can be adjusted.",
      "Estimated annual allocations and monthly sweeps."),
     ("comparison", "Compare properties", "Compare saved properties side by side.",
-     "Saved local properties and a metric to rank.", "The selected properties can be changed.",
+     "Saved local JSON or backend properties and a metric to rank.", "The selected properties can be changed.",
      "A comparison of available estimates; unknown values remain unranked."),
 )
 

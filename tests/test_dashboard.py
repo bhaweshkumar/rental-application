@@ -15,7 +15,8 @@ def test_empty_dashboard_offers_guided_start_and_distinguishes_history(tmp_path,
 
     assert not test.exception
     assert any("Your next step" in item.value for item in test.header)
-    assert any(item.proto.label == "Start an analysis" for item in test.get("page_link"))
+    assert any(button.label == "Start an analysis" and button.proto.type == "primary"
+               for button in test.button)
     assert any("history" in item.value.lower() and "unavailable" in item.value.lower()
                for item in test.warning)
 

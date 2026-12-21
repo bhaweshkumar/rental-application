@@ -5,9 +5,10 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import update
+from sqlalchemy import or_, update
 from sqlmodel import Session, select
 
 from app.auth.dependencies import LocalPrincipal, get_current_user
@@ -408,6 +409,67 @@ def list_legacy_mappings(
         "has_more": has_more,
         "next_offset": end if has_more else None,
         "complete": not has_more,
+    })
+
+
+@router.get("/portfolio")
+def list_portfolio(
+    limit: int = Query(default=100, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    snapshot: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    """List a consistent owner-scoped portfolio, including hidden identities."""
+    owner_id = _deal_owner_id(db, current_user)
+    invalid_mapping = (
+        select(LegacyDealImport.deal_id)
+        .outerjoin(Deal, LegacyDealImport.deal_id == Deal.id)
+        .where(
+            LegacyDealImport.user_id == owner_id,
+            or_(Deal.id.is_(None), Deal.user_id != owner_id),
+        )
+        .limit(1)
+    )
+    if db.exec(invalid_mapping).first() is not None:
+        raise HTTPException(status_code=409, detail="Mapping requires reconciliation")
+    rows = db.exec(
+        select(Deal, LegacyDealImport)
+        .outerjoin(
+            LegacyDealImport,
+            (LegacyDealImport.deal_id == Deal.id) & (LegacyDealImport.user_id == owner_id),
+        )
+        .where(Deal.user_id == owner_id)
+        .order_by(Deal.id)
+    ).yield_per(100)
+    digest = hashlib.sha256()
+    items = []
+    total = 0
+    for deal, mapping in rows:
+        item = jsonable_encoder({
+            **_deal_dict(deal), "deleted": deal.status == DealStatus.deleted,
+            "source": source_metadata(mapping.legacy_id) if mapping else {"kind": "backend"},
+        })
+        encoded = json.dumps(item, sort_keys=True, separators=(",", ":"),
+                             ensure_ascii=False).encode("utf-8")
+        digest.update(encoded)
+        digest.update(b"\n")
+        if offset <= total < offset + limit:
+            items.append(item)
+        total += 1
+    if db.exec(invalid_mapping).first() is not None:
+        raise HTTPException(status_code=409, detail="Mapping requires reconciliation")
+    token = digest.hexdigest()
+    if (offset and snapshot is None) or (snapshot is not None and snapshot != token):
+        raise HTTPException(status_code=409, detail="Portfolio snapshot changed; retry")
+    if offset > total:
+        raise HTTPException(status_code=400, detail="Invalid portfolio offset")
+    end = min(offset + limit, total)
+    has_more = end < total
+    return _envelope({
+        "items": items, "total": total, "offset": offset,
+        "snapshot": token, "has_more": has_more,
+        "next_offset": end if has_more else None, "complete": not has_more,
     })
 
 

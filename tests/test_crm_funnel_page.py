@@ -2,6 +2,7 @@ from streamlit.testing.v1 import AppTest
 
 from rental_platform.models import DealProfile
 from rental_platform.services.crm_service import save_deals
+from tests.portfolio_test_support import PaginatedPortfolioClient
 
 
 def _metrics(app):
@@ -9,7 +10,7 @@ def _metrics(app):
 
 
 def _available_backend(monkeypatch):
-    class Client:
+    class Client(PaginatedPortfolioClient):
         def list(self):
             return []
 

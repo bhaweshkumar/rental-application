@@ -12,14 +12,15 @@ The application is organized into task-oriented navigation groups:
 
 ### Home
 
-- **Home** — Guided entry point, local JSON deal counts, recent local status
-  changes, and a guide to advanced tools. Saved analysis and decision history
-  is not yet available in this view.
+- **Home** — Guided entry point, deal counts by source, recent recorded
+  activity with links to saved history, and a guide to advanced tools.
 
 ### Deals
 
-- **Deal pipeline** — Save and track local JSON deals through the acquisition pipeline.
-- **Compare properties** — Compare available estimates for saved local deals.
+- **Deal pipeline** — Track local JSON and backend deals, and explicitly import
+  selected local records without changing the source file.
+- **Compare properties** — Compare available estimates for saved local and
+  backend deals.
 
 ### Analyze
 
@@ -201,8 +202,10 @@ running as the same operating-system user can read it.
    ```
    The app will open at `http://localhost:8501` in your browser.
 
-The deal pipeline currently stores its records in local JSON. Saved analysis
-and decision history is available in the guided wizard, not yet on Home.
+The deal pipeline identifies local JSON records and backend records separately.
+Saved analyses and decisions are stored in the backend; Home provides links
+to recent history when the backend is available. If import status cannot be
+verified, local writes are disabled rather than risking duplicate records.
 
 ---
 
