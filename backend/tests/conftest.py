@@ -20,8 +20,8 @@ test_engine = create_engine(
     connect_args={"check_same_thread": False, "uri": True},
     poolclass=__import__("sqlalchemy.pool", fromlist=["StaticPool"]).StaticPool,
 )
-SQLModel.metadata.create_all(test_engine)
 app.database.engine = test_engine
+app.database.create_db_and_tables()
 
 # NOW import create_app which will use our patched engine
 from app.main import create_app  # noqa: E402

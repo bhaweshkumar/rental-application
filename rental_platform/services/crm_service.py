@@ -1,8 +1,11 @@
 """CRM persistence service — deal save/load."""
+import copy
 import json
 import os
 import tempfile
+import uuid
 from dataclasses import asdict, dataclass, is_dataclass
+from datetime import datetime, timezone
 from typing import Dict, Iterable, List
 
 from rental_platform.models import (
@@ -66,14 +69,34 @@ def save_deal_profile(
     deal: DealProfile,
     filepath: str,
 ) -> None:
-    existing = load_deals(filepath)
+    existing = _load_records_strict(filepath)
     deal.status = normalize_deal_status(deal.status)
-    matching = next((item for item in existing if item.id == deal.id), None)
+    matching = next((item for item in existing if item.get("id") == deal.id), None)
     if matching is None:
-        existing.append(deal)
+        existing.append(asdict(deal))
     else:
-        existing[existing.index(matching)] = deal
-    save_deals(existing, filepath)
+        updated = _merge_records(matching, asdict(deal))
+        old_details = matching.get("other_details", {})
+        if not isinstance(old_details, dict):
+            raise ValueError("Deal other_details must be an object")
+        old_activity = old_details.get("_rental_activity")
+        if old_activity is not None:
+            updated["other_details"]["_rental_activity"] = copy.deepcopy(old_activity)
+        old_status = matching.get("status", "Analysis")
+        if old_status != deal.status:
+            _append_status_event(updated, old_status, deal.status)
+        existing[existing.index(matching)] = updated
+    _write_records(existing, filepath)
+
+
+def _merge_records(old: dict, new: dict) -> dict:
+    merged = copy.deepcopy(old)
+    for key, value in new.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _merge_records(merged[key], value)
+        else:
+            merged[key] = copy.deepcopy(value)
+    return merged
 
 
 def update_deal_status(
@@ -84,16 +107,40 @@ def update_deal_status(
     if status not in DEAL_STATUSES:
         raise ValueError(f"Invalid deal status: {status}")
 
-    deals = load_deals(filepath)
-    matching = next((deal for deal in deals if deal.id == deal_id), None)
+    deals = _load_records_strict(filepath)
+    matching = next((deal for deal in deals if deal.get("id") == deal_id), None)
     if matching is None:
         raise KeyError(f"Saved deal not found: {deal_id}")
-    matching.status = status
-    save_deals(deals, filepath)
+    old_status = matching.get("status", "Analysis")
+    if old_status == status:
+        return
+    _append_status_event(matching, old_status, status)
+    matching["status"] = status
+    _write_records(deals, filepath)
+
+
+def _append_status_event(record: dict, old_status: str, new_status: str) -> None:
+    details = record.setdefault("other_details", {})
+    if not isinstance(details, dict):
+        raise ValueError("Deal other_details must be an object")
+    activity = details.setdefault("_rental_activity", {"version": 1, "events": []})
+    if not isinstance(activity, dict) or activity.get("version") != 1 or not isinstance(activity.get("events"), list):
+        raise ValueError("Invalid local activity data")
+    activity["events"].append({
+        "id": str(uuid.uuid4()),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "event_type": "status_changed",
+        "old_status": old_status,
+        "new_status": new_status,
+    })
 
 
 def save_deals(deals: List[DealProfile], filepath: str) -> None:
     """Saves a list of DealProfile objects to a JSON file."""
+    _write_records(deals, filepath)
+
+
+def _write_records(records: list, filepath: str) -> None:
     directory = os.path.dirname(os.path.abspath(filepath))
     temp_path = None
     try:
@@ -106,7 +153,7 @@ def save_deals(deals: List[DealProfile], filepath: str) -> None:
             delete=False,
         ) as temp_file:
             temp_path = temp_file.name
-            json.dump(deals, temp_file, cls=DataclassJSONEncoder, indent=4)
+            json.dump(records, temp_file, cls=DataclassJSONEncoder, indent=4)
             temp_file.flush()
             os.fsync(temp_file.fileno())
         os.replace(temp_path, filepath)
@@ -163,6 +210,27 @@ def load_deals(filepath: str) -> List[DealProfile]:
         return deals
     except (FileNotFoundError, json.JSONDecodeError):
         return []
+
+
+def _load_records_strict(filepath: str) -> list[dict]:
+    try:
+        with open(filepath, "r", encoding="utf-8") as source:
+            data = json.load(source)
+    except FileNotFoundError:
+        return []
+    if not isinstance(data, list) or any(not isinstance(item, dict) for item in data):
+        raise ValueError("Deal file must contain a list of objects")
+    ids = [record.get("id") for record in data]
+    if any(not isinstance(deal_id, str) or not deal_id.strip() for deal_id in ids):
+        raise ValueError("Every deal must have a non-empty ID")
+    if len(set(ids)) != len(ids):
+        raise ValueError("Deal IDs must be unique")
+    return data
+
+
+def load_deals_strict(filepath: str) -> List[DealProfile]:
+    """Load deals without treating damaged data as an empty portfolio."""
+    return [_deal_from_record(record) for record in _load_records_strict(filepath)]
 
 
 def import_legacy_deals(

@@ -29,36 +29,46 @@ def main() -> None:
     )
     initialize_session_state()
 
-    st.title("Passive Real Estate Underwriting & Evaluation Engine")
-    st.markdown(
-        "An institutional-grade evaluation of rental property investments, "
-        "removing emotional bias and focusing on the mathematics of the deal."
-    )
-
     pages = {
-        "Overview": [
-            st.Page(show_dashboard, title="Dashboard", icon="\U0001f3e0", default=True),
+        "Home": [
+            st.Page(show_dashboard, title="Home", default=True),
         ],
-        "Deal Analysis": [
-            st.Page(show_deal_verdict_wizard, title="Deal Verdict Wizard", icon="\u2696\ufe0f"),
-            st.Page(show_market_regulatory_intake, title="Market & Regulatory", icon="\U0001f4c8"),
-            st.Page(show_acquisition_rehab_modeler, title="Acquisition & Rehab", icon="\U0001f6e0\ufe0f"),
-            st.Page(show_capital_markets_simulator, title="Capital Markets", icon="\U0001f3e6"),
-            st.Page(show_underwriting_engine, title="Underwriting Engine", icon="\U0001f9ee"),
-            st.Page(show_proforma_generator, title="Proforma & DCF", icon="\U0001f4c4"),
-            st.Page(show_tax_optimizer, title="Tax & Refinance", icon="\U0001f4b0"),
-            st.Page(show_profit_first_allocator, title="Profit Allocation", icon="\U0001f4b8"),
-            st.Page(show_property_comparison, title="Property Comparison", icon="\U0001f4ca"),
+        "Deals": [
+            st.Page(show_crm_funnel, title="Deal pipeline"),
+            st.Page(show_property_comparison, title="Compare properties"),
         ],
-        "Reporting": [
-            st.Page(show_deal_summary_report, title="Deal Summary Report", icon="\U0001f4ca"),
+        "Analyze": [
+            st.Page(show_deal_verdict_wizard, title="Guided analysis"),
         ],
-        "Management": [
-            st.Page(show_crm_funnel, title="Lead Funnel (CRM)", icon="\U0001f4e7"),
-            st.Page(show_settings_page, title="Settings & Integrations", icon="\u2699\ufe0f"),
+        "Advanced tools": [
+            st.Page(show_market_regulatory_intake, title="Market & regulatory"),
+            st.Page(show_acquisition_rehab_modeler, title="Acquisition & rehab"),
+            st.Page(show_capital_markets_simulator, title="Capital markets"),
+            st.Page(show_underwriting_engine, title="Underwriting"),
+            st.Page(show_proforma_generator, title="Proforma & DCF"),
+            st.Page(show_tax_optimizer, title="Tax & refinance"),
+            st.Page(show_profit_first_allocator, title="Profit allocation"),
+        ],
+        "Reports": [
+            st.Page(show_deal_summary_report, title="Deal summary"),
+        ],
+        "Settings": [
+            st.Page(show_settings_page, title="Settings & integrations"),
         ],
     }
 
+    st.session_state["_navigation_targets"] = {
+        "analysis": pages["Analyze"][0],
+        "deals": pages["Deals"][0],
+        "comparison": pages["Deals"][1],
+        "market": pages["Advanced tools"][0],
+        "rehab": pages["Advanced tools"][1],
+        "finance": pages["Advanced tools"][2],
+        "underwriting": pages["Advanced tools"][3],
+        "proforma": pages["Advanced tools"][4],
+        "tax": pages["Advanced tools"][5],
+        "profit": pages["Advanced tools"][6],
+    }
     pg = st.navigation(pages)
     pg.run()
 

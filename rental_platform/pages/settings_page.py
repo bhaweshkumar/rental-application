@@ -8,7 +8,11 @@ SETTINGS_FILE = "settings.json"
 
 def show_settings_page() -> None:
     st.header("Settings & Integrations")
-    st.markdown("Configure application defaults and third-party integrations.")
+    st.markdown("Review and save the available deal-default settings.")
+    st.info(
+        "These settings are stored locally but are not currently applied to deal analyses. "
+        "Adjust assumptions in each analysis or tool."
+    )
 
     settings = load_settings(SETTINGS_FILE)
 

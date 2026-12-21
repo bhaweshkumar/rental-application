@@ -1,6 +1,7 @@
 """Capital Markets Simulator page."""
 import streamlit as st
 
+from rental_platform.pages.components.tool_guidance import render_tool_guidance
 from rental_platform.services.financing_service import calculate_loan_details, calculate_monthly_payment
 from rental_platform.services.verdict_service import refresh_deal_calculations
 from rental_platform.session import mark_profile_mutated
@@ -14,19 +15,20 @@ def _confirm_closing_costs() -> None:
 
 
 def show_capital_markets_simulator() -> None:
-    st.header("Step 3: Capital Markets Simulator")
+    st.header("Capital Markets Simulator")
+    render_tool_guidance(st, "finance")
     st.markdown(
         "Model the financing structure of your deal. "
         "This drives your mortgage payment, cash-to-close, and DSCR."
     )
-    st.caption("Changes save automatically and refresh the shared deal state.")
+    st.caption("Changes update the current deal in this session.")
 
     deal_profile = st.session_state["deal_profile"]
     cap = deal_profile.capital_markets_details
     acq = deal_profile.acquisition_details
 
     if acq.purchase_price is None or acq.purchase_price <= 0:
-        st.warning("Financing is unavailable. Please set a purchase price in Step 1 first.")
+        st.warning("Financing is unavailable. Enter a positive purchase price first.")
         return
 
     purchase_price = float(acq.purchase_price)
@@ -75,4 +77,4 @@ def show_capital_markets_simulator() -> None:
     mark_profile_mutated()
 
     st.success("Capital Markets model updated.")
-    st.info("Next, proceed to **Underwriting Engine** to score the deal.")
+    st.info("Optional next step: use **Underwriting** to evaluate the deal.")

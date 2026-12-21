@@ -10,6 +10,8 @@ if TYPE_CHECKING:
     from .user import User
     from .deal_verdict import DealVerdict
     from .report import Report
+    from .analysis_snapshot import AnalysisSnapshot
+    from .activity_event import ActivityEvent
 
 
 class DealStatus(str, Enum):
@@ -55,3 +57,7 @@ class Deal(SQLModel, table=True):
     user: Optional["User"] = Relationship(back_populates="deals")
     verdicts: list["DealVerdict"] = Relationship(back_populates="deal")
     reports: list["Report"] = Relationship(back_populates="deal")
+    analysis_snapshots: list["AnalysisSnapshot"] = Relationship(
+        back_populates="deal"
+    )
+    activity_events: list["ActivityEvent"] = Relationship(back_populates="deal")

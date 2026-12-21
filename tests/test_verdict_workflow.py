@@ -893,6 +893,7 @@ def test_valid_purchase_renders_zero_metrics_as_numbers(monkeypatch, ltv_pct, ca
     deal.acquisition_details.purchase_price = 250000
     deal.capital_markets_details.ltv_pct = ltv_pct
     deal.capital_markets_details.closing_costs_pct = 0
+    deal.verdict_inputs.rent_ready_repairs = 0
     summary = [MagicMock() for _ in range(5)]
     preview = [MagicMock() for _ in range(4)]
     streamlit.columns.side_effect = [summary, [MagicMock() for _ in range(3)], preview]

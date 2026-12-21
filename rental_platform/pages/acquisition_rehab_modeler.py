@@ -1,6 +1,7 @@
 """Acquisition & Rehab Modeler page."""
 import streamlit as st
 
+from rental_platform.pages.components.tool_guidance import render_tool_guidance
 from rental_platform.constants import REHAB_COSTS_PER_SQFT
 from rental_platform.services.rehab_service import calculate_rehab_costs
 from rental_platform.services.brrrr_service import calculate_brrrr_metrics
@@ -16,12 +17,13 @@ def _format_metric(value: float | None) -> str:
 
 
 def show_acquisition_rehab_modeler() -> None:
-    st.header("Step 2: Acquisition & Rehab Modeler")
+    st.header("Acquisition & Rehab Modeler")
+    render_tool_guidance(st, "rehab")
     st.markdown(
         "Model the full cost of acquiring and improving the property. "
         "This includes the purchase price, rehab costs, and contingency buffer."
     )
-    st.caption("Changes save automatically and refresh the shared deal state.")
+    st.caption("Changes update the current deal in this session.")
 
     deal_profile = st.session_state["deal_profile"]
     acq = deal_profile.acquisition_details
@@ -129,4 +131,4 @@ def show_acquisition_rehab_modeler() -> None:
 
     if rehab_costs is not None:
         st.success("Acquisition & Rehab model updated.")
-    st.info("Next, proceed to **Capital Markets** to model your financing.")
+    st.info("Optional next step: use **Capital Markets** to model your financing.")

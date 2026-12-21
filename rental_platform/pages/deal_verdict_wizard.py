@@ -15,7 +15,11 @@ from typing import Callable, Dict, Optional
 import streamlit as st
 
 from rental_platform.constants import ASSET_TYPE_OPTIONS, US_STATES
-from rental_platform.pages.components.verdict_summary import render_verdict_summary
+from rental_platform.pages.components.verdict_summary import (
+    cash_required_is_available,
+    render_verdict_summary,
+)
+from rental_platform.pages.components.analysis_history import render_analysis_history
 from rental_platform.services.verdict_service import (
     get_missing_fields_for_step,
     refresh_deal_calculations,
@@ -28,7 +32,7 @@ from rental_platform.session import (
     reset_deal,
     should_reseed_wizard_drafts,
 )
-from rental_platform.utils import coerce_float, coerce_int, get_safe_index
+from rental_platform.utils import coerce_float, coerce_int
 
 # ── wizard configuration ─────────────────────────────────────────────────
 WIZARD_STEPS = [
@@ -373,11 +377,9 @@ def _save_step(step_key: str, deal_profile, *, go_next: bool) -> bool:
 # trigger on_change with an incorrect 0 and corrupt the profile.
 
 def _draft_select(label: str, field_name: str, options, *, help_text: Optional[str] = None) -> None:
-    current_value = st.session_state.get(draft_key(field_name), options[0] if options else "")
     st.selectbox(
         label,
         options=options,
-        index=get_safe_index(options, current_value),
         key=draft_key(field_name),
         help=help_text,
         on_change=_on_field_change,
@@ -389,7 +391,6 @@ def _draft_text(label: str, field_name: str) -> None:
     dk = draft_key(field_name)
     st.text_input(
         label,
-        value=st.session_state.get(dk, ""),
         key=dk,
         on_change=_on_field_change,
         args=(field_name,),
@@ -409,7 +410,6 @@ def _draft_number_input(
     kwargs = {
         "label": label,
         "min_value": minimum,
-        "value": st.session_state.get(dk, minimum),
         "step": step,
         "key": dk,
         "help": help_text,
@@ -435,7 +435,6 @@ def _draft_slider(
         label,
         min_value=minimum,
         max_value=maximum,
-        value=st.session_state.get(dk, minimum),
         step=step,
         key=dk,
         help=help_text,
@@ -501,11 +500,13 @@ def _render_live_verdict_preview(deal_profile) -> None:
     preview_cols[1].metric("DSCR", dscr)
     cash_required = (
         f"${outputs.total_cash_required:,.0f}"
-        if outputs.total_cash_required is not None else "Unavailable"
+        if cash_required_is_available(deal_profile) else "Unavailable"
     )
     cap_rate = f"{outputs.cap_rate:.2f}%" if outputs.cap_rate is not None else "Unavailable"
     preview_cols[2].metric("Cash Required", cash_required)
     preview_cols[3].metric("Cap Rate", cap_rate)
+    if deal_profile.verdict_inputs.rent_ready_repairs is None:
+        st.caption("Enter one-time rent-ready repairs to calculate cash required.")
 
     if outputs.verdict_reasons:
         st.caption(" | ".join(outputs.verdict_reasons))
@@ -622,6 +623,7 @@ def _render_verdict_step(deal_profile) -> None:
 
     _render_missing_inputs_summary(draft_deal)
     render_verdict_summary(draft_deal, title="Passive Rental Verdict")
+    render_analysis_history(draft_deal)
 
     action_col1, action_col2 = st.columns(2)
     with action_col1:
@@ -630,6 +632,19 @@ def _render_verdict_step(deal_profile) -> None:
             st.rerun()
     with action_col2:
         if st.button("Start Over", use_container_width=True):
+            if st.session_state.get("wizard_history_pending_save") or st.session_state.get("wizard_history_pending_decision"):
+                st.warning("Resolve the pending save or decision before starting over.")
+            else:
+                st.session_state["wizard_confirm_start_over"] = True
+
+    if st.session_state.get("wizard_confirm_start_over"):
+        st.warning("Starting over will discard the current deal and its unsaved changes.")
+        keep_col, discard_col = st.columns(2)
+        if keep_col.button("Keep current deal", key="wizard_keep_current"):
+            st.session_state.pop("wizard_confirm_start_over", None)
+            st.rerun()
+        if discard_col.button("Discard and start over", key="wizard_confirm_discard"):
+            st.session_state.pop("wizard_confirm_start_over", None)
             reset_deal()
             st.rerun()
 

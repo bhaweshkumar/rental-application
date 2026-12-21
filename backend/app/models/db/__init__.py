@@ -3,8 +3,12 @@ from .user import User
 from .auth_provider import AuthProvider, ProviderType
 from .deal import Deal, DealStatus
 from .deal_verdict import DealVerdict
+from .analysis_snapshot import AnalysisSnapshot
+from .activity_event import ActivityEvent, ActivityEventType
 from .report import Report
 from .refresh_token import RefreshToken
+from .wizard_create_operation import WizardCreateOperation
+from .legacy_import import LegacyDealImport, LegacyEventImport
 
 __all__ = [
     "User",
@@ -13,6 +17,12 @@ __all__ = [
     "Deal",
     "DealStatus",
     "DealVerdict",
+    "AnalysisSnapshot",
+    "ActivityEvent",
+    "ActivityEventType",
     "Report",
     "RefreshToken",
+    "WizardCreateOperation",
+    "LegacyDealImport",
+    "LegacyEventImport",
 ]

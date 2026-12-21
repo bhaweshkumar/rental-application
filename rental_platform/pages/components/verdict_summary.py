@@ -3,6 +3,14 @@ import streamlit as st
 from rental_platform.services.verdict_service import refresh_deal_calculations
 
 
+def cash_required_is_available(deal_profile) -> bool:
+    return (
+        deal_profile.verdict_outputs.total_cash_required is not None
+        and deal_profile.verdict_inputs.rent_ready_repairs is not None
+        and deal_profile.capital_markets_details.closing_costs is not None
+    )
+
+
 def render_verdict_summary(deal_profile, *, title: str = "Deal Verdict") -> None:
     """Renders the guided verdict report for a single property."""
     refresh_deal_calculations(deal_profile)
@@ -27,14 +35,17 @@ def render_verdict_summary(deal_profile, *, title: str = "Deal Verdict") -> None
     metrics[2].metric("Cap Rate", cap_rate)
     cash_on_cash = (
         f"{outputs.cash_on_cash_return:.2f}%"
-        if outputs.cash_on_cash_return is not None else "Unavailable"
+        if outputs.cash_on_cash_return is not None and cash_required_is_available(deal_profile)
+        else "Unavailable"
     )
     cash_required = (
         f"${outputs.total_cash_required:,.0f}"
-        if outputs.total_cash_required is not None else "Unavailable"
+        if cash_required_is_available(deal_profile) else "Unavailable"
     )
     metrics[3].metric("Cash-on-Cash", cash_on_cash)
     metrics[4].metric("Cash Required", cash_required)
+    if deal_profile.verdict_inputs.rent_ready_repairs is None:
+        st.caption("Enter one-time rent-ready repairs to calculate cash required and cash-on-cash.")
 
     st.markdown("##### Why This Verdict")
     for reason in outputs.verdict_reasons:

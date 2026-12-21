@@ -1,9 +1,14 @@
-"""DealRepository — data access for the Deal model."""
-from typing import Optional, Sequence
+"""DealRepository — owner-scoped deal and history data access."""
+import uuid
 from datetime import datetime, timezone
+from typing import Optional, Sequence
 
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from app.models.db.activity_event import ActivityEvent, ActivityEventType
+from app.models.db.analysis_snapshot import AnalysisSnapshot
 from app.models.db.deal import Deal, DealStatus
 from app.models.db.deal_verdict import DealVerdict
 from .base import BaseRepository
@@ -19,8 +24,528 @@ class RevisionConflictError(Exception):
         self.current_revision = current_revision
 
 
+class IdempotencyConflictError(ValueError):
+    """Raised when an operation ID is reused for different content."""
+
+    status_code = 409
+
+
 class DealRepository(BaseRepository[Deal]):
     model = Deal
+    _activity_namespace = uuid.UUID("61dd57dc-a260-4290-9db0-5fa43e4bda76")
+
+    @staticmethod
+    def _utc_now() -> datetime:
+        return datetime.now(timezone.utc)
+
+    @staticmethod
+    def _validate_snapshot_payload(payload: dict) -> None:
+        required_fields = {
+            "schema_version",
+            "inputs",
+            "assumptions",
+            "results",
+            "availability",
+            "warnings",
+            "missing_fields",
+        }
+        if not isinstance(payload, dict) or not required_fields.issubset(payload):
+            raise ValueError("Snapshot payload must contain all versioned analysis fields")
+        if payload["schema_version"] != 1:
+            raise ValueError("Unsupported analysis snapshot schema version")
+        if not all(
+            isinstance(payload[field], dict)
+            for field in ("inputs", "assumptions", "results", "availability")
+        ):
+            raise ValueError("Snapshot inputs, assumptions, results, and availability must be objects")
+        if not isinstance(payload["warnings"], list) or not isinstance(
+            payload["missing_fields"], list
+        ):
+            raise ValueError("Snapshot warnings and missing_fields must be lists")
+
+    @staticmethod
+    def _assert_deal_revision(
+        db: Session,
+        *,
+        deal_id: str,
+        user_id: str,
+        expected_revision: int,
+    ) -> None:
+        """Check ownership and revision with a conditional write, not a read-only check."""
+        result = db.execute(
+            update(Deal)
+            .where(
+                Deal.id == deal_id,
+                Deal.user_id == user_id,
+                Deal.status != DealStatus.deleted,
+                Deal.revision == expected_revision,
+            )
+            .values(revision=Deal.revision)
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount == 1:
+            return
+
+        current_revision = db.execute(
+            select(Deal.revision).where(
+                Deal.id == deal_id,
+                Deal.user_id == user_id,
+                Deal.status != DealStatus.deleted,
+            )
+        ).scalar_one_or_none()
+        if current_revision is None:
+            raise ValueError("Deal not found")
+        raise RevisionConflictError(deal_id, expected_revision, current_revision)
+
+    @classmethod
+    def _activity_id(cls, event_type: ActivityEventType, source_record_id: str) -> str:
+        return str(
+            uuid.uuid5(cls._activity_namespace, f"{event_type.value}:{source_record_id}")
+        )
+
+    def _insert_activity_event(
+        self,
+        db: Session,
+        *,
+        deal_id: str,
+        event_type: ActivityEventType,
+        source_record_id: Optional[str],
+        old_status: Optional[str] = None,
+        new_status: Optional[str] = None,
+        event_id: Optional[str] = None,
+        expected_revision: Optional[int] = None,
+    ) -> ActivityEvent:
+        event = ActivityEvent(
+            id=event_id
+            or self._activity_id(event_type, source_record_id or str(uuid.uuid4())),
+            deal_id=deal_id,
+            created_at=self._utc_now(),
+            event_type=event_type,
+            source_record_id=source_record_id,
+            old_status=old_status,
+            new_status=new_status,
+            expected_revision=expected_revision,
+        )
+        db.add(event)
+        db.flush()
+        return event
+
+    def save_analysis_snapshot(
+        self,
+        db: Session,
+        *,
+        deal_id: str,
+        user_id: str,
+        expected_revision: int,
+        payload: dict,
+        snapshot_id: Optional[str] = None,
+    ) -> AnalysisSnapshot:
+        """Save atomically, recovering an identical concurrent operation."""
+        operation_id = snapshot_id or str(uuid.uuid4())
+        arguments = dict(
+            deal_id=deal_id, user_id=user_id,
+            expected_revision=expected_revision, payload=payload,
+            snapshot_id=operation_id,
+        )
+        try:
+            return self._save_analysis_snapshot(db, **arguments)
+        except IntegrityError:
+            # The nested transaction has rolled back. Reload the winner
+            # without rolling back unrelated work in the caller's transaction.
+            if db.get(AnalysisSnapshot, operation_id, populate_existing=True) is None:
+                raise
+            # Reuse the normal ownership and exact-content validation.
+            return self._save_analysis_snapshot(db, **arguments)
+
+    def _save_analysis_snapshot(
+        self,
+        db: Session,
+        *,
+        deal_id: str,
+        user_id: str,
+        expected_revision: int,
+        payload: dict,
+        snapshot_id: Optional[str] = None,
+    ) -> AnalysisSnapshot:
+        """Atomically save an immutable analysis and its activity event.
+
+        The caller owns the outer transaction and commit. ``snapshot_id`` is
+        the stable operation ID; retries with identical content return the
+        existing record without adding a second event.
+        """
+        self._validate_snapshot_payload(payload)
+        operation_id = snapshot_id or str(uuid.uuid4())
+        existing = db.get(AnalysisSnapshot, operation_id, populate_existing=True)
+        if existing is not None:
+            owned_deal = self.get_by_id_for_user(
+                db, deal_id=existing.deal_id, user_id=user_id
+            )
+            if (
+                owned_deal is None
+                or existing.deal_id != deal_id
+                or existing.assessment_revision != expected_revision
+                or existing.payload != payload
+            ):
+                raise IdempotencyConflictError("Idempotency key conflicts with an existing snapshot")
+            return existing
+
+        with db.begin_nested():
+            self._assert_deal_revision(
+                db,
+                deal_id=deal_id,
+                user_id=user_id,
+                expected_revision=expected_revision,
+            )
+            snapshot = AnalysisSnapshot(
+                id=operation_id,
+                deal_id=deal_id,
+                assessment_revision=expected_revision,
+                created_at=self._utc_now(),
+                payload=payload,
+            )
+            db.add(snapshot)
+            db.flush()
+            self._insert_activity_event(
+                db,
+                deal_id=deal_id,
+                event_type=ActivityEventType.analysis_saved,
+                source_record_id=snapshot.id,
+            )
+            db.flush()
+        return snapshot
+
+    def get_analysis_snapshot(
+        self,
+        db: Session,
+        *,
+        deal_id: str,
+        user_id: str,
+        snapshot_id: str,
+    ) -> Optional[AnalysisSnapshot]:
+        stmt = (
+            select(AnalysisSnapshot)
+            .join(Deal, AnalysisSnapshot.deal_id == Deal.id)
+            .where(
+                AnalysisSnapshot.id == snapshot_id,
+                AnalysisSnapshot.deal_id == deal_id,
+                Deal.user_id == user_id,
+            )
+        )
+        return db.exec(stmt).first()
+
+    def list_analysis_snapshots(
+        self,
+        db: Session,
+        *,
+        deal_id: str,
+        user_id: str,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> Sequence[AnalysisSnapshot]:
+        stmt = (
+            select(AnalysisSnapshot)
+            .join(Deal, AnalysisSnapshot.deal_id == Deal.id)
+            .where(AnalysisSnapshot.deal_id == deal_id, Deal.user_id == user_id)
+            .order_by(
+                AnalysisSnapshot.created_at.desc(),
+                AnalysisSnapshot.id.desc(),
+            )
+            .offset(offset)
+            .limit(limit)
+        )
+        return db.exec(stmt).all()
+
+    def record_decision_with_activity(
+        self,
+        db: Session,
+        *,
+        deal_id: str,
+        user_id: str,
+        expected_revision: int,
+        analysis_snapshot_id: str,
+        decision_type: str,
+        verdict_status: str,
+        snapshot_payload: dict,
+        missing_fields: list[str],
+        metrics: dict,
+        decision_id: Optional[str] = None,
+        allow_historical: bool = False,
+    ) -> DealVerdict:
+        """Record atomically, recovering an identical concurrent operation."""
+        operation_id = decision_id or str(uuid.uuid4())
+        arguments = dict(
+            deal_id=deal_id, user_id=user_id,
+            expected_revision=expected_revision,
+            analysis_snapshot_id=analysis_snapshot_id,
+            decision_type=decision_type, verdict_status=verdict_status,
+            snapshot_payload=snapshot_payload, missing_fields=missing_fields,
+            metrics=metrics, decision_id=operation_id, allow_historical=allow_historical,
+        )
+        try:
+            return self._record_decision_with_activity(db, **arguments)
+        except IntegrityError:
+            if db.get(DealVerdict, operation_id, populate_existing=True) is None:
+                raise
+            return self._record_decision_with_activity(db, **arguments)
+
+    def _record_decision_with_activity(
+        self,
+        db: Session,
+        *,
+        deal_id: str,
+        user_id: str,
+        expected_revision: int,
+        analysis_snapshot_id: str,
+        decision_type: str,
+        verdict_status: str,
+        snapshot_payload: dict,
+        missing_fields: list[str],
+        metrics: dict,
+        decision_id: Optional[str] = None,
+        allow_historical: bool = False,
+    ) -> DealVerdict:
+        """Atomically create a decision linked to its same-deal analysis."""
+        operation_id = decision_id or str(uuid.uuid4())
+        existing = db.get(DealVerdict, operation_id, populate_existing=True)
+        if existing is not None:
+            metric_default = None if allow_historical else 0.0
+            expected_metrics = {
+                "monthly_cash_flow": metrics.get("monthly_cash_flow", metric_default),
+                "dscr": metrics.get("dscr", metric_default),
+                "cap_rate": metrics.get("cap_rate", metric_default),
+                "cash_on_cash_return": metrics.get("cash_on_cash_return", metric_default),
+                "total_cash_required": metrics.get("total_cash_required", metric_default),
+                "noi": metrics.get("noi", metric_default),
+            }
+            if (
+                existing.deal_id != deal_id
+                or existing.analysis_snapshot_id != analysis_snapshot_id
+                or (
+                    not allow_historical
+                    and existing.assessment_revision != expected_revision
+                )
+                or existing.decision_type != decision_type
+                or existing.verdict_status != verdict_status
+                or existing.snapshot_payload != snapshot_payload
+                or existing.missing_fields != missing_fields
+                or any(
+                    getattr(existing, field) != value
+                    for field, value in expected_metrics.items()
+                )
+            ):
+                raise IdempotencyConflictError("Idempotency key conflicts with an existing decision")
+            if self.get_by_id_for_user(db, deal_id=deal_id, user_id=user_id) is None:
+                raise ValueError("Deal not found")
+            return existing
+
+        with db.begin_nested():
+            self._assert_deal_revision(
+                db,
+                deal_id=deal_id,
+                user_id=user_id,
+                expected_revision=expected_revision,
+            )
+            analysis = self.get_analysis_snapshot(
+                db,
+                deal_id=deal_id,
+                user_id=user_id,
+                snapshot_id=analysis_snapshot_id,
+            )
+            if analysis is None:
+                raise ValueError("Analysis snapshot not found for this deal")
+            if not allow_historical and analysis.assessment_revision != expected_revision:
+                raise RevisionConflictError(
+                    deal_id,
+                    expected_revision,
+                    analysis.assessment_revision,
+                )
+
+            metric_default = None if allow_historical else 0.0
+            decision = DealVerdict(
+                id=operation_id,
+                deal_id=deal_id,
+                analysis_snapshot_id=analysis.id,
+                outdated=analysis.assessment_revision != expected_revision,
+                verdict_status=verdict_status,
+                decision_type=decision_type,
+                assessment_revision=analysis.assessment_revision,
+                snapshot_payload=snapshot_payload,
+                missing_fields=missing_fields,
+                monthly_cash_flow=metrics.get("monthly_cash_flow", metric_default),
+                dscr=metrics.get("dscr", metric_default),
+                cap_rate=metrics.get("cap_rate", metric_default),
+                cash_on_cash_return=metrics.get("cash_on_cash_return", metric_default),
+                total_cash_required=metrics.get("total_cash_required", metric_default),
+                noi=metrics.get("noi", metric_default),
+                computed_at=self._utc_now(),
+            )
+            db.add(decision)
+            db.flush()
+            self._insert_activity_event(
+                db,
+                deal_id=deal_id,
+                event_type=ActivityEventType.decision_recorded,
+                source_record_id=decision.id,
+            )
+            db.flush()
+        return decision
+
+    def change_status_with_activity(
+        self,
+        db: Session,
+        *,
+        deal_id: str,
+        user_id: str,
+        expected_revision: int,
+        new_status: DealStatus,
+        operation_id: str,
+    ) -> Deal:
+        """Compare-and-swap a deal status and append its activity atomically."""
+        existing = self._get_status_operation(
+            db, deal_id=deal_id, user_id=user_id,
+            new_status=new_status, operation_id=operation_id,
+            expected_revision=expected_revision,
+        )
+        if existing is not None:
+            return existing
+
+        try:
+            return self._change_status_with_activity(
+                db, deal_id=deal_id, user_id=user_id,
+                expected_revision=expected_revision, new_status=new_status,
+                operation_id=operation_id,
+            )
+        except (RevisionConflictError, IntegrityError):
+            # The first lookup can miss an in-flight operation. Once the
+            # failed attempt's savepoint has rolled back, reload the winner;
+            # only the exact same operation may turn a conflict into success.
+            existing = self._get_status_operation(
+                db, deal_id=deal_id, user_id=user_id,
+                new_status=new_status, operation_id=operation_id,
+                expected_revision=expected_revision,
+            )
+            if existing is not None:
+                return existing
+            raise
+
+    def _get_status_operation(
+        self, db: Session, *, deal_id: str, user_id: str,
+        new_status: DealStatus, operation_id: str, expected_revision: int,
+    ) -> Optional[Deal]:
+        existing_event = db.get(ActivityEvent, operation_id, populate_existing=True)
+        if existing_event is None:
+            return None
+        if (
+            existing_event.deal_id != deal_id
+            or existing_event.event_type != ActivityEventType.status_changed
+            or existing_event.source_record_id != operation_id
+            or existing_event.new_status != DealStatus(new_status).value
+            or existing_event.expected_revision != expected_revision
+        ):
+            raise IdempotencyConflictError(
+                "Idempotency key conflicts with an existing status change"
+            )
+        existing_deal = db.exec(
+            select(Deal).where(
+                Deal.id == deal_id, Deal.user_id == user_id,
+                Deal.status != DealStatus.deleted,
+            ).execution_options(populate_existing=True)
+        ).first()
+        if existing_deal is None:
+            raise ValueError("Deal not found")
+        return existing_deal
+
+    def _change_status_with_activity(
+        self, db: Session, *, deal_id: str, user_id: str,
+        expected_revision: int, new_status: DealStatus, operation_id: str,
+    ) -> Deal:
+        with db.begin_nested():
+            # Acquire the conditional write lock before reading status. This
+            # also avoids a SQLite read-to-write snapshot upgrade race.
+            self._assert_deal_revision(
+                db, deal_id=deal_id, user_id=user_id,
+                expected_revision=expected_revision,
+            )
+            current = db.exec(
+                select(Deal.status, Deal.revision).where(
+                    Deal.id == deal_id,
+                    Deal.user_id == user_id,
+                    Deal.status != DealStatus.deleted,
+                )
+            ).first()
+            if current is None:
+                raise ValueError("Deal not found")
+            old_status, current_revision = current
+            if current_revision != expected_revision:
+                raise RevisionConflictError(deal_id, expected_revision, current_revision)
+            status = DealStatus(new_status)
+            result = db.execute(
+                update(Deal)
+                .where(
+                    Deal.id == deal_id,
+                    Deal.user_id == user_id,
+                    Deal.revision == expected_revision,
+                    Deal.status == old_status,
+                )
+                .values(
+                    status=status,
+                    revision=Deal.revision + 1,
+                    updated_at=self._utc_now(),
+                )
+                .execution_options(synchronize_session=False)
+            )
+            if result.rowcount != 1:
+                revision = db.execute(
+                    select(Deal.revision).where(
+                        Deal.id == deal_id,
+                        Deal.user_id == user_id,
+                        Deal.status != DealStatus.deleted,
+                    )
+                ).scalar_one_or_none()
+                if revision is None:
+                    raise ValueError("Deal not found")
+                raise RevisionConflictError(deal_id, expected_revision, revision)
+
+            self._insert_activity_event(
+                db,
+                deal_id=deal_id,
+                event_type=ActivityEventType.status_changed,
+                source_record_id=operation_id,
+                event_id=operation_id,
+                old_status=old_status.value,
+                new_status=status.value,
+                expected_revision=expected_revision,
+            )
+            db.flush()
+
+        db.expire_all()
+        updated = self.get_by_id_for_user(db, deal_id=deal_id, user_id=user_id)
+        if updated is None:
+            raise ValueError("Deal not found")
+        return updated
+
+    def list_activity_events(
+        self,
+        db: Session,
+        *,
+        user_id: str,
+        deal_id: Optional[str] = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> Sequence[ActivityEvent]:
+        stmt = (
+            select(ActivityEvent)
+            .join(Deal, ActivityEvent.deal_id == Deal.id)
+            .where(Deal.user_id == user_id)
+        )
+        if deal_id is not None:
+            stmt = stmt.where(ActivityEvent.deal_id == deal_id)
+        stmt = (
+            stmt.order_by(ActivityEvent.created_at.desc(), ActivityEvent.id.desc())
+            .offset(offset)
+            .limit(limit)
+        )
+        return db.exec(stmt).all()
 
     def list_by_user_id(
         self,
@@ -92,26 +617,56 @@ class DealRepository(BaseRepository[Deal]):
         expected_revision: int,
         updates: dict,
     ) -> Deal:
-        deal = self.get_by_id_for_user(db, deal_id=deal_id, user_id=user_id)
-        if deal is None:
-            raise ValueError("Deal not found")
-        if deal.revision != expected_revision:
-            raise RevisionConflictError(deal.id, expected_revision, deal.revision)
-
         updates = dict(updates)
-        updates["revision"] = deal.revision + 1
-        updates["updated_at"] = datetime.utcnow()
-        updated = self.update(db, db_obj=deal, updates=updates)
-
-        snapshot_stmt = (
-            select(DealVerdict)
-            .where(DealVerdict.deal_id == deal.id)
-        )
-        for snapshot in db.exec(snapshot_stmt).all():
-            snapshot.outdated = True
-        db.add_all(db.exec(snapshot_stmt).all())
+        if {"id", "user_id", "revision"}.intersection(updates):
+            raise ValueError("Deal identity and revision fields cannot be updated directly")
+        updates.pop("updated_at", None)
+        # A conditional UPDATE is the compare-and-swap boundary. Revision is
+        # calculated by the database so two sessions cannot both win.
+        with db.begin_nested():
+            values = dict(updates)
+            values.update(
+                revision=Deal.revision + 1,
+                updated_at=self._utc_now(),
+            )
+            result = db.execute(
+                update(Deal)
+                .where(
+                    Deal.id == deal_id,
+                    Deal.user_id == user_id,
+                    Deal.status != DealStatus.deleted,
+                    Deal.revision == expected_revision,
+                )
+                .values(**values)
+                .execution_options(synchronize_session=False)
+            )
+            if result.rowcount != 1:
+                current_revision = db.execute(
+                    select(Deal.revision).where(
+                        Deal.id == deal_id,
+                        Deal.user_id == user_id,
+                        Deal.status != DealStatus.deleted,
+                    )
+                ).scalar_one_or_none()
+                if current_revision is None:
+                    raise ValueError("Deal not found")
+                raise RevisionConflictError(
+                    deal_id,
+                    expected_revision,
+                    current_revision,
+                )
+            db.execute(
+                update(DealVerdict)
+                .where(DealVerdict.deal_id == deal_id)
+                .values(outdated=True)
+                .execution_options(synchronize_session=False)
+            )
+            db.flush()
         db.commit()
-        db.refresh(updated)
+        db.expire_all()
+        updated = db.get(Deal, deal_id)
+        if updated is None or updated.user_id != user_id:
+            raise ValueError("Deal not found")
         return updated
 
     def archive(self, db: Session, *, db_obj: Deal) -> Deal:

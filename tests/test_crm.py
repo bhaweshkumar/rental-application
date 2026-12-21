@@ -1,6 +1,9 @@
 import json
+from datetime import datetime
+from uuid import UUID
 
 import pytest
+from rental_platform.services import crm_service
 from rental_platform.services.crm_service import (
     DEAL_STATUSES,
     group_deals_by_status,
@@ -188,3 +191,84 @@ def test_save_deals_preserves_existing_file_when_serialization_fails(
         save_deals([DealProfile(id="new")], str(filepath))
 
     assert filepath.read_bytes() == before
+
+
+def test_status_change_records_event_and_preserves_unknown_fields(tmp_path):
+    filepath = tmp_path / "deals.json"
+    record = {
+        "id": "deal-1",
+        "status": "Analysis",
+        "property_details": {"address": "123 Main St"},
+        "unknown": {"keep": 0},
+        "other_details": {"note": "keep"},
+    }
+    filepath.write_text(json.dumps([record]), encoding="utf-8")
+
+    update_deal_status(str(filepath), "deal-1", "Closed")
+
+    result = json.loads(filepath.read_text(encoding="utf-8"))
+    assert result[0]["status"] == "Closed"
+    assert result[0]["unknown"] == {"keep": 0}
+    assert result[0]["other_details"]["note"] == "keep"
+    activity = result[0]["other_details"]["_rental_activity"]
+    assert activity["version"] == 1
+    event = activity["events"][0]
+    UUID(event["id"])
+    assert datetime.fromisoformat(event["created_at"]).utcoffset().total_seconds() == 0
+    assert (event["event_type"], event["old_status"], event["new_status"]) == (
+        "status_changed", "Analysis", "Closed"
+    )
+    assert crm_service.load_deals_strict(str(filepath))[0].status == "Closed"
+
+
+def test_status_update_rejects_malformed_file_without_overwrite(tmp_path):
+    filepath = tmp_path / "deals.json"
+    filepath.write_bytes(b'[{broken')
+    with pytest.raises(json.JSONDecodeError):
+        update_deal_status(str(filepath), "deal-1", "Closed")
+    assert filepath.read_bytes() == b'[{broken'
+
+
+@pytest.mark.parametrize("records", [
+    [{"status": "Analysis"}],
+    [{"id": "same"}, {"id": "same"}],
+])
+def test_strict_read_rejects_missing_or_duplicate_ids(tmp_path, records):
+    filepath = tmp_path / "deals.json"
+    filepath.write_text(json.dumps(records), encoding="utf-8")
+    original = filepath.read_bytes()
+
+    with pytest.raises(ValueError):
+        crm_service.load_deals_strict(str(filepath))
+
+    assert filepath.read_bytes() == original
+
+
+def test_status_update_preserves_file_when_rename_fails(tmp_path, monkeypatch):
+    filepath = tmp_path / "deals.json"
+    save_deals([DealProfile(id="deal-1")], str(filepath))
+    before = filepath.read_bytes()
+
+    def fail_replace(*args):
+        raise OSError("rename failed")
+
+    monkeypatch.setattr("rental_platform.services.crm_service.os.replace", fail_replace)
+    with pytest.raises(OSError, match="rename failed"):
+        update_deal_status(str(filepath), "deal-1", "Closed")
+    assert filepath.read_bytes() == before
+
+
+def test_saving_stale_deal_preserves_recorded_status_activity(tmp_path):
+    filepath = tmp_path / "deals.json"
+    deal = DealProfile(id="deal-1", status="Analysis")
+    save_deal_profile(deal, str(filepath))
+    update_deal_status(str(filepath), deal.id, "Closed")
+    deal.status = "Under Contract"
+
+    save_deal_profile(deal, str(filepath))
+
+    saved = load_deals(str(filepath))[0]
+    events = saved.other_details["_rental_activity"]["events"]
+    assert [(event["old_status"], event["new_status"]) for event in events] == [
+        ("Analysis", "Closed"), ("Closed", "Under Contract")
+    ]

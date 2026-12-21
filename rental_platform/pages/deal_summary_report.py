@@ -13,6 +13,10 @@ def show_deal_summary_report() -> None:
     )
 
     deal_profile = st.session_state["deal_profile"]
+    st.caption(
+        f"Current draft: {deal_profile.property_details.address or 'Untitled deal'}. "
+        "To edit it, open Guided analysis or an Advanced tool."
+    )
     refresh_deal_calculations(deal_profile)
 
     prop = deal_profile.property_details
@@ -20,7 +24,7 @@ def show_deal_summary_report() -> None:
     cap = deal_profile.capital_markets_details
 
     if not prop.address and acq.purchase_price is not None and acq.purchase_price <= 0:
-        st.info("Enter deal data using the pages in the Deal Analysis section, then return here for the summary.")
+        st.info("Enter deal data in Analyze or an Advanced tool, then return here for the summary.")
         return
 
     with st.container(border=True):

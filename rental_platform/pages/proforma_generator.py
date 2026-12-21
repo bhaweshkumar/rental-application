@@ -6,6 +6,7 @@ import streamlit as st
 import pandas as pd
 from dataclasses import asdict
 
+from rental_platform.pages.components.tool_guidance import render_tool_guidance
 from rental_platform.models import DcfAssumptions, DcfOutputs, DcfYear, ProformaAssumptions
 from rental_platform.services.dcf_service import calculate_dcf
 from rental_platform.services.proforma_service import generate_proforma
@@ -13,7 +14,8 @@ from rental_platform.session import mark_profile_mutated
 
 
 def show_proforma_generator() -> None:
-    st.header("Step 5: Long-Term Proforma Generator")
+    st.header("Long-Term Proforma Generator")
+    render_tool_guidance(st, "proforma")
     st.markdown(
         "A proforma projects property performance over your holding period, "
         "helping you understand long-term viability and returns."
@@ -170,4 +172,4 @@ def show_proforma_generator() -> None:
 
     if dcf.status == "available":
         st.success("Proforma projection updated.")
-        st.info("Next, proceed to **Tax & Refinance** to explore tax benefits.")
+        st.info("Optional next step: use **Tax & Refinance** to explore estimates.")

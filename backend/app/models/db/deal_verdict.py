@@ -7,6 +7,7 @@ from sqlmodel import Column, Field, JSON, Relationship, SQLModel
 
 if TYPE_CHECKING:
     from .deal import Deal
+    from .analysis_snapshot import AnalysisSnapshot
 
 
 class DealVerdict(SQLModel, table=True):
@@ -27,19 +28,25 @@ class DealVerdict(SQLModel, table=True):
     verdict_status: str = Field(max_length=20)  # "Pass" | "Caution" | "Fail"
 
     # Key financial metrics at the time of computation
-    monthly_cash_flow: float = Field(default=0.0)
-    dscr: float = Field(default=0.0)
-    cap_rate: float = Field(default=0.0)
-    cash_on_cash_return: float = Field(default=0.0)
-    total_cash_required: float = Field(default=0.0)
-    noi: float = Field(default=0.0)
+    monthly_cash_flow: Optional[float] = Field(default=None)
+    dscr: Optional[float] = Field(default=None)
+    cap_rate: Optional[float] = Field(default=None)
+    cash_on_cash_return: Optional[float] = Field(default=None)
+    total_cash_required: Optional[float] = Field(default=None)
+    noi: Optional[float] = Field(default=None)
     decision_type: Optional[str] = Field(default=None, max_length=30)
     assessment_revision: int = Field(default=1)
     snapshot_payload: Optional[dict[str, Any]] = Field(default=None, sa_column=Column(JSON))
     missing_fields: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     outdated: bool = Field(default=False, index=True)
+    analysis_snapshot_id: Optional[str] = Field(
+        default=None,
+        foreign_key="analysis_snapshots.id",
+        index=True,
+    )
 
     computed_at: datetime = Field(default_factory=datetime.utcnow)
 
     # ── relationships ─────────────────────────────────────────────────────
     deal: Optional["Deal"] = Relationship(back_populates="verdicts")
+    analysis_snapshot: Optional["AnalysisSnapshot"] = Relationship()

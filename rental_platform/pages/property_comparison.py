@@ -1,12 +1,14 @@
 """Read-only comparison page for saved CRM assessments."""
 import streamlit as st
 
+from rental_platform.pages.components.tool_guidance import render_tool_guidance
 from rental_platform.services.comparison_service import (
     METRIC_LABELS,
     ComparisonRow,
     load_saved_comparisons,
     rank_comparisons,
 )
+from rental_platform.services.portfolio_sources import comparison_rows, load_portfolio, local_client
 
 DEALS_FILE = "deals.json"
 
@@ -27,6 +29,7 @@ def _display_row(row: ComparisonRow) -> dict[str, str | int]:
         "Property": row.property_name,
         "Status": row.status,
         "ID": row.deal_id,
+        "Source": row.source,
     }
     for metric, label in METRIC_LABELS.items():
         displayed[label] = _format_metric(metric, row.metrics.get(metric))
@@ -35,11 +38,19 @@ def _display_row(row: ComparisonRow) -> dict[str, str | int]:
 
 def show_property_comparison() -> None:
     st.header("Saved Property Comparison")
+    render_tool_guidance(st, "comparison")
     st.markdown(
         "Compare saved assessment snapshots. Unknown values stay visible and "
         "are excluded from the selected ranking."
     )
     result = load_saved_comparisons(DEALS_FILE)
+    portfolio = load_portfolio(local_client(), DEALS_FILE)
+    if portfolio.mapping_error:
+        st.error("Import status unavailable. Showing local JSON separately to avoid duplicate comparisons.")
+    if portfolio.backend_error:
+        st.error(portfolio.backend_error)
+    if portfolio.backend_partial:
+        st.warning("Backend deal list may be incomplete.")
 
     if result.source_error:
         st.error(f"Could not read the saved CRM data: {result.source_error}")
@@ -52,11 +63,15 @@ def show_property_comparison() -> None:
         st.warning(
             f"Skipped {result.duplicate_count} duplicate assessment(s) by ID."
         )
-    if not result.rows:
+    if portfolio.mappings is None:
+        rows = list(result.rows)
+    else:
+        rows = comparison_rows(portfolio)
+    if not rows:
         st.info("No matching saved assessments are available to compare.")
         return
 
-    rows_by_id = {row.deal_id: row for row in result.rows}
+    rows_by_id = {f"{row.source}:{row.deal_id}": row for row in rows}
     selected_ids = st.multiselect(
         "Saved assessments",
         options=list(rows_by_id),

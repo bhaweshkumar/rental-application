@@ -8,15 +8,28 @@ The application consists of a Streamlit frontend for user interaction and a Fast
 
 ## Features
 
-The application is organized into four navigation groups:
+The application is organized into task-oriented navigation groups:
 
-### Overview
+### Home
 
-- **Dashboard** — Cockpit-style summary of all active deal metrics and portfolio state.
+- **Home** — Guided entry point, local JSON deal counts, recent local status
+  changes, and a guide to advanced tools. Saved analysis and decision history
+  is not yet available in this view.
 
-### Deal Analysis
+### Deals
+
+- **Deal pipeline** — Save and track local JSON deals through the acquisition pipeline.
+- **Compare properties** — Compare available estimates for saved local deals.
+
+### Analyze
 
 - **Deal Verdict Wizard** — Step-by-step guided workflow that produces a Go/No-Go verdict with a color-coded risk scorecard.
+- **Saved analyses and decisions** — Explicitly save analyses, record decisions
+  against a saved analysis, and restore a historical analysis to an editable
+  draft. This requires the local backend and credential configuration below.
+
+### Advanced tools
+
 - **Market & Regulatory** — Select state and market cycle phase; applies automatic landlord-flexibility risk scores based on eviction timelines.
 - **Acquisition & Rehab Modeler** — Estimate rehab costs by scope (Light / Medium / Heavy), compute all-in acquisition cost, and model BRRRR equity capture.
 - **Capital Markets Simulator** — Model DSCR, FHA, Conventional, and Creative (Subject-To / Seller Carryback) loan structures to determine financing cost and total cash required.
@@ -25,13 +38,12 @@ The application is organized into four navigation groups:
 - **Tax & Refinance** — Models cost segregation, bonus depreciation schedules, and cash-out refinance proceeds post-rehab.
 - **Profit Allocation** — Implements the "Profit First" cash-management system, auto-calculating monthly account sweeps from gross income.
 
-### Reporting
+### Reports
 
 - **Deal Summary Report** — Consolidated, printable deal scorecard aggregating all analysis modules.
 
-### Management
+### Settings
 
-- **Lead Funnel (CRM)** — Pipeline view for tracking prospective deals, with webhook support for Make.com / Zapier integrations.
 - **Settings & Integrations** — Configure API keys and third-party data-source integrations (ARV, rent comps, property data).
 
 ---
@@ -134,14 +146,18 @@ rental-application/
    python3.13 -m venv .venv
    source .venv/bin/activate
    pip install -r requirements.txt
-   # Run database migrations if needed
-   alembic upgrade head
    cd ..
    ```
 
+   A new, empty backend database is initialized on startup. For an existing
+   database, stop the backend and back it up before changing its schema. Test
+   `alembic upgrade head` on a copy first; then explicitly run it against the
+   intended `DATABASE_URL` from `backend/`. Startup rejects outdated or
+   unversioned schemas without migrating them. Do not stamp an unverified
+   database; reconcile its schema and migration history on a copy first.
+
 3. Set up the frontend:
    ```bash
-   cd ..
    python3 -m venv .venv
    source .venv/bin/activate
    pip install -r requirements.txt
@@ -151,12 +167,28 @@ rental-application/
 
 ## Running the Application
 
-1. Start the backend API:
+For local analysis history, configure a private credential file shared by the
+backend and frontend processes. For a new installation, create it once:
+
+```bash
+mkdir -p "$HOME/.config/rental-platform"
+chmod 700 "$HOME/.config/rental-platform"
+export LOCAL_CREDENTIAL_PATH="$HOME/.config/rental-platform/credential"
+python3 -c 'import os, secrets; fd = os.open(os.environ["LOCAL_CREDENTIAL_PATH"], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600); os.write(fd, secrets.token_urlsafe(32).encode()); os.close(fd)'
+```
+
+The exclusive create command refuses to overwrite an existing credential.
+Keep this file private and do not commit or share its contents. A process
+running as the same operating-system user can read it.
+
+1. Start the backend API in local mode:
 
    ```bash
    cd backend
    source .venv/bin/activate
-   uvicorn app.main:create_app --factory --reload --host 0.0.0.0 --port 8000
+   export LOCAL_CREDENTIAL_PATH="$HOME/.config/rental-platform/credential"
+   export DEPLOYMENT_MODE=local
+   uvicorn app.main:create_app --factory --reload --host 127.0.0.1 --port 8000
    ```
 
    The API will be available at `http://localhost:8000` with documentation at `http://localhost:8000/docs`.
@@ -164,11 +196,13 @@ rental-application/
 2. Start the frontend (in a separate terminal):
    ```bash
    source .venv/bin/activate
-   streamlit run app.py
+   export LOCAL_CREDENTIAL_PATH="$HOME/.config/rental-platform/credential"
+   streamlit run app.py --server.address 127.0.0.1
    ```
    The app will open at `http://localhost:8501` in your browser.
 
-Note: The frontend connects to the backend API for data persistence and additional services.
+The deal pipeline currently stores its records in local JSON. Saved analysis
+and decision history is available in the guided wizard, not yet on Home.
 
 ---
 

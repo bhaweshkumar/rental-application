@@ -6,10 +6,11 @@ reports routers will be added in Phases 2 and 3.
 from fastapi import APIRouter
 
 from app.auth.router import router as auth_router
-from app.routers.v1.deals import router as deals_router
+from app.routers.v1.deals import activity_router, router as deals_router
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(auth_router)
 api_v1_router.include_router(deals_router)
+api_v1_router.include_router(activity_router)
 
 # Phase 3 will add: from app.routers.v1.deals import deals_router, etc.

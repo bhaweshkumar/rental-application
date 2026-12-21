@@ -68,6 +68,8 @@ def reset_deal() -> None:
     st.session_state[WIZARD_LAST_SEEN_VERSION_KEY] = -1
     st.session_state.pop(WIZARD_DRAFT_DEAL_ID_KEY, None)
     st.session_state.pop(WIZARD_FEEDBACK_KEY, None)
+    for key in [key for key in st.session_state if key.startswith("wizard_history_")]:
+        del st.session_state[key]
     for k in [key for key in st.session_state if key.startswith(DRAFT_PREFIX + "_")]:
         del st.session_state[k]
 

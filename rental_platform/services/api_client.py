@@ -1,7 +1,12 @@
 """Small standard-library client for the local FastAPI assessment API."""
+from __future__ import annotations
+
 import json
+import os
+from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.parse import quote, urlencode, urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 
 class AssessmentApiError(Exception):
@@ -20,6 +25,16 @@ class AssessmentApiValidation(AssessmentApiError):
     pass
 
 
+class _RejectRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def urlopen(request, *, timeout):
+    """Make local requests without forwarding credentials via proxies or redirects."""
+    return build_opener(ProxyHandler({}), _RejectRedirects()).open(request, timeout=timeout)
+
+
 class AssessmentApiClient:
     def __init__(
         self,
@@ -28,9 +43,38 @@ class AssessmentApiClient:
         credential: str | None = None,
         timeout: float = 10.0,
     ) -> None:
+        parsed = urlsplit(base_url)
+        if (
+            parsed.scheme != "http"
+            or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise AssessmentApiError("Assessment API must use a local HTTP address.")
         self.base_url = base_url.rstrip("/")
         self.credential = credential
         self.timeout = timeout
+
+    @classmethod
+    def from_local_environment(cls) -> "AssessmentApiClient":
+        path = os.environ.get("LOCAL_CREDENTIAL_PATH", "")
+        try:
+            if not path:
+                raise OSError
+            credential_path = Path(path)
+            if credential_path.stat().st_mode & 0o077:
+                raise OSError
+            credential = credential_path.read_text(encoding="utf-8").strip()
+            if not credential:
+                raise OSError
+        except (OSError, UnicodeError):
+            raise AssessmentApiError(
+                "Local credential unavailable or permissions unsafe; configure a private credential file."
+            ) from None
+        return cls(credential=credential)
 
     def _request(
         self,
@@ -38,6 +82,8 @@ class AssessmentApiClient:
         path: str,
         payload: dict | None = None,
     ) -> dict:
+        if not self.credential or not self.credential.strip():
+            raise AssessmentApiError("Local credential not configured; configure it before retrying.")
         headers = {"Accept": "application/json"}
         if payload is not None:
             headers["Content-Type"] = "application/json"
@@ -54,20 +100,20 @@ class AssessmentApiClient:
             with urlopen(request, timeout=self.timeout) as response:
                 body = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
-            try:
-                body = json.loads(exc.read().decode("utf-8"))
-            except (AttributeError, json.JSONDecodeError, UnicodeDecodeError):
-                body = {"error": {"code": "HTTP_ERROR"}}
             if exc.code == 409:
-                raise AssessmentApiConflict(str(body.get("error") or body))
+                raise AssessmentApiConflict(
+                    "The saved revision changed or this operation conflicts; reload before retrying."
+                ) from None
             if exc.code in {422, 400}:
-                raise AssessmentApiValidation(str(body.get("error") or body))
-            raise AssessmentApiError(str(body.get("error") or body))
-        except (URLError, TimeoutError, OSError) as exc:
-            raise AssessmentApiUnavailable("Assessment API is unavailable") from exc
+                raise AssessmentApiValidation("Request rejected; check the inputs and retry.") from None
+            raise AssessmentApiError("Assessment API rejected the request; check configuration.") from None
+        except (URLError, TimeoutError, OSError):
+            raise AssessmentApiUnavailable("Assessment API is unavailable; retry when it is running.") from None
+        except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
+            raise AssessmentApiError("Assessment API returned an invalid response; retry.") from None
 
-        if not body.get("success"):
-            raise AssessmentApiError(str(body.get("error") or "Request failed"))
+        if not isinstance(body, dict) or body.get("success") is not True or "data" not in body:
+            raise AssessmentApiError("Assessment API returned an invalid response; retry.")
         return body["data"]
 
     def list(self) -> list[dict]:
@@ -79,6 +125,17 @@ class AssessmentApiClient:
     def create(self, payload: dict) -> dict:
         return self._request("POST", "/deals", payload)
 
+    def create_with_analysis(self, payload: dict) -> dict:
+        return self._request("POST", "/deals/with-analysis", payload)
+
+    def save_revision_analysis(self, deal_id: str, payload: dict) -> dict:
+        return self._request(
+            "POST", f"/deals/{quote(deal_id, safe='')}/revision-analysis", payload
+        )
+
+    def list_decisions(self, deal_id: str) -> list[dict]:
+        return self._request("GET", f"/deals/{quote(deal_id, safe='')}/verdicts")
+
     def update(self, deal_id: str, expected_revision: int, payload: dict) -> dict:
         body = {"expected_revision": expected_revision, **payload}
         return self._request("PUT", f"/deals/{deal_id}", body)
@@ -87,4 +144,77 @@ class AssessmentApiClient:
         return self._request("POST", f"/deals/{deal_id}/archive")
 
     def record_decision(self, deal_id: str, payload: dict) -> dict:
-        return self._request("POST", f"/deals/{deal_id}/decisions", payload)
+        return self._request(
+            "POST", f"/deals/{quote(deal_id, safe='')}/decisions", payload
+        )
+
+    def save_analysis(
+        self,
+        deal_id: str,
+        *,
+        expected_revision: int,
+        operation_id: str,
+        payload: dict,
+    ) -> dict:
+        return self._request(
+            "POST",
+            f"/deals/{quote(deal_id, safe='')}/analyses",
+            {
+                "expected_revision": expected_revision,
+                "operation_id": operation_id,
+                "payload": payload,
+            },
+        )
+
+    def list_analyses(
+        self,
+        deal_id: str,
+        *,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> dict:
+        query = urlencode({"limit": limit, "offset": offset})
+        return self._request(
+            "GET",
+            f"/deals/{quote(deal_id, safe='')}/analyses?{query}",
+        )
+
+    def get_analysis(self, deal_id: str, snapshot_id: str) -> dict:
+        return self._request(
+            "GET",
+            f"/deals/{quote(deal_id, safe='')}/analyses/"
+            f"{quote(snapshot_id, safe='')}",
+        )
+
+    def update_status(
+        self,
+        deal_id: str,
+        status: str,
+        *,
+        expected_revision: int,
+        operation_id: str,
+    ) -> dict:
+        return self._request(
+            "PATCH",
+            f"/deals/{quote(deal_id, safe='')}/status",
+            {
+                "status": status,
+                "expected_revision": expected_revision,
+                "operation_id": operation_id,
+            },
+        )
+
+    def list_activity(self, *, limit: int = 100, offset: int = 0) -> dict:
+        query = urlencode({"limit": limit, "offset": offset})
+        return self._request("GET", f"/activity?{query}")
+
+    def import_deals(self, records: list[dict]) -> dict:
+        return self._request("POST", "/deals/import", {"records": records})
+
+    def list_legacy_mappings(
+        self, *, limit: int = 100, offset: int = 0, snapshot: str | None = None,
+    ) -> dict:
+        params = {"limit": limit, "offset": offset}
+        if snapshot is not None:
+            params["snapshot"] = snapshot
+        return self._request("GET", f"/deals/legacy-mappings?{urlencode(params)}")

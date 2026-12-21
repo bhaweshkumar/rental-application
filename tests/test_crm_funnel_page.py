@@ -8,7 +8,35 @@ def _metrics(app):
     return {metric.label: metric.value for metric in app.metric}
 
 
-def test_crm_pipeline_counts_and_status_transition(tmp_path):
+def _available_backend(monkeypatch):
+    class Client:
+        def list(self):
+            return []
+
+        def list_legacy_mappings(self, **kwargs):
+            return {"items": [], "total": 0, "offset": 0, "snapshot": "stable",
+                    "has_more": False, "complete": True, "next_offset": None}
+
+    monkeypatch.setattr(
+        "rental_platform.services.api_client.AssessmentApiClient.from_local_environment",
+        lambda: Client(),
+    )
+
+
+def test_pipeline_identifies_its_local_data_source(tmp_path):
+    app = AppTest.from_file(__file__, default_timeout=30)
+    app.session_state["deal_profile"] = DealProfile(id="current")
+    app.session_state["crm_file"] = str(tmp_path / "deals.json")
+
+    app.run()
+
+    assert not app.exception
+    assert any("local JSON" in item.value and "backend" in item.value
+               for item in app.caption)
+
+
+def test_crm_pipeline_counts_and_status_transition(tmp_path, monkeypatch):
+    _available_backend(monkeypatch)
     deals = [
         DealProfile(id="analysis", status="Analysis"),
         DealProfile(id="contracted", status="Under Contract"),
@@ -47,6 +75,41 @@ def test_crm_pipeline_counts_and_status_transition(tmp_path):
     updated = next(deal for deal in reloaded if deal.id == "analysis")
     assert updated.status == "Closed"
     assert _metrics(app)["Closed"] == "2"
+
+
+def test_crm_displays_damaged_file_as_error_without_overwriting(tmp_path):
+    filepath = tmp_path / "deals.json"
+    filepath.write_bytes(b'[{broken')
+    app = AppTest.from_file(__file__, default_timeout=30)
+    app.session_state["deal_profile"] = DealProfile(id="current")
+    app.session_state["crm_file"] = str(filepath)
+    app.run()
+
+    assert app.error
+    assert not any("No saved deals" in item.value for item in app.info)
+    assert filepath.read_bytes() == b'[{broken'
+
+
+def test_crm_reports_failed_status_write(tmp_path, monkeypatch):
+    _available_backend(monkeypatch)
+    filepath = tmp_path / "deals.json"
+    save_deals([DealProfile(id="saved")], str(filepath))
+    before = filepath.read_bytes()
+    app = AppTest.from_file(__file__, default_timeout=30)
+    app.session_state["deal_profile"] = DealProfile(id="current")
+    app.session_state["crm_file"] = str(filepath)
+    app.run()
+
+    def fail_replace(*args):
+        raise OSError("rename failed")
+
+    monkeypatch.setattr("rental_platform.services.crm_service.os.replace", fail_replace)
+    app.selectbox(key="crm_status_saved").select("Closed").run()
+    app.button(key="crm_move_saved").click().run()
+
+    assert app.error
+    assert not app.success
+    assert filepath.read_bytes() == before
 
 
 if __name__ == "__main__":

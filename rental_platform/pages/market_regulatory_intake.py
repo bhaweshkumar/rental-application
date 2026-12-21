@@ -1,6 +1,7 @@
 """Market & Regulatory Intake page."""
 import streamlit as st
 
+from rental_platform.pages.components.tool_guidance import render_tool_guidance
 from rental_platform.constants import (
     ASSET_TYPE_OPTIONS,
     MARKET_PHASE_OPTIONS,
@@ -17,15 +18,13 @@ from rental_platform.utils import get_safe_index
 
 
 def show_market_regulatory_intake() -> None:
-    st.header("Step 1: Market & Property Fundamentals")
+    st.header("Market & Property Fundamentals")
+    render_tool_guidance(st, "market")
     st.markdown(
-        "Every great deal starts with understanding the fundamentals of the property "
-        "and its environment. This wizard helps you capture the essential details that "
-        "form the foundation of your entire analysis.\n\n"
-        "**Why this is important:** Getting these details right ensures all subsequent "
-        "calculations—from rehab costs to long-term projections—are accurate and reliable."
+        "Describe the property and its market to provide context for your analysis. "
+        "Review the assumptions before using them in other estimates."
     )
-    st.caption("Changes save automatically and refresh the shared deal state.")
+    st.caption("Changes update the current deal in this session.")
 
     deal_profile = st.session_state["deal_profile"]
     prop = deal_profile.property_details
@@ -135,7 +134,7 @@ def show_market_regulatory_intake() -> None:
     mark_profile_mutated()
 
     st.success("Property and Market fundamentals updated.")
-    st.info("Next, proceed to **Acquisition & Rehab** to model your entry costs.")
+    st.info("Optional next step: use **Acquisition & Rehab** to model your entry costs.")
 
     with st.expander("View Current Deal Profile Data"):
         st.json(st.session_state["deal_profile"])

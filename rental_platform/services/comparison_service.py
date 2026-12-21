@@ -49,6 +49,7 @@ class ComparisonRow:
     status: str
     metrics: dict[str, Optional[float]]
     rank: Optional[int] = None
+    source: str = "Local JSON"
 
 
 @dataclass(frozen=True)

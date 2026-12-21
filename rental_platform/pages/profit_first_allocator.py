@@ -5,6 +5,7 @@ from fractions import Fraction
 
 import streamlit as st
 
+from rental_platform.pages.components.tool_guidance import render_tool_guidance
 from rental_platform.models import ProfitFirstOutputs
 from rental_platform.services.profit_first_service import calculate_profit_first_allocations
 from rental_platform.services.verdict_service import get_missing_fields_for_step
@@ -54,6 +55,7 @@ def _allocate_cents(gross_cents, inputs):
 
 def show_profit_first_allocator() -> None:
     st.header("Profit First Allocator")
+    render_tool_guidance(st, "profit")
     st.markdown(
         "Apply the Profit First methodology to your rental income. "
         "Set Target Allocation Percentages (TAPs) for each bucket."

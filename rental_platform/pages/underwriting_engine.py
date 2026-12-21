@@ -1,13 +1,15 @@
 """Underwriting Engine page."""
 import streamlit as st
 
+from rental_platform.pages.components.tool_guidance import render_tool_guidance
 from rental_platform.services.verdict_service import refresh_deal_calculations
 from rental_platform.services.market_service import set_vacancy_override
 from rental_platform.session import mark_profile_mutated
 
 
 def show_underwriting_engine() -> None:
-    st.header("Step 4: The Institutional Underwriting Engine")
+    st.header("Underwriting Engine")
+    render_tool_guidance(st, "underwriting")
     st.markdown(
         "Underwriting evaluates the financial viability and risk of an investment. "
         "This engine calculates the 'Big Four' metrics institutional investors use to quickly score a deal."
@@ -18,10 +20,10 @@ def show_underwriting_engine() -> None:
     cap = deal_profile.capital_markets_details
 
     if acq.purchase_price is None or acq.purchase_price <= 0 or cap.annual_debt_service <= 0:
-        st.warning("Please complete Steps 1–3 (Market, Acquisition, Capital Markets) before underwriting.")
+        st.warning("Underwriting is unavailable. Enter a positive purchase price and annual debt service.")
         return
 
-    st.caption("Changes save automatically and refresh the shared deal state.")
+    st.caption("Changes update the current deal in this session.")
 
     with st.container(border=True):
         st.subheader("Income & Expense Assumptions")
@@ -69,6 +71,6 @@ def show_underwriting_engine() -> None:
 </div>""", unsafe_allow_html=True)
 
         st.success("Underwriting scorecard updated.")
-        st.info("Next, proceed to **Proforma & DCF** to project future performance.")
+        st.info("Optional next step: use **Proforma & DCF** to project future performance.")
     else:
         st.warning("Underwriting scorecard unavailable: enter valid operating expenses.")

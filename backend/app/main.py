@@ -20,7 +20,7 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Create database tables on startup (idempotent)."""
+    """Initialize a new database or require explicit migration of an existing one."""
     create_db_and_tables()
     yield
 

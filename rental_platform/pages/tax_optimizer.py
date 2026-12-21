@@ -5,6 +5,7 @@ from numbers import Real
 
 import streamlit as st
 
+from rental_platform.pages.components.tool_guidance import render_tool_guidance
 from rental_platform.services import (
     calculate_depreciation, calculate_depreciation_from_purchase,
     calculate_refinance_outputs,
@@ -124,7 +125,8 @@ def _show_refinance(deal_profile) -> None:
 
 
 def show_tax_optimizer() -> None:
-    st.header("Step 6: Tax & Refinance")
+    st.header("Tax & Refinance")
+    render_tool_guidance(st, "tax")
     deal_profile = st.session_state["deal_profile"]
     acq = deal_profile.acquisition_details
     tax_inputs = deal_profile.tax_optimization_inputs
@@ -180,4 +182,4 @@ def show_tax_optimizer() -> None:
         st.warning(f"Depreciation is {tax_outputs.status}: {'; '.join(tax_outputs.reasons)}")
     else:
         st.success("Depreciation estimate updated.")
-        st.info("Next, proceed to **Profit Allocation** to model cash distribution.")
+        st.info("Optional next step: use **Profit Allocation** to model cash distribution.")
