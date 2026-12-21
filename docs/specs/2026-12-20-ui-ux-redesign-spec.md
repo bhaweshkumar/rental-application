@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft — design direction reviewed; specification awaiting user approval.
+Approved — design and specification approved by the user on 2026-12-20.
 
 ## Problem and Goals
 
