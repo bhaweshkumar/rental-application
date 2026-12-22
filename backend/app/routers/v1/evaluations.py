@@ -4,17 +4,32 @@ import uuid
 from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.auth.dependencies import LocalPrincipal, get_current_user
 from app.database import get_db
 from app.models.db.deal import Deal
 from app.models.db.user import User
+from app.models.db.deal_verdict import DealVerdict
+from app.models.db.analysis_snapshot import AnalysisSnapshot
+from app.models.schemas.decisions import DecisionRequest, SaveAnalysisRequest
 from app.models.schemas.evaluations import EvaluationCreate, EvaluationUpdate
-from app.repositories.deal_repo import RevisionConflictError, deal_repo
+from app.repositories.deal_repo import (
+    IdempotencyConflictError,
+    RevisionConflictError,
+    SnapshotLimitError,
+    deal_repo,
+)
 from app.routers.v1.deals import _deal_owner_id, _envelope
 from app.services import evaluation_service as svc
+from app.services.decision_service import (
+    IncompleteDecisionError,
+    WarningsNotAcknowledgedError,
+    enforce_decision_rules,
+)
 from rental_platform.models.serialization import deal_from_record
+from rental_platform.services.analysis_history import build_snapshot_payload
+from rental_platform.services.verdict_service import get_warnings
 
 router = APIRouter(prefix="/evaluations", tags=["evaluations"])
 
@@ -119,6 +134,25 @@ def get_evaluation(
     return _envelope(_detail(deal))
 
 
+def _archived_error() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={"code": "EVALUATION_ARCHIVED"},
+    )
+
+
+def _revision_error(exc: RevisionConflictError) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={
+            "code": "REVISION_CONFLICT",
+            "deal_id": exc.deal_id,
+            "expected_revision": exc.expected_revision,
+            "current_revision": exc.current_revision,
+        },
+    )
+
+
 @router.put("/{evaluation_id}")
 def update_evaluation(
     evaluation_id: str,
@@ -128,15 +162,21 @@ def update_evaluation(
 ) -> dict:
     owner_id = _deal_owner_id(db, current_user)
     deal, _ = _load(db, evaluation_id, owner_id)
+    if deal.archived:
+        raise _archived_error()
+    before = svc.editable_view(deal_from_record(deal.deal_data))
     profile = svc.apply_inputs(deal_from_record(deal.deal_data), request.inputs)
     if request.current_step is not None:
         profile.other_details["evaluation"]["current_step"] = request.current_step
+    # ADR-3: only a change to a user-editable input bumps revision; step-only and no-op PUTs do not.
+    bump = svc.editable_view(profile) != before
     try:
         updated = deal_repo.update_assessment_with_revision(
             db,
             deal_id=evaluation_id,
             user_id=owner_id,
             expected_revision=request.expected_revision,
+            bump_revision=bump,
             updates={
                 "address": profile.property_details.address,
                 "asset_type": profile.property_details.asset_type,
@@ -169,3 +209,301 @@ def duplicate_evaluation(
     profile = deal_from_record(copy.deepcopy(deal.deal_data))
     profile.other_details["evaluation"] = {**meta, "name": f"{meta['name']} (copy)"}
     return _envelope(_detail(_create_deal(db, owner_id, profile)))
+
+
+def _snapshot_builder(origin: str, revision: int, decision_type: str | None = None, acknowledged=None):
+    """Builds the server payload from stored deal_data; runs after the revision CAS (ADR-7)."""
+
+    def build(deal_row: Deal) -> dict:
+        profile = deal_from_record(deal_row.deal_data)
+        payload = build_snapshot_payload(
+            profile,
+            origin=origin,
+            revision=revision,
+            engine_version=svc.ENGINE_VERSION,
+            evaluation_inputs=svc.inputs_view(profile),
+        )
+        if decision_type is not None:
+            enforce_decision_rules(decision_type, payload, acknowledged)
+        return payload
+
+    return build
+
+
+def _iso(value) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
+def _snapshot_detail(snapshot: AnalysisSnapshot) -> dict:
+    return {
+        "id": snapshot.id,
+        "origin": snapshot.payload.get("origin"),
+        "revision": snapshot.assessment_revision,
+        "created_at": _iso(snapshot.created_at),
+        "payload": snapshot.payload,
+    }
+
+
+def _decision_detail(decision: DealVerdict, snapshot: AnalysisSnapshot, current_revision: int) -> dict:
+    return {
+        "id": decision.id,
+        "decision_type": decision.decision_type,
+        "verdict_status": decision.verdict_status,
+        "revision": decision.assessment_revision,
+        "created_at": _iso(decision.computed_at),
+        "outdated": current_revision != decision.assessment_revision,
+        "snapshot_id": snapshot.id,
+        "acknowledged_warnings": (decision.snapshot_payload or {}).get("decision", {}).get("acknowledged_warnings", []),
+        "notes": (decision.snapshot_payload or {}).get("decision", {}).get("notes"),
+    }
+
+
+@router.post("/{evaluation_id}/analyses")
+def save_analysis(
+    evaluation_id: str,
+    request: SaveAnalysisRequest,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    owner_id = _deal_owner_id(db, current_user)
+    deal, _ = _load(db, evaluation_id, owner_id)
+    if deal.archived:
+        raise _archived_error()
+    try:
+        snapshot, _ = deal_repo.save_analysis_server_built(
+            db,
+            deal_id=evaluation_id,
+            user_id=owner_id,
+            expected_revision=request.expected_revision,
+            operation_id=str(request.operation_id),
+            build_payload=_snapshot_builder("save", request.expected_revision),
+        )
+        db.commit()
+    except RevisionConflictError as exc:
+        db.rollback()
+        raise _revision_error(exc)
+    except IdempotencyConflictError:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "IDEMPOTENCY_CONFLICT"})
+    except SnapshotLimitError:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "SNAPSHOT_LIMIT"})
+    except ValueError:
+        db.rollback()
+        raise _not_found()
+    return _envelope(_snapshot_detail(snapshot))
+
+
+@router.get("/{evaluation_id}/decision-readiness")
+def decision_readiness(
+    evaluation_id: str,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user))
+    profile = deal_from_record(deal.deal_data)
+    results = svc.compute_results(profile)
+    missing = results["missing_fields"]
+    latest = db.exec(
+        select(DealVerdict)
+        .where(DealVerdict.deal_id == evaluation_id, DealVerdict.decision_type.is_not(None))
+        .order_by(DealVerdict.computed_at.desc())
+    ).first()
+    latest_summary = None
+    if latest is not None:
+        latest_snapshot = db.get(AnalysisSnapshot, latest.analysis_snapshot_id)
+        latest_summary = _decision_detail(latest, latest_snapshot, deal.revision)
+    return _envelope({
+        "revision": deal.revision,
+        "status": results["verdict"]["status"],
+        "reasons": results["verdict"]["reasons"],
+        "missing_fields": missing,
+        "missing_fields_by_step": results["missing_fields_by_step"],
+        "warnings": get_warnings(profile),
+        "decisions": {
+            "pursue": {"allowed": not missing, "blocked_by": missing},
+            "pass": {"allowed": not missing, "blocked_by": missing},
+            "investigate_further": {"allowed": True, "blocked_by": []},
+        },
+        "latest_decision": latest_summary,
+    })
+
+
+@router.post("/{evaluation_id}/decisions")
+def record_decision(
+    evaluation_id: str,
+    request: DecisionRequest,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    owner_id = _deal_owner_id(db, current_user)
+    deal, _ = _load(db, evaluation_id, owner_id)
+    if deal.archived:
+        raise _archived_error()
+    acknowledged = list(request.acknowledged_warnings)
+    try:
+        decision, snapshot, _ = deal_repo.record_decision_with_snapshot(
+            db,
+            deal_id=evaluation_id,
+            user_id=owner_id,
+            expected_revision=request.expected_revision,
+            operation_id=str(request.operation_id),
+            decision_type=request.decision_type,
+            notes=request.notes,
+            acknowledged_warnings=acknowledged,
+            build_payload=_snapshot_builder(
+                "decision", request.expected_revision, request.decision_type, acknowledged,
+            ),
+        )
+        db.commit()
+    except IncompleteDecisionError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "INCOMPLETE_DECISION",
+                "missing_fields": exc.missing_fields,
+                "missing_fields_by_step": exc.missing_fields_by_step,
+            },
+        )
+    except WarningsNotAcknowledgedError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "WARNINGS_NOT_ACKNOWLEDGED", "warnings": exc.warnings},
+        )
+    except RevisionConflictError as exc:
+        db.rollback()
+        raise _revision_error(exc)
+    except IdempotencyConflictError:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "IDEMPOTENCY_CONFLICT"})
+    except SnapshotLimitError:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "SNAPSHOT_LIMIT"})
+    except ValueError:
+        db.rollback()
+        raise _not_found()
+    current = db.get(Deal, evaluation_id)
+    return _envelope(_decision_detail(decision, snapshot, current.revision))
+
+
+def _utc_z(value) -> str | None:
+    """NFR-DEC-09: every timestamp ends in Z. Naive values are stored UTC."""
+    if value is None:
+        return None
+    from datetime import timezone
+
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+@router.get("/{evaluation_id}/history")
+def list_history(
+    evaluation_id: str,
+    limit: int = 50,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    """Saved analyses (origin save) and all decisions, newest first. Decision snapshots appear inside decisions."""
+    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user))
+    limit = max(1, min(limit, 100))
+    offset = max(0, offset)
+    snapshots = db.exec(
+        select(AnalysisSnapshot).where(AnalysisSnapshot.deal_id == evaluation_id)
+    ).all()
+    decisions = db.exec(
+        select(DealVerdict).where(DealVerdict.deal_id == evaluation_id, DealVerdict.decision_type.is_not(None))
+    ).all()
+    rows = [
+        {
+            "kind": "analysis", "id": s.id, "created_at": _utc_z(s.created_at),
+            "revision": s.assessment_revision,
+            "outdated": deal.revision != s.assessment_revision,
+            "status": s.payload["results"]["evaluation"]["status"],
+            "_sort": s.created_at,
+        }
+        for s in snapshots if s.payload.get("origin") == "save"
+    ] + [
+        {
+            "kind": "decision", "id": d.id, "created_at": _utc_z(d.computed_at),
+            "revision": d.assessment_revision, "decision_type": d.decision_type,
+            "outdated": deal.revision != d.assessment_revision,
+            "status": d.verdict_status,
+            "_sort": d.computed_at,
+        }
+        for d in decisions
+    ]
+    rows.sort(key=lambda r: (r["_sort"].replace(tzinfo=None) if r["_sort"].tzinfo else r["_sort"], r["id"]), reverse=True)
+    page = rows[offset:offset + limit]
+    for row in page:
+        row.pop("_sort", None)
+    next_offset = offset + limit if offset + limit < len(rows) else None
+    return _envelope({"items": page, "next_offset": next_offset, "current_revision": deal.revision})
+
+
+@router.get("/{evaluation_id}/analyses/{snapshot_id}")
+def get_analysis(
+    evaluation_id: str,
+    snapshot_id: str,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    _load(db, evaluation_id, _deal_owner_id(db, current_user))
+    snapshot = db.get(AnalysisSnapshot, snapshot_id)
+    if snapshot is None or snapshot.deal_id != evaluation_id or snapshot.payload.get("origin") != "save":
+        raise _not_found()
+    data = _snapshot_detail(snapshot)
+    data["created_at"] = _utc_z(snapshot.created_at)
+    return _envelope(data)
+
+
+@router.get("/{evaluation_id}/decisions/{decision_id}")
+def get_decision(
+    evaluation_id: str,
+    decision_id: str,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user))
+    decision = db.get(DealVerdict, decision_id)
+    if decision is None or decision.deal_id != evaluation_id or decision.decision_type is None:
+        raise _not_found()
+    snapshot = db.get(AnalysisSnapshot, decision.analysis_snapshot_id)
+    data = _decision_detail(decision, snapshot, deal.revision)
+    data["created_at"] = _utc_z(decision.computed_at)
+    data["payload"] = snapshot.payload if snapshot is not None else None
+    return _envelope(data)
+
+
+@router.get("/{evaluation_id}/activity")
+def list_activity(
+    evaluation_id: str,
+    limit: int = 50,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    owner_id = _deal_owner_id(db, current_user)
+    _load(db, evaluation_id, owner_id)
+    limit = max(1, min(limit, 100))
+    events = deal_repo.list_activity_events(
+        db, user_id=owner_id, deal_id=evaluation_id, limit=limit + 1, offset=max(0, offset),
+    )
+    items = [
+        {
+            "id": e.id,
+            "event_type": getattr(e.event_type, "value", e.event_type),
+            "created_at": _utc_z(e.created_at),
+            "source_record_id": e.source_record_id,
+            "old_status": e.old_status,
+            "new_status": e.new_status,
+        }
+        for e in events[:limit]
+    ]
+    return _envelope({
+        "items": items,
+        "next_offset": offset + limit if len(events) > limit else None,
+    })

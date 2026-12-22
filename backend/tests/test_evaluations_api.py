@@ -87,7 +87,8 @@ def _assert_matches(results: dict, exp: dict):
         assert o[k] == vo[k], k
     for k in ("loan_amount", "down_payment", "closing_costs", "monthly_payment", "annual_debt_service"):
         assert results["financing"][k] == cm[k], k
-    assert results["verdict"] == {"status": vo["verdict_status"], "reasons": vo["verdict_reasons"]}
+    # Status vocabulary is the single engine's (ADR-2); legacy Pass/Caution/Fail is not compared.
+    assert results["verdict"]["status"] in {"pass", "fail", "investigate"}
 
 
 def test_create_and_get(client, h):
@@ -124,7 +125,17 @@ def test_list_counts_order_and_exclusions(client, h):
     assert [s["complete"] for s in body["items"]] == [True, False]
     assert set(body["items"][0]) == {"id", "name", "address", "current_step", "complete", "updated_at", "revision"}
     # soft-deleted and archived deals are not listed
-    assert client.post(f"/api/v1/deals/{b['id']}/archive", headers=h).status_code == 200
+    # ADR-9: /deals refuses evaluation deals, so archive directly in the test database.
+    from sqlmodel import Session
+
+    from app.database import get_db
+    from app.models.db.deal import Deal
+    from tests.conftest import test_engine
+
+    with Session(test_engine) as session:
+        session.get(Deal, b["id"]).archived = True
+        session.commit()
+    assert client.post(f"/api/v1/deals/{b['id']}/archive", headers=h).status_code == 409
     body = client.get(URL, headers=h).json()["data"]
     assert [s["name"] for s in body["items"]] == ["A"]
     assert body["counts"]["total"] == 1
@@ -232,7 +243,8 @@ def test_new_evaluation_has_no_placeholder_purchase_price(client, h):
     d = _create(client, h)
     assert d["inputs"]["purchase_price"] is None
     assert d["results"]["complete"] is False
-    assert "purchase_price" in d["results"]["missing_fields"]["property"]
+    assert "purchase_price" in d["results"]["missing_fields"]
+    assert "purchase_price" in d["results"]["missing_fields_by_step"]["property"]
     assert d["results"]["financing"]["loan_amount"] is None
 
 
@@ -264,18 +276,18 @@ def test_unavailable_values_are_null_not_zero(client, h):
         assert r["outputs"][k] is None
     for k in r["financing"]:
         assert r["financing"][k] is None
-    assert "purchase_price" in r["missing_fields"]["property"]
+    assert "purchase_price" in r["missing_fields_by_step"]["property"]
 
 
 def test_completeness_flag_and_missing_fields(client, h):
     d = _create(client, h)
     r = client.get(f"{URL}/{d['id']}", headers=h).json()["data"]["results"]
     assert r["complete"] is False
-    assert set(r["missing_fields"]) == {"property", "income", "financing", "expenses"}
-    assert "monthly_rent" in r["missing_fields"]["income"]
+    assert set(r["missing_fields_by_step"]) == {"property", "income", "financing", "expenses"}
+    assert "monthly_rent" in r["missing_fields"]
     data = _put(client, h, d["id"], 1, FILLED).json()["data"]
     assert data["results"]["complete"] is True
-    assert not any(data["results"]["missing_fields"].values())
+    assert data["results"]["missing_fields"] == []
     summary = client.get(URL, headers=h).json()["data"]["items"][0]
     assert summary["complete"] is data["results"]["complete"]
 

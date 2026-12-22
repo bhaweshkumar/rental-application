@@ -1,6 +1,6 @@
 # Vue Redesign Slice 2 Implementation Plan
 
-**Status:** Draft, awaiting owner approval. No task may start until the
+**Status:** Approved by owner 2026-12-22 (spec, ADR-8 warn, ADR-9, Q-1 to Q-8). No task may start until the
 specification is approved and ADR-8 and ADR-9 are signed off.
 
 ## Goal
@@ -124,7 +124,7 @@ implement, then show it passing. Each task ends with its suites green.
 - Requirements: REQ-DEC-02, ADR-2, D-1, D-2, D-5, D-6
 - Dependencies: Task 3
 - Steps:
-  1. D-5: `monthly_rent` None or <= 0 is missing, status `investigate`.
+  1. D-5: `monthly_rent` None is missing, status `investigate`; 0 is entered and warns `RENT_ZERO` (ADR-8).
   2. D-6: `get_missing_fields_for_step("property")` lists `rent_ready_repairs`
      when None; legacy path returns `None` total cash and CoC for None repairs
      or closing costs.

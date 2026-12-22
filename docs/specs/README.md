@@ -5,8 +5,8 @@
 - [Vue redesign slice 1](2026-12-21-vue-redesign-slice-1-spec.md): approved
   specification; removes Streamlit; Vue shell, guided home, and persistent
   property evaluation through Financial Analysis.
-- [Vue redesign slice 2](2026-12-22-vue-redesign-slice-2-spec.md): draft,
-  awaiting owner approval; decision loop (Save analysis, Investment Decision,
+- [Vue redesign slice 2](2026-12-22-vue-redesign-slice-2-spec.md): approved
+  by owner 2026-12-22; decision loop (Save analysis, Investment Decision,
   History, Activity) and one verdict engine.
 - [UI/UX redesign](2026-12-20-ui-ux-redesign-spec.md): superseded by the Vue
   redesign slice 1 specification for UI scope.

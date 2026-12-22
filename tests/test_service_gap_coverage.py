@@ -110,8 +110,8 @@ def test_get_market_assumptions_zero_override_is_not_treated_as_missing():
 # --- underwriting_service ---
 
 @pytest.mark.parametrize("price", [0, -100000])
-def test_cap_rate_non_positive_price_returns_zero(price):
-    assert calculate_cap_rate(20000, price) == 0.0
+def test_cap_rate_non_positive_price_returns_none(price):
+    assert calculate_cap_rate(20000, price) is None
 
 
 def test_cap_rate_zero_noi_is_zero():
@@ -123,8 +123,8 @@ def test_cap_rate_negative_noi_is_negative():
 
 
 @pytest.mark.parametrize("debt", [0, -1000])
-def test_dscr_non_positive_debt_service_returns_zero(debt):
-    assert calculate_dscr(20000, debt) == 0.0
+def test_dscr_non_positive_debt_service_returns_none(debt):
+    assert calculate_dscr(20000, debt) is None
 
 
 def test_dscr_negative_noi_is_negative():
@@ -136,8 +136,8 @@ def test_dscr_boundary_exactly_one():
 
 
 @pytest.mark.parametrize("cash", [0, -5000])
-def test_cash_on_cash_non_positive_cash_returns_zero(cash):
-    assert calculate_cash_on_cash(20000, 10000, cash) == 0.0
+def test_cash_on_cash_non_positive_cash_returns_none(cash):
+    assert calculate_cash_on_cash(20000, 10000, cash) is None
 
 
 def test_cash_on_cash_negative_cash_flow_is_negative():

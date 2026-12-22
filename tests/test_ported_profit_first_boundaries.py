@@ -138,8 +138,8 @@ def test_complete_expenses_have_nothing_missing():
     assert get_missing_fields_for_step("expenses", deal_with_income()) == []
 
 
-def test_default_deal_expenses_are_missing():
-    assert get_missing_fields_for_step("expenses", DealProfile())
+def test_default_deal_expenses_are_entered_zeros_not_missing():
+    assert get_missing_fields_for_step("expenses", DealProfile()) == []
 
 
 @pytest.mark.parametrize("missing", ["annual_insurance", "monthly_hoa"])
@@ -148,8 +148,9 @@ def test_positive_partial_opex_reports_missing_expenses(missing):
     if missing == "monthly_hoa":
         deal.property_details.asset_type = "Condo"
         deal.expense_line_items.annual_property_taxes = 5_000
+        deal.expense_line_items.monthly_hoa = None
     else:
-        setattr(deal.expense_line_items, missing, 0)
+        setattr(deal.expense_line_items, missing, None)
     deal.verdict_outputs = evaluate_deal_verdict(deal)
-    assert 0 < deal.verdict_outputs.annual_operating_expenses <= 42_000
+    assert deal.verdict_outputs.annual_operating_expenses is None
     assert missing in get_missing_fields_for_step("expenses", deal)

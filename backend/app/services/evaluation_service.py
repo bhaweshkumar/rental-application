@@ -3,18 +3,21 @@
 No financial formula lives here; everything delegates to rental_platform.
 """
 import copy
+from dataclasses import fields
 from typing import Optional
 
 from rental_platform.models.domain import DealProfile
 from rental_platform.services.market_service import apply_market_assumptions, set_vacancy_override
 from rental_platform.services.verdict_service import (
+    evaluate_deal_assessment,
     get_missing_fields_for_step,
+    missing_fields_by_step,
     refresh_deal_calculations,
 )
 
 from app.models.schemas.evaluations import EvaluationInputs
 
-ENGINE_VERSION = "2026.12.1"
+ENGINE_VERSION = "2026.12.2"
 # API step name -> verdict_service step name
 _MISSING_STEPS = {"property": "property", "income": "rent", "financing": "financing", "expenses": "expenses"}
 
@@ -24,6 +27,10 @@ def build_new_profile(name: str, address: str) -> DealProfile:
     # DealProfile defaults to a 250000 placeholder; a new evaluation must start with no price.
     profile.acquisition_details.purchase_price = None
     profile.property_details.address = address.strip()
+    # Never entered is None (missing); an explicit 0 is entered and warns (ADR-8).
+    profile.verdict_inputs.monthly_rent = None
+    for f in fields(profile.expense_line_items):
+        setattr(profile.expense_line_items, f.name, None)
     profile.other_details["evaluation"] = {"name": name, "current_step": "property"}
     return profile
 
@@ -87,11 +94,26 @@ def _missing(profile: DealProfile) -> dict[str, list[str]]:
 
 
 def is_complete(profile: DealProfile) -> bool:
-    return not any(_missing(profile).values())
+    """Complete means no missing field under the single engine (ADR-2, REQ-DEC-02)."""
+    p = copy.deepcopy(profile)
+    refresh_deal_calculations(p)
+    return not evaluate_deal_assessment(p).missing_fields
 
 
 def _num(value: Optional[float], available: bool = True):
     return value if available else None
+
+
+# API output name -> single-engine metric field (ADR-2)
+_OUTPUT_METRICS = {
+    "effective_gross_income": "effective_gross_income",
+    "noi": "noi",
+    "monthly_cash_flow": "monthly_cash_flow",
+    "dscr": "dscr",
+    "cap_rate": "cap_rate",
+    "cash_on_cash_return": "cash_on_cash",
+    "total_cash_required": "total_cash_required",
+}
 
 
 def compute_results(profile: DealProfile) -> dict:
@@ -99,21 +121,25 @@ def compute_results(profile: DealProfile) -> dict:
     refresh_deal_calculations(p)
     vo, cap = p.verdict_outputs, p.capital_markets_details
     has_price = (p.acquisition_details.purchase_price or 0) > 0
-    missing = _missing(p)
+    evaluation = evaluate_deal_assessment(p)
+    missing = evaluation.missing_fields
     return {
         "engine_version": ENGINE_VERSION,
-        "complete": not any(missing.values()),
+        "complete": not missing,
         "missing_fields": missing,
-        "verdict": {"status": vo.verdict_status, "reasons": list(vo.verdict_reasons)},
+        "missing_fields_by_step": missing_fields_by_step(missing),
+        "verdict": {"status": evaluation.status, "reasons": list(evaluation.reasons)},
+        # Null unless the state is available (REQ-DEC-02); no 0.0 for unknowns.
         "outputs": {
-            "effective_gross_income": vo.effective_gross_income,
             "annual_operating_expenses": vo.annual_operating_expenses,
-            "noi": vo.noi,
-            "monthly_cash_flow": vo.monthly_cash_flow,
-            "dscr": vo.dscr,
-            "cap_rate": vo.cap_rate,
-            "cash_on_cash_return": vo.cash_on_cash_return,
-            "total_cash_required": vo.total_cash_required,
+            **{
+                output: (getattr(evaluation, metric).value
+                         if getattr(evaluation, metric).state == "available" else None)
+                for output, metric in _OUTPUT_METRICS.items()
+            },
+        },
+        "output_states": {
+            output: getattr(evaluation, metric).state for output, metric in _OUTPUT_METRICS.items()
         },
         # Financing values are unavailable (null) without a purchase price.
         "financing": {
@@ -123,6 +149,34 @@ def compute_results(profile: DealProfile) -> dict:
             "monthly_payment": _num(cap.monthly_payment, has_price),
             "annual_debt_service": _num(cap.annual_debt_service, has_price),
         },
+    }
+
+
+def editable_view(profile: DealProfile) -> dict:
+    """User-editable input groups only (ADR-3). Excludes outputs, derived financing, and current_step."""
+    prop, cap, vi, acq = (
+        profile.property_details, profile.capital_markets_details,
+        profile.verdict_inputs, profile.acquisition_details,
+    )
+    return {
+        "property": {f: getattr(prop, f) for f in (
+            "address", "asset_type", "state", "sq_ft", "year_built", "market_phase",
+            "vacancy_is_override", "vacancy_override_pct",
+        )},
+        "purchase_price": acq.purchase_price,
+        "income": {f: getattr(vi, f) for f in (
+            "monthly_rent", "monthly_other_income", "vacancy_pct", "rent_ready_repairs",
+        )},
+        "expenses": {f: getattr(profile.expense_line_items, f) for f in (
+            "annual_property_taxes", "annual_insurance", "monthly_hoa",
+            "monthly_property_management", "monthly_maintenance_reserve",
+            "monthly_owner_paid_utilities", "monthly_other_expenses",
+        )},
+        "financing": {f: getattr(cap, f) for f in (
+            "ltv_pct", "down_payment", "closing_costs_pct", "interest_rate_pct",
+            "term_years", "closing_costs_explicit",
+        )},
+        "other": {k: v for k, v in profile.other_details.items() if k != "evaluation"},
     }
 
 

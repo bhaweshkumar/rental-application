@@ -1,0 +1,36 @@
+"""Decision rules and error types for the decision loop (REQ-DEC-03, REQ-DEC-04)."""
+from typing import Optional
+
+
+class IncompleteDecisionError(Exception):
+    def __init__(self, missing_fields: list[str], missing_fields_by_step: dict[str, list[str]]):
+        super().__init__("Decision blocked: required fields are missing")
+        self.missing_fields = missing_fields
+        self.missing_fields_by_step = missing_fields_by_step
+
+
+class WarningsNotAcknowledgedError(Exception):
+    def __init__(self, warnings: list[dict]):
+        super().__init__("Warnings must be acknowledged before this decision")
+        self.warnings = warnings
+
+
+def enforce_decision_rules(
+    decision_type: str,
+    payload: dict,
+    acknowledged: Optional[list[str]],
+) -> None:
+    """Pursue and pass need no missing fields and every current warning acknowledged.
+
+    Investigate further is always allowed; missing fields and warnings are stored.
+    """
+    if decision_type == "investigate_further":
+        return
+    missing = payload["missing_fields"]
+    if missing:
+        from rental_platform.services.verdict_service import missing_fields_by_step
+
+        raise IncompleteDecisionError(list(missing), missing_fields_by_step(missing))
+    required = {warning["code"] for warning in payload["warnings"]}
+    if required - set(acknowledged or []):
+        raise WarningsNotAcknowledgedError(payload["warnings"])

@@ -303,6 +303,7 @@ def test_itemized_expense_overflow_is_unavailable_in_all_evaluation_paths(overri
     deal = DealProfile(expense_line_items=expenses)
     deal.acquisition_details.purchase_price = 250000
     deal.verdict_inputs.monthly_rent = 2500
+    deal.verdict_inputs.rent_ready_repairs = 0
     assert "expense_items" in get_missing_fields_for_step("expenses", deal)
     refresh_deal_calculations(deal)
     outputs = deal.verdict_outputs
@@ -379,6 +380,7 @@ def test_invalid_expenses_clear_verdict_and_refreshed_underwriting(value):
     deal = DealProfile()
     deal.acquisition_details.purchase_price = 250000
     deal.verdict_inputs.monthly_rent = 2500
+    deal.verdict_inputs.rent_ready_repairs = 0
     refresh_deal_calculations(deal)
     assert deal.verdict_outputs.noi is not None
     deal.expense_line_items.monthly_hoa = value
@@ -415,7 +417,7 @@ def test_invalid_expenses_clear_verdict_and_refreshed_underwriting(value):
         "monthly_maintenance_reserve",
     ],
 )
-def test_zero_required_expenses_remain_incomplete(field):
+def test_zero_required_expenses_warn_and_are_not_missing(field):
     expenses = ExpenseLineItems(
         annual_property_taxes=3000,
         annual_insurance=1200,
@@ -425,7 +427,10 @@ def test_zero_required_expenses_remain_incomplete(field):
     setattr(expenses, field, 0)
     deal = DealProfile(expense_line_items=expenses)
 
-    assert field in get_missing_fields_for_step("expenses", deal)
+    from rental_platform.services.verdict_service import get_warnings
+
+    assert field not in get_missing_fields_for_step("expenses", deal)
+    assert "REQUIRED_EXPENSE_ZERO" in [w["code"] for w in get_warnings(deal)]
 
 
 @pytest.mark.parametrize("cash_flow, dscr", [(None, 1.5), (500, None)])
@@ -550,8 +555,11 @@ def test_get_missing_fields_for_step_blocks_progression_until_required_inputs_pr
     deal.property_details.year_built = 1990
     deal.acquisition_details.purchase_price = 200000
 
+    deal.verdict_inputs.rent_ready_repairs = 0
     assert get_missing_fields_for_step("property", deal) == []
+    deal.verdict_inputs.monthly_rent = None
     assert "monthly_rent" in get_missing_fields_for_step("rent", deal)
+    deal.verdict_inputs.monthly_rent = 0
 
     deal.verdict_inputs.monthly_rent = 2500
     assert "loan_amount" in get_missing_fields_for_step("financing", deal)
@@ -559,6 +567,7 @@ def test_get_missing_fields_for_step_blocks_progression_until_required_inputs_pr
     deal.capital_markets_details.loan_amount = 150000
     deal.capital_markets_details.monthly_payment = 1200
     deal.capital_markets_details.annual_debt_service = 14400
+    deal.expense_line_items.annual_property_taxes = None
     assert "annual_property_taxes" in get_missing_fields_for_step("expenses", deal)
 
 
@@ -570,6 +579,7 @@ def test_get_missing_fields_for_step_requires_hoa_for_condo_and_townhome(asset_t
     deal.expense_line_items.annual_insurance = 1200
     deal.expense_line_items.monthly_property_management = 150
     deal.expense_line_items.monthly_maintenance_reserve = 125
+    deal.expense_line_items.monthly_hoa = None
 
     missing = get_missing_fields_for_step("expenses", deal)
 
@@ -776,6 +786,7 @@ def test_refresh_restores_investor_down_payment_after_unknown_purchase(purchase_
     deal.other_details["wizard_financing_mode"] = "Down Payment $"
     deal.acquisition_details.purchase_price = 250000
     deal.capital_markets_details.down_payment = 50000
+    deal.verdict_inputs.rent_ready_repairs = 0
     refresh_deal_calculations(deal)
 
     deal.acquisition_details.purchase_price = purchase_price

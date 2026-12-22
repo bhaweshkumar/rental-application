@@ -24,6 +24,16 @@ class RevisionConflictError(Exception):
         self.current_revision = current_revision
 
 
+class SnapshotLimitError(Exception):
+    """Soft cap of snapshots per evaluation reached (REQ-DEC-01, Q-7)."""
+
+    status_code = 409
+
+    def __init__(self, deal_id: str):
+        super().__init__("Snapshot limit reached")
+        self.deal_id = deal_id
+
+
 class IdempotencyConflictError(ValueError):
     """Raised when an operation ID is reused for different content."""
 
@@ -616,6 +626,7 @@ class DealRepository(BaseRepository[Deal]):
         user_id: str,
         expected_revision: int,
         updates: dict,
+        bump_revision: bool = True,
     ) -> Deal:
         updates = dict(updates)
         if {"id", "user_id", "revision"}.intersection(updates):
@@ -625,8 +636,9 @@ class DealRepository(BaseRepository[Deal]):
         # calculated by the database so two sessions cannot both win.
         with db.begin_nested():
             values = dict(updates)
+            # bump_revision False: a step-only or no-op PUT keeps the revision (ADR-3).
             values.update(
-                revision=Deal.revision + 1,
+                revision=Deal.revision + 1 if bump_revision else Deal.revision,
                 updated_at=self._utc_now(),
             )
             result = db.execute(
@@ -655,12 +667,6 @@ class DealRepository(BaseRepository[Deal]):
                     expected_revision,
                     current_revision,
                 )
-            db.execute(
-                update(DealVerdict)
-                .where(DealVerdict.deal_id == deal_id)
-                .values(outdated=True)
-                .execution_options(synchronize_session=False)
-            )
             db.flush()
         db.commit()
         db.expire_all()
@@ -709,6 +715,181 @@ class DealRepository(BaseRepository[Deal]):
         db.commit()
         db.refresh(snapshot)
         return snapshot
+
+    # ── Slice 2: server-built snapshots and decisions (ADR-5, ADR-7) ──────────
+
+    @staticmethod
+    def _namespaced_id(namespace: str, deal_id: str, operation_id: str) -> str:
+        """Stored ids are per evaluation, so a reused client UUID never collides across owners."""
+        return str(uuid.uuid5(uuid.UUID(deal_id), f"{namespace}:{operation_id}"))
+
+    @staticmethod
+    def normalize_notes_and_codes(notes: Optional[str], codes) -> tuple[Optional[str], list[str]]:
+        """Single normalization for replay comparison and storage (ADR-5 item 4)."""
+        cleaned = notes.strip() if notes is not None else None
+        return (cleaned or None), sorted(set(codes or []))
+
+    def _load_snapshot_for_replay(self, db: Session, snapshot_id: str, deal_id: str):
+        return db.get(AnalysisSnapshot, snapshot_id, populate_existing=True)
+
+    def save_analysis_server_built(
+        self,
+        db: Session,
+        *,
+        deal_id: str,
+        user_id: str,
+        expected_revision: int,
+        operation_id: str,
+        build_payload,
+        soft_cap: int = 500,
+    ) -> tuple[AnalysisSnapshot, bool]:
+        """Returns (snapshot, created). Replay returns the stored record and adds no event."""
+        snapshot_id = self._namespaced_id("snapshot", deal_id, operation_id)
+
+        def replay_or_conflict():
+            existing = self._load_snapshot_for_replay(db, snapshot_id, deal_id)
+            if existing is None:
+                return None
+            if existing.deal_id != deal_id or existing.assessment_revision != expected_revision \
+                    or existing.payload.get("origin") != "save":
+                raise IdempotencyConflictError("Idempotency key conflicts with an existing analysis")
+            return existing, False
+
+        replayed = replay_or_conflict()
+        if replayed is not None:
+            return replayed
+        try:
+            with db.begin_nested():
+                self._assert_deal_revision(db, deal_id=deal_id, user_id=user_id, expected_revision=expected_revision)
+                count = db.execute(
+                    select(AnalysisSnapshot.id).where(AnalysisSnapshot.deal_id == deal_id)
+                ).all()
+                if len(count) >= soft_cap:
+                    raise SnapshotLimitError(deal_id)
+                deal = db.get(Deal, deal_id)
+                snapshot = AnalysisSnapshot(
+                    id=snapshot_id,
+                    deal_id=deal_id,
+                    assessment_revision=expected_revision,
+                    created_at=self._utc_now(),
+                    payload=build_payload(deal),
+                )
+                db.add(snapshot)
+                db.flush()
+                self._insert_activity_event(
+                    db,
+                    deal_id=deal_id,
+                    event_type=ActivityEventType.analysis_saved,
+                    source_record_id=snapshot.id,
+                    expected_revision=expected_revision,
+                )
+                db.flush()
+            return snapshot, True
+        except IntegrityError:
+            # Concurrent same operation_id: the nested transaction rolled back; re-run the lookup.
+            replayed = replay_or_conflict()
+            if replayed is None:
+                raise
+            return replayed
+
+    def record_decision_with_snapshot(
+        self,
+        db: Session,
+        *,
+        deal_id: str,
+        user_id: str,
+        expected_revision: int,
+        operation_id: str,
+        decision_type: str,
+        notes: Optional[str],
+        acknowledged_warnings,
+        build_payload,
+        soft_cap: int = 500,
+    ) -> tuple[DealVerdict, AnalysisSnapshot, bool]:
+        """Writes snapshot, decision, and one decision_recorded event together (ADR-7)."""
+        decision_id = self._namespaced_id("decision", deal_id, operation_id)
+        snapshot_id = self._namespaced_id("decision-snapshot", deal_id, operation_id)
+        notes_n, codes_n = self.normalize_notes_and_codes(notes, acknowledged_warnings)
+
+        def replay_or_conflict():
+            decision = db.get(DealVerdict, decision_id, populate_existing=True)
+            if decision is None:
+                return None
+            stored = (decision.snapshot_payload or {}).get("decision", {})
+            if (
+                decision.deal_id != deal_id
+                or decision.assessment_revision != expected_revision
+                or decision.decision_type != decision_type
+                or stored.get("notes") != notes_n
+                or sorted(stored.get("acknowledged_warnings", [])) != codes_n
+            ):
+                raise IdempotencyConflictError("Idempotency key conflicts with an existing decision")
+            snapshot = db.get(AnalysisSnapshot, snapshot_id, populate_existing=True)
+            return decision, snapshot, False
+
+        replayed = replay_or_conflict()
+        if replayed is not None:
+            return replayed
+        try:
+            with db.begin_nested():
+                self._assert_deal_revision(db, deal_id=deal_id, user_id=user_id, expected_revision=expected_revision)
+                count = db.execute(
+                    select(AnalysisSnapshot.id).where(AnalysisSnapshot.deal_id == deal_id)
+                ).all()
+                if len(count) >= soft_cap:
+                    raise SnapshotLimitError(deal_id)
+                deal = db.get(Deal, deal_id)
+                payload = build_payload(deal)
+                snapshot = AnalysisSnapshot(
+                    id=snapshot_id,
+                    deal_id=deal_id,
+                    assessment_revision=expected_revision,
+                    created_at=self._utc_now(),
+                    payload=payload,
+                )
+                db.add(snapshot)
+                db.flush()
+                evaluation = payload["results"]["evaluation"]
+                metrics = {name: m["value"] if m["state"] == "available" else None
+                           for name, m in evaluation["metrics"].items()}
+                decision = DealVerdict(
+                    id=decision_id,
+                    deal_id=deal_id,
+                    verdict_status=evaluation["status"],
+                    monthly_cash_flow=metrics["monthly_cash_flow"],
+                    dscr=metrics["dscr"],
+                    cap_rate=metrics["cap_rate"],
+                    cash_on_cash_return=metrics["cash_on_cash"],
+                    total_cash_required=metrics["total_cash_required"],
+                    noi=metrics["noi"],
+                    decision_type=decision_type,
+                    assessment_revision=expected_revision,
+                    snapshot_payload={"decision": {
+                        "type": decision_type,
+                        "notes": notes_n,
+                        "acknowledged_warnings": codes_n,
+                    }},
+                    missing_fields=list(payload["missing_fields"]),
+                    outdated=False,
+                    analysis_snapshot_id=snapshot.id,
+                    computed_at=self._utc_now(),
+                )
+                db.add(decision)
+                db.flush()
+                self._insert_activity_event(
+                    db,
+                    deal_id=deal_id,
+                    event_type=ActivityEventType.decision_recorded,
+                    source_record_id=decision.id,
+                    expected_revision=expected_revision,
+                )
+                db.flush()
+            return decision, snapshot, True
+        except IntegrityError:
+            replayed = replay_or_conflict()
+            if replayed is None:
+                raise
+            return replayed
 
     def local_metrics(self, db: Session) -> dict:
         """Aggregate retained local decision snapshots by UTC month."""

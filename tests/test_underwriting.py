@@ -48,6 +48,6 @@ def test_calculate_cash_on_cash():
 
 def test_handle_division_by_zero():
     """Ensure calculations handle zero denominators gracefully."""
-    assert calculate_cap_rate(10000, 0) == 0
-    assert calculate_dscr(10000, 0) == 0
-    assert calculate_cash_on_cash(10000, 5000, 0) == 0
+    assert calculate_cap_rate(10000, 0) is None
+    assert calculate_dscr(10000, 0) is None
+    assert calculate_cash_on_cash(10000, 5000, 0) is None

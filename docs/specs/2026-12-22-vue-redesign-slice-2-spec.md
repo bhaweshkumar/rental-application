@@ -2,15 +2,15 @@
 
 ## Status
 
-Draft (awaiting owner approval). No implementation may start until approved
+Approved by owner (2026-12-22). Implementation may proceed per the plan
 (AGENTS.md, Spec-Driven Development). Builds on the approved
 [slice 1 spec](2026-12-21-vue-redesign-slice-1-spec.md). Where this spec
 changes a slice 1 decision it says so (ADR-3, ADR-2). Owner decisions of
 2026-12-21 are binding and are reflected in ADR-1 to ADR-4 and the scope.
 Review round 1 (2026-12-22) findings are applied; see
-[Appendix C](#appendix-c-review-round-1-disposition). ADR-8 (deviation from
-north star FR-05) and ADR-9 (guard on the `/deals` write routes) need explicit
-owner sign-off.
+[Appendix C](#appendix-c-review-round-1-disposition). ADR-8 (warn, not block, for zeros; deviation from
+north star FR-05) and ADR-9 (guard on the `/deals` write routes) are accepted by
+owner (2026-12-22).
 
 ## Problem and Goals
 
@@ -411,23 +411,24 @@ behavior of evaluations. Excludes status pipeline, archive, hosted auth.
 
 ### ADR-8: Recorded deviations from north star FR-05
 
-- **Decision:** accept three deviations, for owner sign-off.
-  1. Zero rent and zero required expense lines **block** Pursue/Pass (FR-05
-     says "warn"). Reason: the model stores `0.0` defaults, so an entered zero
-     cannot be told from "never entered" (Q-2).
+- **Decision:** accept three deviations, owner-accepted 2026-12-22.
+  1. Zero rent and zero required expense lines **warn** (FR-05 wording), with
+     acknowledgment required for Pursue/Pass. Only `None` (never entered) is
+     missing and blocks. Reason: the model stores `0.0` defaults, so a zero is
+     treated as entered and flagged (Q-2).
   2. "A valid cash or financed purchase choice" is satisfied by a fixed
      `financed` mode; all-cash is deferred (slice 1 constraint, `LtvPct ge=1`).
   3. "Explicitly entered" cannot be enforced for float fields until fields are
      nullable (later slice). The snapshot instead records the full criteria set
      in `assumptions.criteria`, covering FR-05's "criteria" requirement.
 - **Alternatives:** (a) nullable fields now (model and storage change, larger
-  slice); (b) warn instead of block for zeros (accepts decisions made on
-  unentered defaults).
-- **Pros:** no decision is recorded on silent defaults. **Cons:** stricter than
-  the north star; some users must type an explicit 0 for optional-looking
-  required lines. **Risks:** R-9. **Reversibility:** Easy.
+  slice); (b) block zeros (owner rejected: a true 0 would force users to block on a
+  valid input).
+- **Pros:** matches FR-05; a zero is a valid entry. **Cons:** a decision can be
+  recorded on a silent `0.0` default; the warning and acknowledgment gate are
+  the only protection. **Risks:** R-9. **Reversibility:** Easy.
 - **Pointer:** a note is added under north star FR-05 pointing here (Change
-  Impact). **Status:** proposed, needs owner sign-off.
+  Impact). **Status:** accepted by owner (2026-12-22).
 
 ### ADR-9: `/deals` write routes refuse evaluation deals
 
@@ -452,7 +453,7 @@ behavior of evaluations. Excludes status pipeline, archive, hosted auth.
 - **Provenance:** server-built records carry `origin` (and `schema_version: 2`);
   History shows any record without it as "Client-supplied, unverified", with no
   Pursue/Pass authority styling, and never merges it into decision counts.
-- **Status:** proposed, needs owner sign-off. **Blast radius:** `/deals` tests
+- **Status:** accepted by owner (2026-12-22). **Blast radius:** `/deals` tests
   that use evaluation-created deals (expected none; plan Task 1 greps).
 
 
@@ -479,7 +480,7 @@ a failing test is committed and shown failing before the fix.
 | D-2 | Two vocabularies in one snapshot | `results.evaluation.status` = `pass`, `results.verdict_outputs.verdict_status` = `Pass` (also `Caution`); backend defaults `verdict_status` to `metrics.get("status", "investigate")` | New snapshots contain only `pass`/`fail`/`investigate`; no `verdict_outputs` key | `tests/test_analysis_history.py::test_snapshot_has_single_status_vocabulary` |
 | D-3 | No-debt monthly cash flow is 0.0 (and DSCR shown as 0) | Down Payment $ = price (loan 0, debt service 0): NOI 25800.0, `monthly_cash_flow` 0.0, `dscr` 0.0 (expected 2150.0 and unavailable). Reachable through the API (slice 1 allows `down_payment` up to `Money`, so equal to price) | `evaluate_deal_verdict`: cash flow = NOI/12 when debt service is 0; DSCR state `not_applicable` with reason "No debt service" (the engine already has this state for cash purchases), so the UI can render "no debt" (slice 1 Financing AC, ~line 262) instead of 0. The financing-step rule (`loan_amount` and `annual_debt_service` > 0) still reports these missing, so status is `investigate`; the Analysis step shows "Incomplete: financing" and labels cash flow "provisional" | `test_verdict_workflow.py::test_cash_flow_without_debt_uses_noi` |
 | D-4 | Zero or negative denominators return 0.0 | `calculate_dscr(100, 0)` = 0.0; `calculate_cap_rate(100, 0)` = 0.0; `calculate_cash_on_cash(100, 0, 0)` = 0.0; `calculate_dscr(-5000, -1)` = 0.0. Existing tests `tests/test_underwriting.py:51-53` assert 0 | Return `None` ("unavailable") for price <= 0, debt service <= 0, invested cash <= 0; callers (`evaluate_deal_verdict` only) propagate `None`. Re-exported by `rental_platform/services/__init__.py`. Existing assertions of `0`/`0.0` for non-positive denominators (grep of `tests/` and `backend/tests/`): `tests/test_underwriting.py:51-53` (3) and `tests/test_service_gap_coverage.py:114,127,140` (3 parametrized tests, 2 cases each). All change to `is None`. `test_service_gap_coverage.py:118` (`noi=0`, valid price) stays `0.0` | `tests/test_underwriting.py`, `tests/test_service_gap_coverage.py` (updated asserts + negative-denominator cases) |
-| D-5 | Zero rent treated as present | `monthly_rent=0`: `evaluate_assessment` gives `fail`, missing `[]`, reason "Monthly cash flow is negative after debt service."; step rule and legacy say rent missing | `monthly_rent` None or <= 0 is missing `monthly_rent`; status `investigate` | `test_verdict_workflow.py::test_zero_rent_is_missing` |
+| D-5 | Zero rent treated as present | `monthly_rent=0`: `evaluate_assessment` gives `fail`, missing `[]`, reason "Monthly cash flow is negative after debt service."; step rule and legacy say rent missing | `monthly_rent` None is missing `monthly_rent` (status `investigate`); `monthly_rent=0` is entered, raises `RENT_ZERO`, and the step rule matches `evaluate_assessment` (ADR-8) | `test_verdict_workflow.py::test_zero_rent_is_missing`, `test_zero_rent_warns` |
 | D-6 | `rent_ready_repairs` (and closing costs) None handled as 0 on one path | Repairs None: legacy `total_cash_required` = 84000.0, CoC = 8.24; `evaluate_assessment` marks them unavailable and lists `rent_ready_repairs` missing; `is_complete()` is `True` while the snapshot lists it missing. Closing costs `else 0.0` in `evaluate_deal_verdict:402-404` [code read; unreachable via API because refresh sets it] | Legacy path yields `None` total cash and CoC when repairs or closing costs are None. `get_missing_fields_for_step("property", deal)` in `verdict_service.py` gains `rent_ready_repairs is None` (it has no repairs rule today). `evaluation_service.is_complete` therefore flips to false for existing evaluations without repairs; Home "incomplete" count and the `/evaluations` list change with it (decided, Q-1 closed). The field already lives on the Property step in `stepFields.ts` | `test_verdict_workflow.py::test_missing_repairs_makes_total_cash_unavailable`, `backend/tests/test_evaluations_api.py::test_incomplete_until_repairs_entered`, `test_is_complete_flips_when_repairs_missing` |
 | D-7 | Thresholds hard-coded in `classify_verdict` | `classify_verdict(100, 1.3)` gives `Caution` and has no target parameters | **Deferred.** After ADR-2 nothing stores or displays `classify_verdict`; fixing it is dead-code work no owner decision needs. Listed in the disposition table | none this slice |
 
@@ -589,7 +590,7 @@ same as slice 1); a missing, foreign, or non-evaluation id returns 404
 
 | Rule | Pursue / Pass | Investigate further |
 | --- | --- | --- |
-| Any missing field (positive price, rent > 0, required expenses entered, rent-ready repairs entered, valid financing, address, state, sq ft, year built) | Blocked | Allowed; missing fields shown and stored |
+| Any missing field (positive price, rent entered (0 allowed, warns), required expenses entered (0 allowed, warns), rent-ready repairs entered, valid financing, address, state, sq ft, year built) | Blocked | Allowed; missing fields shown and stored |
 | Purchase mode | Always `financed` this slice (all-cash deferred) | same |
 | Explicit-zero warnings (non-blocking) | Must be acknowledged | Shown, no acknowledgment needed |
 | Assessment status `fail` or `investigate` with nothing missing | Allowed, status shown (a decision is distinct from the assessment) | Allowed |
@@ -600,9 +601,10 @@ same as slice 1); a missing, foreign, or non-evaluation id returns 404
 - Deviations from FR-05 are recorded in ADR-8 (owner sign-off).
 - Warning codes: `VACANCY_ZERO` (vacancy 0%), `REPAIRS_ZERO` (repairs
   explicitly 0), `OPTIONAL_EXPENSES_ZERO` (HOA, owner-paid utilities, other all
-  0 for a non-condo/townhome). Zero rent and zero required expenses are
-  missing fields (D-5, expenses step rule), which is stricter than FR-05's
-  "warn" (ADR-8).
+  0 for a non-condo/townhome), `RENT_ZERO` (monthly rent 0), and
+  `REQUIRED_EXPENSE_ZERO` (a required expense line 0). Zero rent and zero
+  required expenses are entered values, not missing fields (D-5, ADR-8); only
+  `None` is missing.
 - Acceptance criteria: each rule has a service-level test; the response
   contains no value Vue must compute.
 
@@ -1079,16 +1081,15 @@ states; axe on all new views; keyboard-only run; timing capture.
 | R-6 | "Pass" means two things (assessment versus decision) | Distinct labels (REQ-DEC-13, Q-3) |
 | R-7 | Unbounded snapshots from repeated saves | Soft cap of 500 per evaluation (409 `SNAPSHOT_LIMIT`); paging |
 | R-8 | Reverted edit still shows outdated | Accepted semantics, stated in the UI copy ("inputs may differ") |
-| R-9 | Stricter-than-FR-05 blocking on default zeros frustrates users | Gap list is actionable; ADR-8 sign-off |
+| R-9 | Silent `0.0` defaults can support a decision | Zero warnings with acknowledgment (ADR-8); `None` is the only missing state |
 
 ### Open questions (each with recommendation and default)
 
 - **Q-1 (closed, owner may veto):** `rent_ready_repairs` is required on the
   Property step; explicit 0 allowed (warning `REPAIRS_ZERO`). Effect: existing
   evaluations without repairs show incomplete (D-6).
-- **Q-2 (now ADR-8):** zero rent and zero required expenses block instead of
-  warn. Needs sign-off. Default: block. Alternative: nullable fields (later
-  slice).
+- **Q-2 (now ADR-8, owner answer 2026-12-22):** warn, not block. Alternative
+  nullable fields (later slice).
 - **Q-3:** Assessment display labels "Meets criteria / Fails criteria / Needs
   review". Default: yes (API values unchanged).
 - **Q-4:** Decision notes as JSON inside `snapshot_payload` (no migration)
@@ -1200,4 +1201,5 @@ a defect.
 | Date | Summary |
 | --- | --- |
 | 2026-12-22 | Draft created from owner decisions of 2026-12-21; defects reproduced; awaiting owner approval |
+| 2026-12-22 | Owner decisions: spec approved; ADR-8 changed to warn for zeros (was block); ADR-9 accepted; Q-1, Q-3, Q-4 (JSON notes), Q-6, Q-7, Q-8 accepted; Q-5 later; D-5 and R-9 updated for warn
 | 2026-12-22 | Review round 1 applied (2 blockers, 12 majors, 6 minors); ADR-8 and ADR-9 added; D-7 deferred; schema v2; `missing_fields_by_step` rename |

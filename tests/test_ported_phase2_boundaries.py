@@ -107,9 +107,9 @@ def test_missing_purchase_price_not_mutated_and_cash_metrics_unknown():
     assert out.dscr is None
 
 
-def test_unknown_repairs_with_known_purchase_still_computes_precise_cash():
-    """Service treats unknown repairs as 0; page hides the figure (page_only_logic)."""
+def test_unknown_repairs_with_known_purchase_make_total_cash_unavailable():
+    """D-6: unknown repairs make total cash unavailable, not 0 (slice 2)."""
     deal = DealProfile()
     deal.verdict_inputs.rent_ready_repairs = None
     refresh_deal_calculations(deal)
-    assert deal.verdict_outputs.total_cash_required is not None
+    assert deal.verdict_outputs.total_cash_required is None

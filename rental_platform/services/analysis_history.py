@@ -1,17 +1,78 @@
 """Immutable wizard snapshot serialization and guarded draft restoration."""
 import copy
 from dataclasses import asdict
+from typing import Optional
 
 from rental_platform.models import DealProfile, VersionedAssessment
 from rental_platform.models.serialization import deal_from_record as _deal_from_record
 from rental_platform.services.verdict_service import (
+    build_assessment,
     evaluate_assessment,
+    evaluate_deal_assessment,
     get_missing_fields_for_step,
+    get_warnings,
+    missing_fields_by_step,
     refresh_deal_calculations,
 )
 
+SNAPSHOT_SCHEMA_VERSION = 2
+_METRIC_FIELDS = (
+    "noi", "effective_gross_income", "monthly_cash_flow", "dscr",
+    "cap_rate", "cash_on_cash", "total_cash_required",
+)
+
+
+def build_snapshot_payload(
+    deal: DealProfile,
+    origin: str,
+    revision: int,
+    engine_version: str,
+    evaluation_inputs: Optional[dict] = None,
+) -> dict:
+    """Schema v2 payload (ADR-6): deterministic for one deal_data, engine version, and revision.
+
+    No wall-clock value is included; timestamps live on the stored row. `evaluation_inputs`
+    is the API-level inputs view, supplied by the caller (it is not a rental_platform concept).
+    """
+    if origin not in {"save", "decision"}:
+        raise ValueError("origin must be 'save' or 'decision'.")
+    working = copy.deepcopy(deal)
+    refresh_deal_calculations(working)
+    assessment = build_assessment(working)
+    evaluation = evaluate_deal_assessment(working)
+    metrics = {name: asdict(getattr(evaluation, name)) for name in _METRIC_FIELDS}
+    return {
+        "schema_version": SNAPSHOT_SCHEMA_VERSION,
+        "engine_version": engine_version,
+        "origin": origin,
+        "source_revision": revision,
+        "inputs": {"evaluation": evaluation_inputs, "assessment": asdict(assessment)},
+        "assumptions": {
+            "criteria": {
+                "monthly_cash_flow_target": assessment.monthly_cash_flow_target,
+                "dscr_target": assessment.dscr_target,
+            },
+            "purchase_mode": assessment.purchase_mode,
+            "expense_mode": assessment.expense_mode,
+            "financing_mode": working.other_details.get("wizard_financing_mode", "LTV %"),
+            "vacancy_is_override": working.property_details.vacancy_is_override,
+        },
+        "results": {
+            "evaluation": {
+                "status": evaluation.status,
+                "reasons": list(evaluation.reasons),
+                "missing_fields": list(evaluation.missing_fields),
+                "metrics": metrics,
+            },
+        },
+        "availability": {name: metric["state"] for name, metric in metrics.items()},
+        "warnings": get_warnings(working),
+        "missing_fields": list(evaluation.missing_fields),
+    }
+
 
 def make_snapshot(profile: DealProfile) -> dict:
+    """Legacy schema v1 writer. Retained only for restore fixtures; production writes use build_snapshot_payload."""
     deal = copy.deepcopy(profile)
     refresh_deal_calculations(deal)
     capital = deal.capital_markets_details

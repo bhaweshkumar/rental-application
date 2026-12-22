@@ -1,6 +1,7 @@
 """Verdict evaluation service — deal scoring and calculation refresh."""
+from dataclasses import replace
 from math import isfinite
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from rental_platform.models import (
     DealProfile,
@@ -34,6 +35,35 @@ _EXPENSE_FIELDS = (
     "monthly_owner_paid_utilities",
     "monthly_other_expenses",
 )
+
+
+# Canonical missing-field names -> wizard step (REQ-DEC-02). Order is the flat missing-list order.
+CANONICAL_FIELD_STEPS: Dict[str, str] = {
+    "address": "property",
+    "state": "property",
+    "sq_ft": "property",
+    "year_built": "property",
+    "purchase_price": "property",
+    "rent_ready_repairs": "property",
+    "monthly_rent": "income",
+    "vacancy_pct": "income",
+    "annual_property_taxes": "expenses",
+    "annual_insurance": "expenses",
+    "monthly_hoa": "expenses",
+    "monthly_property_management": "expenses",
+    "monthly_maintenance_reserve": "expenses",
+    "monthly_owner_paid_utilities": "expenses",
+    "monthly_other_expenses": "expenses",
+    "expense_items": "expenses",
+    "loan_amount": "financing",
+    "monthly_payment": "financing",
+    "annual_debt_service": "financing",
+    "closing_costs": "financing",
+    "annual_interest_rate_pct": "financing",
+    "term_years": "financing",
+}
+_STEP_TO_CANONICAL_KEY = {"rent": "income", "property": "property", "expenses": "expenses", "financing": "financing"}
+_CONDO_LIKE = {"Condo", "Townhome"}
 
 
 def _is_valid_expense_amount(value) -> bool:
@@ -287,20 +317,28 @@ def evaluate_assessment(assessment: VersionedAssessment) -> VersionedEvaluation:
     if missing:
         reasons.append("Missing or invalid inputs: " + ", ".join(missing))
     else:
+        cash_flow_met = (
+            monthly_cash_flow_value is not None
+            and monthly_cash_flow_value >= assessment.monthly_cash_flow_target
+        )
+        dscr_met = dscr_value is None or dscr_value >= assessment.dscr_target
         if monthly_cash_flow_value is not None and monthly_cash_flow_value < 0:
             status = "fail"
             reasons.append("Monthly cash flow is negative after debt service.")
         elif assessment.purchase_mode == "cash":
-            status = "pass" if monthly_cash_flow_value is not None and monthly_cash_flow_value >= assessment.monthly_cash_flow_target else "investigate"
-        elif dscr_value is not None:
-            if (
-                monthly_cash_flow_value is not None
-                and monthly_cash_flow_value >= assessment.monthly_cash_flow_target
-                and dscr_value >= assessment.dscr_target
-            ):
-                status = "pass"
-            else:
-                status = "investigate"
+            status = "pass" if cash_flow_met else "investigate"
+        elif dscr_value is not None and cash_flow_met and dscr_met:
+            status = "pass"
+        if status == "pass":
+            reasons = [
+                f"Monthly cash flow meets the ${assessment.monthly_cash_flow_target:,.0f} target.",
+                f"DSCR meets the {assessment.dscr_target:.2f} target.",
+            ]
+        elif status == "investigate":
+            if not cash_flow_met:
+                reasons.append(f"Monthly cash flow is below the ${assessment.monthly_cash_flow_target:,.0f} target.")
+            if not dscr_met:
+                reasons.append(f"DSCR is below the {assessment.dscr_target:.2f} target.")
 
     return VersionedEvaluation(
         noi=noi,
@@ -331,10 +369,13 @@ def get_missing_fields_for_step(step: str, deal: DealProfile) -> List[str]:
             missing.append("year_built")
         if deal.acquisition_details.purchase_price is None or deal.acquisition_details.purchase_price <= 0:
             missing.append("purchase_price")
+        if deal.verdict_inputs.rent_ready_repairs is None:
+            missing.append("rent_ready_repairs")
         return missing
 
     if step == "rent":
-        if deal.verdict_inputs.monthly_rent <= 0:
+        # ADR-8: an explicit 0 is entered (warns, see get_warnings); only None is missing.
+        if deal.verdict_inputs.monthly_rent is None:
             missing.append("monthly_rent")
         return missing
 
@@ -348,20 +389,8 @@ def get_missing_fields_for_step(step: str, deal: DealProfile) -> List[str]:
         return missing
 
     if step == "expenses":
-        required_fields = {
-            "annual_property_taxes",
-            "annual_insurance",
-            "monthly_property_management",
-            "monthly_maintenance_reserve",
-        }
-        if deal.property_details.asset_type in {"Condo", "Townhome"}:
-            required_fields.add("monthly_hoa")
-
         for field in _EXPENSE_FIELDS:
-            value = getattr(deal.expense_line_items, field)
-            if not _is_valid_expense_amount(value) or (
-                field in required_fields and value == 0
-            ):
+            if not _is_valid_expense_amount(getattr(deal.expense_line_items, field)):
                 missing.append(field)
         if all(
             _is_valid_expense_amount(getattr(deal.expense_line_items, field))
@@ -383,32 +412,41 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
     capital = deal.capital_markets_details
     purchase_price = deal.acquisition_details.purchase_price
 
-    annual_gross_rent = (verdict_inputs.monthly_rent + verdict_inputs.monthly_other_income) * 12
+    rent_known = verdict_inputs.monthly_rent is not None
+    annual_gross_rent = (verdict_inputs.monthly_rent + verdict_inputs.monthly_other_income) * 12 if rent_known else None
     try:
         annual_operating_expenses = calculate_annual_operating_expenses(expenses)
     except ValueError:
         annual_operating_expenses = None
-    effective_gross_income = annual_gross_rent * (1 - (verdict_inputs.vacancy_pct / 100.0))
+    effective_gross_income = (
+        annual_gross_rent * (1 - (verdict_inputs.vacancy_pct / 100.0)) if rent_known else None
+    )
     noi = (
         calculate_noi(annual_gross_rent, verdict_inputs.vacancy_pct, annual_operating_expenses)
-        if annual_operating_expenses is not None else None
+        if annual_operating_expenses is not None and rent_known else None
     )
     if purchase_price is None or purchase_price <= 0:
         dscr = monthly_cash_flow = None
         cap_rate = cash_on_cash_return = total_cash_required = None
     else:
-        total_cash_required = calculate_total_cash_invested(
-            capital.down_payment,
-            capital.closing_costs if capital.closing_costs is not None else 0.0,
-            verdict_inputs.rent_ready_repairs if verdict_inputs.rent_ready_repairs is not None else 0.0,
-        )
+        # D-6: an unknown repairs or closing-costs value makes total cash unknown, not zero.
+        if verdict_inputs.rent_ready_repairs is None or capital.closing_costs is None:
+            total_cash_required = None
+        else:
+            total_cash_required = calculate_total_cash_invested(
+                capital.down_payment, capital.closing_costs, verdict_inputs.rent_ready_repairs,
+            )
         if noi is None:
             dscr = monthly_cash_flow = cap_rate = cash_on_cash_return = None
         else:
             dscr = calculate_dscr(noi, capital.annual_debt_service)
-            monthly_cash_flow = (noi - capital.annual_debt_service) / 12 if capital.annual_debt_service else 0.0
+            # no debt service means cash flow is NOI/12, not zero (D-3)
+            monthly_cash_flow = (noi - capital.annual_debt_service) / 12
             cap_rate = calculate_cap_rate(noi, purchase_price)
-            cash_on_cash_return = calculate_cash_on_cash(noi, capital.annual_debt_service, total_cash_required)
+            cash_on_cash_return = (
+                calculate_cash_on_cash(noi, capital.annual_debt_service, total_cash_required)
+                if total_cash_required is not None else None
+            )
 
     has_missing_inputs = bool(
         get_missing_fields_for_step("property", deal)
@@ -434,6 +472,86 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
         verdict_status=verdict_status,
         verdict_reasons=verdict_reasons,
     )
+
+
+def get_warnings(deal: DealProfile) -> List[dict]:
+    """Explicit-zero warnings (ADR-8, REQ-DEC-03). Non-blocking; Pursue/Pass need acknowledgment."""
+    vi, expenses = deal.verdict_inputs, deal.expense_line_items
+    condo_like = deal.property_details.asset_type in _CONDO_LIKE
+    warnings: List[dict] = []
+    if vi.monthly_rent == 0:
+        warnings.append({"code": "RENT_ZERO", "message": "Monthly rent is 0.", "fields": ["monthly_rent"]})
+    if vi.vacancy_pct == 0:
+        warnings.append({"code": "VACANCY_ZERO", "message": "Vacancy is 0%.", "fields": ["vacancy_pct"]})
+    if vi.rent_ready_repairs == 0:
+        warnings.append({"code": "REPAIRS_ZERO", "message": "Rent-ready repairs are 0.", "fields": ["rent_ready_repairs"]})
+    required = ["annual_property_taxes", "annual_insurance", "monthly_property_management", "monthly_maintenance_reserve"]
+    if condo_like:
+        required.append("monthly_hoa")
+    zero_required = [f for f in required if getattr(expenses, f) == 0]
+    if zero_required:
+        warnings.append({"code": "REQUIRED_EXPENSE_ZERO", "message": "A required expense line is 0.", "fields": zero_required})
+    optional = ["monthly_hoa", "monthly_owner_paid_utilities", "monthly_other_expenses"]
+    if not condo_like and all(getattr(expenses, f) == 0 for f in optional):
+        warnings.append({"code": "OPTIONAL_EXPENSES_ZERO", "message": "HOA, owner-paid utilities, and other expenses are all 0.", "fields": optional})
+    return warnings
+
+
+def missing_fields_by_step(names: List[str]) -> Dict[str, List[str]]:
+    """Derives the by-step view (step keys property, income, expenses, financing) from a flat list."""
+    grouped: Dict[str, List[str]] = {"property": [], "income": [], "expenses": [], "financing": []}
+    for name in names:
+        step = CANONICAL_FIELD_STEPS.get(name)
+        if step is not None:
+            grouped[step].append(name)
+    return grouped
+
+
+def build_assessment(deal: DealProfile) -> VersionedAssessment:
+    """Maps a refreshed DealProfile to the assessment the single engine evaluates (ADR-2)."""
+    capital = deal.capital_markets_details
+    inputs = deal.verdict_inputs
+    return VersionedAssessment(
+        purchase_mode="financed",
+        purchase_price=deal.acquisition_details.purchase_price,
+        monthly_rent=inputs.monthly_rent,
+        monthly_other_income=inputs.monthly_other_income,
+        vacancy_pct=inputs.vacancy_pct,
+        expense_mode="itemized",
+        expense_items=deal.expense_line_items,
+        down_payment=capital.down_payment,
+        loan_amount=capital.loan_amount,
+        annual_interest_rate_pct=capital.interest_rate_pct,
+        term_years=capital.term_years,
+        closing_costs=capital.closing_costs,
+        rent_ready_repairs=inputs.rent_ready_repairs,
+    )
+
+
+def evaluate_deal_assessment(deal: DealProfile) -> VersionedEvaluation:
+    """Single verdict engine (ADR-2): evaluate_assessment plus step-level missing fields.
+
+    Expects a deal whose derived financing is already refreshed. Pure; no writes.
+    """
+    assessment = build_assessment(deal)
+    evaluation = evaluate_assessment(assessment)
+
+    names = [
+        *evaluation.missing_fields,
+        *(name for step in ("property", "rent", "expenses", "financing")
+          for name in get_missing_fields_for_step(step, deal)),
+    ]
+    order = {name: index for index, name in enumerate(CANONICAL_FIELD_STEPS)}
+    missing = sorted(dict.fromkeys(names), key=lambda name: order.get(name, len(order)))
+
+    if missing:
+        return replace(
+            evaluation,
+            missing_fields=missing,
+            status="investigate",
+            reasons=["Missing or invalid inputs: " + ", ".join(missing)],
+        )
+    return replace(evaluation, missing_fields=[])
 
 
 def refresh_deal_calculations(deal: DealProfile) -> None:
@@ -482,14 +600,15 @@ def apply_verdict_to_underwriting_fields(deal: DealProfile) -> None:
     """Backfills the legacy underwriting models from the verdict workflow data."""
     verdict_inputs = deal.verdict_inputs
     verdict_outputs = deal.verdict_outputs
-    annual_gross_rent = (verdict_inputs.monthly_rent + verdict_inputs.monthly_other_income) * 12
-    egi = annual_gross_rent * (1 - (verdict_inputs.vacancy_pct / 100.0))
+    rent_known = verdict_inputs.monthly_rent is not None
+    annual_gross_rent = (verdict_inputs.monthly_rent or 0.0) + verdict_inputs.monthly_other_income
+    egi = annual_gross_rent * 12 * (1 - (verdict_inputs.vacancy_pct / 100.0))
     opex_pct = None
-    if verdict_outputs.annual_operating_expenses is not None:
+    if verdict_outputs.annual_operating_expenses is not None and rent_known:
         opex_pct = (verdict_outputs.annual_operating_expenses / egi) * 100.0 if egi > 0 else 0.0
 
     deal.underwriting_inputs = UnderwritingInputs(
-        monthly_gross_rent=verdict_inputs.monthly_rent + verdict_inputs.monthly_other_income,
+        monthly_gross_rent=(verdict_inputs.monthly_rent or 0.0) + verdict_inputs.monthly_other_income if rent_known else None,
         vacancy_pct=verdict_inputs.vacancy_pct,
         opex_pct=opex_pct,
     )

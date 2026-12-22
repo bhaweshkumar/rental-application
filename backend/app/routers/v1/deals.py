@@ -63,6 +63,16 @@ class RevisionAnalysisCreate(BaseModel):
     payload: AnalysisSnapshotPayload
 
 
+def reject_if_evaluation(db: Session, deal_id: str, owner_id: str) -> None:
+    """ADR-9: /deals write routes refuse evaluation deals (409 EVALUATION_MANAGED); reads stay open."""
+    deal = deal_repo.get_by_id_for_user(db, deal_id=deal_id, user_id=owner_id)
+    if deal is not None and ((deal.deal_data or {}).get("other_details") or {}).get("evaluation") is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "EVALUATION_MANAGED", "message": "Evaluation deals are changed through /api/v1/evaluations."},
+        )
+
+
 def _envelope(data: object) -> dict:
     return {"success": True, "data": data, "error": None}
 
@@ -252,6 +262,7 @@ def save_revision_analysis(
     if not request.operation_id or len(request.operation_id) > 36 or request.expected_revision < 1:
         raise HTTPException(status_code=422, detail="Invalid operation")
     owner_id = _deal_owner_id(db, current_user)
+    reject_if_evaluation(db, deal_id, owner_id)
     content = request.payload.model_dump(mode="json")
     if "_revision_save" in content:
         raise HTTPException(status_code=422, detail="Reserved snapshot field")
@@ -419,6 +430,7 @@ def update_deal(
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
     owner_id = _deal_owner_id(db, current_user)
+    reject_if_evaluation(db, deal_id, owner_id)
     updates = {}
     if request.address is not None:
         updates["address"] = request.address
@@ -465,13 +477,14 @@ def archive_deal(
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
     owner_id = _deal_owner_id(db, current_user)
+    reject_if_evaluation(db, deal_id, owner_id)
     deal = deal_repo.get_by_id_for_user(db, deal_id=deal_id, user_id=owner_id)
     if deal is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
     return _envelope(_deal_dict(deal_repo.archive(db, db_obj=deal)))
 
 
-@router.post("/{deal_id}/decisions")
+@router.post("/{deal_id}/decisions", deprecated=True)
 def record_decision(
     deal_id: str,
     request: DecisionCreate,
@@ -482,6 +495,7 @@ def record_decision(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid decision type")
 
     owner_id = _deal_owner_id(db, current_user)
+    reject_if_evaluation(db, deal_id, owner_id)
     missing = list(request.missing_fields)
     if request.allow_historical:
         if not request.analysis_snapshot_id or not request.operation_id:
@@ -643,7 +657,7 @@ def _record_legacy_decision(
     return snapshot
 
 
-@router.post("/{deal_id}/analyses")
+@router.post("/{deal_id}/analyses", deprecated=True)
 def save_analysis(
     deal_id: str,
     request: AnalysisCreate,
@@ -651,6 +665,7 @@ def save_analysis(
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
     owner_id = _deal_owner_id(db, current_user)
+    reject_if_evaluation(db, deal_id, owner_id)
     try:
         snapshot = deal_repo.save_analysis_snapshot(
             db,
@@ -734,6 +749,7 @@ def update_deal_status(
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
     owner_id = _deal_owner_id(db, current_user)
+    reject_if_evaluation(db, deal_id, owner_id)
     try:
         deal = deal_repo.change_status_with_activity(
             db,

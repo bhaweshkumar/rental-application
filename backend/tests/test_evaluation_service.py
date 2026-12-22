@@ -59,12 +59,16 @@ def test_is_complete_false_for_new_profile_true_when_filled():
         _inputs(
             property={"state": "Texas"},
             purchase_price=250000,
+            rent_ready_repairs=0,
             income={"monthly_rent": 2500},
             expenses={
                 "annual_property_taxes": 3000,
                 "annual_insurance": 1200,
+                "monthly_hoa": 0,
                 "monthly_property_management": 200,
                 "monthly_maintenance_reserve": 100,
+                "monthly_owner_paid_utilities": 0,
+                "monthly_other_expenses": 0,
             },
         ),
     )
