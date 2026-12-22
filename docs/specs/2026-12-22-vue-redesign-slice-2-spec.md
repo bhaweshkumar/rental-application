@@ -1203,3 +1203,26 @@ a defect.
 | 2026-12-22 | Draft created from owner decisions of 2026-12-21; defects reproduced; awaiting owner approval |
 | 2026-12-22 | Owner decisions: spec approved; ADR-8 changed to warn for zeros (was block); ADR-9 accepted; Q-1, Q-3, Q-4 (JSON notes), Q-6, Q-7, Q-8 accepted; Q-5 later; D-5 and R-9 updated for warn
 | 2026-12-22 | Review round 1 applied (2 blockers, 12 majors, 6 minors); ADR-8 and ADR-9 added; D-7 deferred; schema v2; `missing_fields_by_step` rename |
+
+## Appendix B: Timing record (NFR-DEC-03)
+
+Captured 2026-12-21 with `npx playwright test --project=<p> e2e/timings.spec.ts` (developer machine, 5 samples, median). Budgets from NFR-VUE-01 (slice 1). This run covers the slice 1 measurement set, which the decision pages share; decision-specific interaction timings are not separately instrumented.
+
+| Project | Metric | Median ms | Max ms | Budget ms |
+|---|---|---|---|---|
+| dev (chromium) | load, empty cache | 68.7 | 69.7 | 2000 |
+| dev (chromium) | load, cached reload | 63.7 | 66.0 | 2000 |
+| dev (chromium) | keystroke to unsaved status | 1.6 | 2.4 | 200 |
+| dev (chromium) | blur to saved | 12.4 | 16.8 | 200 |
+| dev (chromium) | calc PUT server round trip | 5.4 | 6.6 | 500 |
+| dev (chromium) | pointerdown to results shown | 18.1 | 42.3 | 500 |
+| preview (prod build) | load, empty cache | 51.6 | 55.6 | 2000 |
+| preview (prod build) | load, cached reload | 31.2 | 32.9 | 2000 |
+| preview (prod build) | keystroke to unsaved status | 1.4 | 6.5 | 200 |
+| preview (prod build) | blur to saved | 13.1 | 17.6 | 200 |
+| preview (prod build) | calc PUT server round trip | 5.2 | 5.6 | 500 |
+| preview (prod build) | pointerdown to results shown | 17.9 | 32.9 | 500 |
+
+Result: all measured budgets met with wide margin. No deviation recorded.
+
+**Confidence:** High for these numbers on this machine; Low for other hardware, since only one machine was measured.

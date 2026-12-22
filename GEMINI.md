@@ -5,6 +5,7 @@ This file is the shared project guide. `AGENTS.md` points here. Claude Code impo
 ## Application map
 
 - `frontend/` is the Vue 3 + TypeScript UI (the only UI), built per `docs/plans/2026-12-21-vue-redesign-slice-1.md`.
+  Slice 2 adds the decision loop: Analysis save, Decision step, History, snapshot and Activity views, per `docs/specs/2026-12-22-vue-redesign-slice-2-spec.md` and `docs/plans/2026-12-22-vue-redesign-slice-2.md`. Decisions are ADR-7 (`backend/app/services/decision_service.py`, `repositories/deal_repo.py`).
 - `rental_platform/services/` contains rental and financial calculations. `rental_platform/` is a framework-free calculation package: no UI or web-framework imports.
 - `rental_platform/models/domain.py` is the canonical domain model.
 - `backend/app/` contains the FastAPI application, SQLModel persistence, auth, and repositories.

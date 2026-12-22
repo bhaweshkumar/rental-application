@@ -15,7 +15,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: 'restart.spec.ts',
+      testIgnore: ['restart.spec.ts', 'decision-restart.spec.ts'],
       use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:5173' },
     },
     {
@@ -26,7 +26,7 @@ export default defineConfig({
     },
     {
       name: 'restart',
-      testMatch: 'restart.spec.ts',
+      testMatch: ['restart.spec.ts', 'decision-restart.spec.ts'],
       use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:5174' },
     },
   ],
