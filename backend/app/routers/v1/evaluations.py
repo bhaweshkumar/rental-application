@@ -451,12 +451,13 @@ def get_analysis(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    _load(db, evaluation_id, _deal_owner_id(db, current_user))
+    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user))
     snapshot = db.get(AnalysisSnapshot, snapshot_id)
     if snapshot is None or snapshot.deal_id != evaluation_id or snapshot.payload.get("origin") != "save":
         raise _not_found()
     data = _snapshot_detail(snapshot)
     data["created_at"] = _utc_z(snapshot.created_at)
+    data["outdated"] = deal.revision != snapshot.assessment_revision
     return _envelope(data)
 
 

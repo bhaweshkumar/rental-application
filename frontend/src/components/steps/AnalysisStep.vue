@@ -2,9 +2,10 @@
 import { computed, onMounted } from 'vue'
 
 import MetricCard from '@/components/MetricCard.vue'
-import { formatCurrency, formatPercent, formatRatio } from '@/format'
+import { assessmentLabel, formatCurrency, formatPercent, formatRatio } from '@/format'
 import { FIELDS } from '@/stepFields'
 import { STEP_LABELS, type Step } from '@/steps'
+import { useAnalysisStore } from '@/stores/analysis'
 import { useEvaluationStore } from '@/stores/evaluation'
 
 type Group = 'outputs' | 'financing'
@@ -39,11 +40,15 @@ const DETAIL_METRICS: Def[] = [
 ]
 
 const store = useEvaluationStore()
+const analysis = useAnalysisStore()
 type Obj = Record<string, unknown>
 const r = computed(() => store.results as Obj)
 const section = (g: string) => ((r.value[g] ?? {}) as Obj)
-const missingByStep = computed(() => (r.value.missing_fields ?? {}) as Record<string, string[]>)
+const missingByStep = computed(() => (r.value.missing_fields_by_step ?? {}) as Record<string, string[]>)
+const states = computed(() => (r.value.output_states ?? {}) as Record<string, string>)
+const incomplete = computed(() => ((r.value.missing_fields as string[] | undefined) ?? []).length > 0)
 const verdict = computed(() => r.value.verdict as { status?: string; reasons?: string[] } | undefined)
+const verdictText = computed(() => assessmentLabel(verdict.value?.status))
 const engine = computed(() => r.value.engine_version as string | undefined)
 
 const FIELD_LABEL = new Map(Object.values(FIELDS).flat().map((f) => [f.key, f.label]))
@@ -61,10 +66,9 @@ const missingFor = (d: Def) =>
   )
 
 function view(d: Def) {
-  let raw = section(d.group)[d.key] as number | null | undefined
-  // The service reports 0 for sums built from missing inputs; show unavailable, never zero.
-  if (d.group === 'outputs' && ['effective_gross_income', 'annual_operating_expenses', 'noi'].includes(d.key) && missingFor(d).length) raw = null
-  const noDebt = d.key === 'dscr' && raw == null && section('financing').annual_debt_service === 0
+  // Unavailable metrics arrive as null (never 0); output_states says why.
+  const raw = section(d.group)[d.key] as number | null | undefined
+  const noDebt = d.key === 'dscr' && states.value.dscr === 'not_applicable'
   return {
     ...d,
     value: noDebt ? 'No debt' : d.fmt(raw ?? null),
@@ -93,12 +97,24 @@ onMounted(() => {
       <h2 id="verdict-h">Verdict</h2>
       <p v-if="updating">Updating…</p>
       <template v-else-if="verdict?.status">
-        <p data-testid="verdict-status"><strong>Status:</strong> {{ verdict.status }}</p>
+        <p data-testid="verdict-status"><strong>Status:</strong> {{ verdictText }}</p>
         <ul v-if="verdict.reasons?.length">
           <li v-for="reason in verdict.reasons" :key="reason">{{ reason }}</li>
         </ul>
       </template>
       <p v-else>Not available yet</p>
+    </section>
+
+    <p v-if="incomplete" data-testid="incomplete" role="status"><strong>Incomplete:</strong> fill in the missing fields before you record a decision.</p>
+
+    <section aria-labelledby="save-h">
+      <h2 id="save-h">Save analysis</h2>
+      <p>Saves an unchangeable copy of these results for the History tab. It does not change the evaluation.</p>
+      <button type="button" data-testid="save-analysis" :disabled="analysis.status === 'saving' || updating" @click="analysis.save()">
+        Save analysis
+      </button>
+      <p role="status" aria-live="polite" data-testid="save-analysis-status">{{ analysis.message }}</p>
+      <p v-if="analysis.snapshotId"><router-link :to="{ name: 'analysis-snapshot', params: { id: String(store.id), kind: 'analysis', recordId: analysis.snapshotId } }">View saved analysis</router-link></p>
     </section>
 
     <section aria-labelledby="key-h">

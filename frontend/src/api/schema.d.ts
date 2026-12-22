@@ -706,7 +706,7 @@ export interface components {
         /** EvaluationUpdate */
         EvaluationUpdate: {
             /** Current Step */
-            current_step?: ("property" | "income" | "expenses" | "financing" | "analysis") | null;
+            current_step?: ("property" | "income" | "expenses" | "financing" | "analysis" | "decision") | null;
             /** Expected Revision */
             expected_revision: number;
             inputs: components["schemas"]["EvaluationInputs"];

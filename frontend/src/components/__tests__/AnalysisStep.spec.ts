@@ -16,11 +16,13 @@ const update = vi.mocked(updateEvaluation)
 
 // Server results for backend/tests/test_evaluations_api.py FILLED (captured from compute_results).
 const FILLED_RESULTS = {
-  engine_version: '2026.12.1',
+  engine_version: '2026.12.2',
   complete: true,
-  missing_fields: { property: [], income: [], financing: [], expenses: [] },
+  missing_fields: [],
+  missing_fields_by_step: { property: [], income: [], financing: [], expenses: [] },
+  output_states: { noi: 'available', cap_rate: 'available', cash_on_cash_return: 'available', dscr: 'available', monthly_cash_flow: 'available', total_cash_required: 'available', effective_gross_income: 'available', annual_operating_expenses: 'available' },
   verdict: {
-    status: 'Pass',
+    status: 'pass',
     reasons: ['Monthly cash flow meets or exceeds the $300 passive-income target.', 'DSCR meets or exceeds the 1.20 lender safety threshold.'],
   },
   outputs: {
@@ -34,11 +36,13 @@ const FILLED_RESULTS = {
   },
 }
 const EMPTY_RESULTS = {
-  engine_version: '2026.12.1',
+  engine_version: '2026.12.2',
   complete: false,
-  missing_fields: { property: ['state', 'purchase_price'], income: ['monthly_rent'], financing: ['loan_amount'], expenses: ['annual_property_taxes'] },
-  verdict: { status: 'Fail', reasons: ['Required inputs are missing for a complete verdict.'] },
-  outputs: { effective_gross_income: 0.0, annual_operating_expenses: 0.0, noi: 0.0, monthly_cash_flow: null, dscr: null, cap_rate: null, cash_on_cash_return: null, total_cash_required: null },
+  missing_fields: ['state', 'purchase_price', 'monthly_rent', 'loan_amount', 'annual_property_taxes'],
+  missing_fields_by_step: { property: ['state', 'purchase_price'], income: ['monthly_rent'], financing: ['loan_amount'], expenses: ['annual_property_taxes'] },
+  verdict: { status: 'fail', reasons: ['Required inputs are missing for a complete verdict.'] },
+  output_states: { effective_gross_income: 'unavailable', annual_operating_expenses: 'unavailable', noi: 'unavailable', monthly_cash_flow: 'unavailable', dscr: 'unavailable', cap_rate: 'unavailable', cash_on_cash_return: 'unavailable', total_cash_required: 'unavailable' },
+  outputs: { effective_gross_income: null, annual_operating_expenses: null, noi: null, monthly_cash_flow: null, dscr: null, cap_rate: null, cash_on_cash_return: null, total_cash_required: null },
   financing: { loan_amount: null, down_payment: null, closing_costs: null, monthly_payment: null, annual_debt_service: null },
 }
 
@@ -49,7 +53,7 @@ const detail = (results: Record<string, unknown>): EvaluationDetail => ({
 async function mountWith(results: Record<string, unknown>, prep?: (s: ReturnType<typeof useEvaluationStore>) => void) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/evaluations/:id/:step', name: 'evaluation', component: { template: '<i />' } }],
+    routes: [{ path: '/evaluations/:id/history', name: 'evaluation-history', component: { template: '<div />' } }, { path: '/evaluations/:id/history/:kind/:recordId', name: 'analysis-snapshot', component: { template: '<div />' } }, { path: '/evaluations/:id/:step', name: 'evaluation', component: { template: '<i />' } }],
   })
   await router.push('/evaluations/e1/analysis')
   const store = useEvaluationStore()
@@ -77,10 +81,10 @@ describe('AnalysisStep', () => {
       down_payment: '$50,000.00', closing_costs: '$6,000.00',
     }
     for (const [k, v] of Object.entries(expected)) expect(val(w, k)).toBe(v)
-    expect(w.get('[data-testid="verdict-status"]').text()).toContain('Pass')
+    expect(w.get('[data-testid="verdict-status"]').text()).toContain('Meets criteria')
     expect(w.text()).toContain('DSCR meets or exceeds the 1.20 lender safety threshold.')
     expect(w.text()).toContain('effective gross income minus operating expenses')
-    expect(w.text()).toContain('2026.12.1')
+    expect(w.text()).toContain('2026.12.2')
     expect(w.get('[data-testid="disclaimer"]').text()).toMatch(/estimates for decision support.*not guaranteed returns.*not legal, tax, or investment advice/)
     expect(w.text()).not.toContain('Updating')
   })
@@ -97,7 +101,7 @@ describe('AnalysisStep', () => {
   })
 
   it('DSCR with no debt service says No debt', async () => {
-    const r = { ...FILLED_RESULTS, outputs: { ...FILLED_RESULTS.outputs, dscr: null }, financing: { ...FILLED_RESULTS.financing, annual_debt_service: 0 } }
+    const r = { ...FILLED_RESULTS, output_states: { ...FILLED_RESULTS.output_states, dscr: 'not_applicable' }, outputs: { ...FILLED_RESULTS.outputs, dscr: null }, financing: { ...FILLED_RESULTS.financing, annual_debt_service: 0 } }
     const { w } = await mountWith(r)
     expect(val(w, 'dscr')).toBe('No debt')
   })

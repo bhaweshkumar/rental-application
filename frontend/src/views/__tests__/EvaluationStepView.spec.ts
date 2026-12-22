@@ -35,7 +35,7 @@ const detail = (over: Partial<EvaluationDetail> = {}): EvaluationDetail => ({
 async function mountAt(path: string) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/evaluations/:id/:step', name: 'evaluation', component: View }],
+    routes: [{ path: '/evaluations/:id/:step', name: 'evaluation', component: View }, { path: '/evaluations/:id/history', name: 'evaluation-history', component: { template: '<div />' } }, { path: '/evaluations/:id/activity', name: 'evaluation-activity', component: { template: '<div />' } }, { path: '/evaluations/:id/history/:kind/:recordId', name: 'analysis-snapshot', component: { template: '<div />' } }, ],
   })
   await router.push(path)
   const w = mount({ template: '<RouterView />' }, { global: { plugins: [router, PrimeVue] }, attachTo: document.body })
@@ -57,7 +57,7 @@ describe('EvaluationStepView', () => {
     expect((w.get('#f-property-asset_type').element as HTMLSelectElement).value).toBe('Condo')
     expect((w.get('#f-top-purchase_price').element as HTMLInputElement).value).toBe('250000')
     expect(w.get('label[for="f-property-sq_ft"]').text()).toBe('Square feet')
-    expect(w.text()).toContain('Step 1 of 5')
+    expect(w.text()).toContain('Step 1 of 6')
   })
 
   it('reloads when the id changes', async () => {

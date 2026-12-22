@@ -26,6 +26,24 @@ const router = createRouter({
       meta: { section: 'properties', title: 'My Properties' },
     },
     {
+      path: '/evaluations/:id/history',
+      name: 'evaluation-history',
+      component: () => import('@/views/HistoryView.vue'),
+      meta: { section: 'properties', title: 'History' },
+    },
+    {
+      path: '/evaluations/:id/history/:kind/:recordId',
+      name: 'analysis-snapshot',
+      component: () => import('@/views/SnapshotView.vue'),
+      meta: { section: 'properties', title: 'Saved record' },
+    },
+    {
+      path: '/evaluations/:id/activity',
+      name: 'evaluation-activity',
+      component: () => import('@/views/ActivityView.vue'),
+      meta: { section: 'properties', title: 'Activity' },
+    },
+    {
       path: '/evaluations/:id/:step',
       name: 'evaluation',
       component: () => import('@/views/EvaluationStepView.vue'),

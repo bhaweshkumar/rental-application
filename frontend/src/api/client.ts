@@ -95,3 +95,78 @@ export const updateEvaluation = (id: string, body: EvaluationUpdate) =>
   request<EvaluationDetail>('PUT', `/evaluations/${encodeURIComponent(id)}`, body)
 export const duplicateEvaluation = (id: string) =>
   request<EvaluationDetail>('POST', `/evaluations/${encodeURIComponent(id)}/duplicate`)
+
+// Slice 2 decision loop (evaluation-scoped routes; backend/app/routers/v1/evaluations.py).
+export interface MetricValue { state: string; value: number | null; unit: string; reasons: string[] }
+export interface WarningItem { code: string; message: string; fields: string[] }
+export interface DecisionSummary {
+  id: string
+  decision_type: 'pursue' | 'pass' | 'investigate_further'
+  verdict_status: string
+  revision: number
+  created_at: string
+  outdated: boolean
+  snapshot_id?: string
+  acknowledged_warnings?: string[]
+  notes?: string | null
+}
+export interface DecisionReadiness {
+  revision: number
+  status: string
+  reasons: string[]
+  missing_fields: string[]
+  missing_fields_by_step: Record<string, string[]>
+  warnings: WarningItem[]
+  decisions: Record<string, { allowed: boolean; blocked_by: string[] }>
+  latest_decision: DecisionSummary | null
+}
+export interface AnalysisDetail {
+  id: string
+  origin: string
+  revision: number
+  created_at: string
+  outdated: boolean
+  payload: Record<string, unknown>
+}
+export interface HistoryItem {
+  kind: 'analysis' | 'decision'
+  id: string
+  created_at: string
+  revision: number
+  outdated: boolean
+  status: string
+  decision_type?: DecisionSummary['decision_type']
+}
+export interface HistoryPage { items: HistoryItem[]; next_offset: number | null; current_revision: number }
+export interface ActivityItem {
+  id: string
+  event_type: 'analysis_saved' | 'decision_recorded' | 'status_changed'
+  created_at: string
+  source_record_id: string | null
+  old_status: string | null
+  new_status: string | null
+}
+export interface ActivityPage { items: ActivityItem[]; next_offset: number | null }
+
+export const saveAnalysis = (id: string, expectedRevision: number, operationId: string) =>
+  request<AnalysisDetail>('POST', `/evaluations/${encodeURIComponent(id)}/analyses`, {
+    expected_revision: expectedRevision,
+    operation_id: operationId,
+  })
+export const getDecisionReadiness = (id: string) =>
+  request<DecisionReadiness>('GET', `/evaluations/${encodeURIComponent(id)}/decision-readiness`)
+export const recordDecision = (
+  id: string,
+  body: { decision_type: DecisionSummary['decision_type']; expected_revision: number; operation_id: string; notes?: string | null; acknowledged_warnings?: string[] },
+) => request<DecisionSummary>('POST', `/evaluations/${encodeURIComponent(id)}/decisions`, body)
+export const listHistory = (id: string, offset = 0) =>
+  request<HistoryPage>('GET', `/evaluations/${encodeURIComponent(id)}/history?offset=${offset}`)
+export const getAnalysis = (id: string, snapshotId: string) =>
+  request<AnalysisDetail>('GET', `/evaluations/${encodeURIComponent(id)}/analyses/${encodeURIComponent(snapshotId)}`)
+export const getDecision = (id: string, decisionId: string) =>
+  request<DecisionSummary & { payload: Record<string, unknown> | null }>(
+    'GET',
+    `/evaluations/${encodeURIComponent(id)}/decisions/${encodeURIComponent(decisionId)}`,
+  )
+export const listActivity = (id: string, offset = 0) =>
+  request<ActivityPage>('GET', `/evaluations/${encodeURIComponent(id)}/activity?offset=${offset}`)

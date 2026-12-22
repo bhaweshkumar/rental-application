@@ -39,7 +39,7 @@ const pct = (group: string, key: string, label: string, integer = false, min = 0
   group, key, label, kind: 'number', unit: 'pct', min, max: () => 100, integer,
 })
 
-export const FIELDS: Record<Exclude<Step, 'analysis'>, FieldDef[]> = {
+export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> = {
   property: [
     { group: 'property', key: 'address', label: 'Property address', kind: 'text', maxLength: 300 },
     { group: 'property', key: 'asset_type', label: 'Asset type', kind: 'select', options: ASSET_TYPES },

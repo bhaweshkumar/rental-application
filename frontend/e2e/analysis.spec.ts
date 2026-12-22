@@ -37,7 +37,7 @@ test('analysis shows the backend fixture values, disclaimer, and verdict', async
     loan_amount: '$150,000.00', down_payment: '$50,000.00', closing_costs: '$6,000.00',
   }
   for (const [k, v] of Object.entries(expected)) await expect(value(page, k)).toHaveText(v)
-  await expect(page.getByTestId('verdict-status')).toContainText('Pass')
+  await expect(page.getByTestId('verdict-status')).toContainText('Meets criteria')
   await expect(page.getByTestId('disclaimer')).toContainText('not legal, tax, or investment advice')
 })
 

@@ -14,3 +14,26 @@ export const formatCurrency = (n: Num) => fixed(n, (s) => `$${s}`)
 /** Input is already in percent units (9.768 means 9.77%). */
 export const formatPercent = (n: Num) => fixed(n, (s) => `${s}%`)
 export const formatRatio = (n: Num) => fixed(n, (s) => `${s}x`)
+
+// Assessment labels (Q-3): API values stay lowercase; display text comes from this one map.
+export const ASSESSMENT_LABELS: Record<string, string> = {
+  pass: 'Meets criteria',
+  fail: 'Fails criteria',
+  investigate: 'Needs review',
+}
+export const DECISION_LABELS: Record<string, string> = {
+  pursue: 'Pursue',
+  pass: 'Pass',
+  investigate_further: 'Investigate further',
+}
+export const WARNING_LABELS: Record<string, string> = {
+  RENT_ZERO: 'Monthly rent is 0',
+  VACANCY_ZERO: 'Vacancy is 0%',
+  REPAIRS_ZERO: 'Rent-ready repairs are 0',
+  REQUIRED_EXPENSE_ZERO: 'A required expense is 0',
+  OPTIONAL_EXPENSES_ZERO: 'HOA, utilities, and other expenses are all 0',
+}
+export const assessmentLabel = (status: string | null | undefined) =>
+  (status && ASSESSMENT_LABELS[status]) || 'Not available yet'
+export const formatTimestamp = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''

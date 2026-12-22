@@ -7,6 +7,8 @@ import { ApiError, getEvaluation } from '@/api/client'
 import SaveStatus from '@/components/SaveStatus.vue'
 import StepNav from '@/components/StepNav.vue'
 import AnalysisStep from '@/components/steps/AnalysisStep.vue'
+import DecisionStep from '@/components/steps/DecisionStep.vue'
+import EvaluationTabs from '@/components/EvaluationTabs.vue'
 import ExpensesStep from '@/components/steps/ExpensesStep.vue'
 import FinancingStep from '@/components/steps/FinancingStep.vue'
 import IncomeStep from '@/components/steps/IncomeStep.vue'
@@ -68,11 +70,13 @@ onBeforeRouteLeave(async () => {
   </div>
   <template v-else>
     <SaveStatus />
+    <EvaluationTabs current="steps" :id="id" />
     <StepNav :step="step" />
     <PropertyStep v-if="step === 'property'" />
     <IncomeStep v-else-if="step === 'income'" />
     <ExpensesStep v-else-if="step === 'expenses'" />
     <FinancingStep v-else-if="step === 'financing'" />
-    <AnalysisStep v-else />
+    <AnalysisStep v-else-if="step === 'analysis'" />
+    <DecisionStep v-else />
   </template>
 </template>
