@@ -476,7 +476,7 @@ a failing test is committed and shown failing before the fix.
 
 | ID | Defect | Reproduced evidence [Evidence] | Expected behavior | Test (name, location) |
 | --- | --- | --- | --- | --- |
-| D-1 | Step-level missing fields do not gate status | Base with address and state blank: `evaluation.status` = `pass`, `evaluation.missing_fields` = `[]`, `snapshot.missing_fields` = `['address','state']`, legacy `Fail`. Insurance 0 (required nonzero on the expenses step): `pass` while snapshot lists `annual_insurance` | `evaluate_deal_assessment` unions step-level missing fields; any missing means `investigate` and reason "Missing or invalid inputs: ..." | `tests/test_verdict_workflow.py::test_status_investigate_when_step_fields_missing` (parametrized: address, state, sq_ft, year_built, insurance 0) |
+| D-1 | Step-level missing fields do not gate status | Base with address and state blank: `evaluation.status` = `pass`, `evaluation.missing_fields` = `[]`, `snapshot.missing_fields` = `['address','state']`, legacy `Fail`. Insurance None (required on the expenses step; zero warns, not missing): `pass` while snapshot lists `annual_insurance` | `evaluate_deal_assessment` unions step-level missing fields; any missing means `investigate` and reason "Missing or invalid inputs: ..." | `tests/test_verdict_workflow.py::test_status_investigate_when_step_fields_missing` (parametrized: address, state, sq_ft, year_built, insurance None) |
 | D-2 | Two vocabularies in one snapshot | `results.evaluation.status` = `pass`, `results.verdict_outputs.verdict_status` = `Pass` (also `Caution`); backend defaults `verdict_status` to `metrics.get("status", "investigate")` | New snapshots contain only `pass`/`fail`/`investigate`; no `verdict_outputs` key | `tests/test_analysis_history.py::test_snapshot_has_single_status_vocabulary` |
 | D-3 | No-debt monthly cash flow is 0.0 (and DSCR shown as 0) | Down Payment $ = price (loan 0, debt service 0): NOI 25800.0, `monthly_cash_flow` 0.0, `dscr` 0.0 (expected 2150.0 and unavailable). Reachable through the API (slice 1 allows `down_payment` up to `Money`, so equal to price) | `evaluate_deal_verdict`: cash flow = NOI/12 when debt service is 0; DSCR state `not_applicable` with reason "No debt service" (the engine already has this state for cash purchases), so the UI can render "no debt" (slice 1 Financing AC, ~line 262) instead of 0. The financing-step rule (`loan_amount` and `annual_debt_service` > 0) still reports these missing, so status is `investigate`; the Analysis step shows "Incomplete: financing" and labels cash flow "provisional" | `test_verdict_workflow.py::test_cash_flow_without_debt_uses_noi` |
 | D-4 | Zero or negative denominators return 0.0 | `calculate_dscr(100, 0)` = 0.0; `calculate_cap_rate(100, 0)` = 0.0; `calculate_cash_on_cash(100, 0, 0)` = 0.0; `calculate_dscr(-5000, -1)` = 0.0. Existing tests `tests/test_underwriting.py:51-53` assert 0 | Return `None` ("unavailable") for price <= 0, debt service <= 0, invested cash <= 0; callers (`evaluate_deal_verdict` only) propagate `None`. Re-exported by `rental_platform/services/__init__.py`. Existing assertions of `0`/`0.0` for non-positive denominators (grep of `tests/` and `backend/tests/`): `tests/test_underwriting.py:51-53` (3) and `tests/test_service_gap_coverage.py:114,127,140` (3 parametrized tests, 2 cases each). All change to `is None`. `test_service_gap_coverage.py:118` (`noi=0`, valid price) stays `0.0` | `tests/test_underwriting.py`, `tests/test_service_gap_coverage.py` (updated asserts + negative-denominator cases) |
@@ -555,9 +555,9 @@ same as slice 1); a missing, foreign, or non-evaluation id returns 404
 | Name | Step | Source |
 | --- | --- | --- |
 | `address`, `state`, `sq_ft`, `year_built`, `purchase_price`, `rent_ready_repairs` | property | step rule (repairs per D-6) |
-| `monthly_rent` | income | step rule |
-| `annual_property_taxes`, `annual_insurance`, `monthly_property_management`, `monthly_maintenance_reserve`, `monthly_hoa` (Condo/Townhome) | expenses | step rule |
-| `loan_amount`, `monthly_payment`, `annual_debt_service` | financing | step rule |
+| `monthly_rent`, `vacancy_pct` | income | step rule (rent missing only when None, ADR-8) |
+| `annual_property_taxes`, `annual_insurance`, `monthly_property_management`, `monthly_maintenance_reserve`, `monthly_hoa` (Condo/Townhome), `monthly_owner_paid_utilities`, `monthly_other_expenses`, `expense_items` | expenses | step rule (only None or negative is missing; zero warns) |
+| `loan_amount`, `monthly_payment`, `annual_debt_service`, `closing_costs`, `annual_interest_rate_pct`, `term_years` | financing | step rule |
 
   Assessment names not in the table are an error caught by that test. Flat
   order: property, income, expenses, financing, then field order within a step.
@@ -1203,6 +1203,7 @@ a defect.
 | 2026-12-22 | Draft created from owner decisions of 2026-12-21; defects reproduced; awaiting owner approval |
 | 2026-12-22 | Owner decisions: spec approved; ADR-8 changed to warn for zeros (was block); ADR-9 accepted; Q-1, Q-3, Q-4 (JSON notes), Q-6, Q-7, Q-8 accepted; Q-5 later; D-5 and R-9 updated for warn
 | 2026-12-22 | Review round 1 applied (2 blockers, 12 majors, 6 minors); ADR-8 and ADR-9 added; D-7 deferred; schema v2; `missing_fields_by_step` rename |
+| 2026-12-22 | Implementation deviation recorded: new evaluations start with `monthly_rent` and all expense fields as None ("never entered"), not 0.0; they show as missing until entered. Owner confirmation pending. Canonical table and D-1 insurance wording aligned to code.
 
 ## Appendix B: Timing record (NFR-DEC-03)
 

@@ -259,3 +259,24 @@ def test_duplicate_evaluation_has_empty_history_and_activity(client, h):
 
     assert client.get(f"{URL}/{copy['id']}/history", headers=h).json()["data"]["items"] == []
     assert client.get(f"{URL}/{copy['id']}/activity", headers=h).json()["data"]["items"] == []
+
+
+def test_snapshot_soft_cap_returns_409_and_adds_no_record(client, h, monkeypatch):
+    # Q-7 soft cap (default 500): patch the default to 1 so the second save hits the limit.
+    import functools
+    from app.repositories.deal_repo import deal_repo
+
+    monkeypatch.setattr(
+        deal_repo, "save_analysis_server_built",
+        functools.partial(type(deal_repo).save_analysis_server_built, deal_repo, soft_cap=1),
+    )
+    eid, rev = _filled(client, h)
+    first = _save(client, h, eid, rev)
+    assert first.status_code == 200, first.text
+
+    second = _save(client, h, eid, rev)
+    assert second.status_code == 409
+    assert second.json()["error"]["code"] == "SNAPSHOT_LIMIT"
+
+    history = client.get(f"{URL}/{eid}/history", headers=h).json()["data"]["items"]
+    assert [i["kind"] for i in history] == ["analysis"]
