@@ -4,6 +4,8 @@
 
 - [Vue redesign slice 1](2026-12-21-vue-redesign-slice-1.md): approved plan for
   the slice 1 specification; Tasks 1-15 implemented, uncommitted.
+- [Vue redesign slice 2](2026-12-22-vue-redesign-slice-2.md): draft, awaiting
+  owner approval of the slice 2 specification.
 - [UI/UX redesign](2026-12-20-ui-ux-redesign.md): superseded by the Vue redesign
   slice 1 plan.
 - [Phase 3 Profit First](2026-12-20-phase-3-profit-first.md):
