@@ -2,7 +2,11 @@
 
 ## Status
 
-Approved — design and specification approved by the user on 2026-12-20.
+Superseded by [Vue redesign slice 1](2026-12-21-vue-redesign-slice-1-spec.md) (approved 2026-12-21) for UI scope. Originally approved 2026-12-20.
+
+Superseded for UI scope: on 2026-12-21 the user approved the [Vue redesign slice 1 specification](2026-12-21-vue-redesign-slice-1-spec.md),
+which removes Streamlit and makes Vue the only UI. This document's Streamlit scope and
+its "replacing Streamlit is out of scope" rule no longer apply. Calculation behavior described here remains in force.
 
 ## Problem and Goals
 

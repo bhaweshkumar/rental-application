@@ -42,6 +42,10 @@ def validate_local_request(request: Request, settings: Settings) -> None:
                 detail="Untrusted browser origin",
             )
 
+    # No-login mode (Settings rejects it outside local mode); the origin check above still applies.
+    if settings.local_auth_disabled:
+        return
+
     if not settings.local_credential_path:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

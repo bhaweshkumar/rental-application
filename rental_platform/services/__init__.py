@@ -5,7 +5,6 @@ from .verdict_service import (
     get_missing_fields_for_step,
     refresh_deal_calculations,
 )
-from .api_client import AssessmentApiClient
 from .financing_service import calculate_loan_details, calculate_monthly_payment
 from .underwriting_service import calculate_noi, calculate_cap_rate, calculate_dscr, calculate_cash_on_cash
 from .market_service import apply_market_assumptions, get_market_assumptions
@@ -24,7 +23,6 @@ __all__ = [
     "calculate_cap_rate",
     "calculate_dscr",
     "calculate_cash_on_cash",
-    "AssessmentApiClient",
     "apply_market_assumptions",
     "get_market_assumptions",
     "calculate_dcf",

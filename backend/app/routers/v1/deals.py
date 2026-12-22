@@ -1,8 +1,6 @@
 import hashlib
 import json
 import uuid
-from contextlib import nullcontext
-from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any
 
@@ -10,11 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import or_, update
+from sqlalchemy import update
 from sqlmodel import Session, select
 
 from app.auth.dependencies import LocalPrincipal, get_current_user
-from app.config import get_settings
 from app.database import get_db
 from app.models.db.activity_event import ActivityEvent, ActivityEventType
 from app.models.db.analysis_snapshot import AnalysisSnapshot
@@ -23,11 +20,9 @@ from app.models.db.deal import DealStatus
 from app.models.db.deal_verdict import DealVerdict
 from app.models.db.user import User
 from app.models.db.wizard_create_operation import WizardCreateOperation
-from app.models.db.legacy_import import LegacyDealImport, LegacyEventImport
 from app.models.schemas.deals import (
     AnalysisCreate,
     AnalysisSnapshotPayload,
-    DealImportRequest,
     DealStatusUpdate,
     DecisionCreate,
 )
@@ -37,8 +32,6 @@ from app.repositories.deal_repo import (
     deal_repo,
 )
 from app.repositories.user_repo import user_repo
-from app.repositories.legacy_import_repo import import_record, source_metadata
-from app.services.local_deal_source import canonical_source_path, source_lock
 
 
 router = APIRouter(prefix="/deals", tags=["deals"])
@@ -359,61 +352,7 @@ def list_deals(
 ) -> dict:
     owner_id = _deal_owner_id(db, current_user)
     deals = deal_repo.list_by_user_id(db, user_id=owner_id)
-    mappings = db.exec(select(LegacyDealImport).where(
-        LegacyDealImport.user_id == owner_id,
-        LegacyDealImport.deal_id.in_([deal.id for deal in deals]),
-    )).all()
-    sources = {item.deal_id: source_metadata(item.legacy_id) for item in mappings}
-    return _envelope([
-        {**_deal_dict(deal), "source": sources.get(deal.id, {"kind": "backend"})}
-        for deal in deals
-    ])
-
-
-@router.get("/legacy-mappings")
-def list_legacy_mappings(
-    limit: int = Query(default=100, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
-    snapshot: str | None = Query(default=None),
-    db: Session = Depends(get_db),
-    current_user: User | LocalPrincipal = Depends(get_current_user),
-) -> dict:
-    """Page a consistent owner-scoped view, including deleted provenance."""
-    owner_id = _deal_owner_id(db, current_user)
-    rows = db.exec(
-        select(LegacyDealImport, Deal)
-        .outerjoin(Deal, LegacyDealImport.deal_id == Deal.id)
-        .where(LegacyDealImport.user_id == owner_id)
-        .order_by(LegacyDealImport.legacy_id)
-    ).all()
-    items = []
-    for mapping, deal in rows:
-        if deal is None or deal.user_id != owner_id:
-            raise HTTPException(status_code=409, detail="Mapping requires reconciliation")
-        items.append({
-            "legacy_id": mapping.legacy_id,
-            "deal_id": mapping.deal_id,
-            "deleted": deal.status == DealStatus.deleted,
-            "archived": deal.archived,
-        })
-    token = hashlib.sha256(
-        json.dumps(items, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
-    if (offset and snapshot is None) or (snapshot is not None and snapshot != token):
-        raise HTTPException(status_code=409, detail="Mapping snapshot changed; retry")
-    if offset > len(items):
-        raise HTTPException(status_code=400, detail="Invalid mapping offset")
-    end = min(offset + limit, len(items))
-    has_more = end < len(items)
-    return _envelope({
-        "items": items[offset:end],
-        "total": len(items),
-        "offset": offset,
-        "snapshot": token,
-        "has_more": has_more,
-        "next_offset": end if has_more else None,
-        "complete": not has_more,
-    })
+    return _envelope([_deal_dict(deal) for deal in deals])
 
 
 @router.get("/portfolio")
@@ -424,35 +363,19 @@ def list_portfolio(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    """List a consistent owner-scoped portfolio, including hidden identities."""
+    """List a consistent owner-scoped portfolio, including deleted deals."""
     owner_id = _deal_owner_id(db, current_user)
-    invalid_mapping = (
-        select(LegacyDealImport.deal_id)
-        .outerjoin(Deal, LegacyDealImport.deal_id == Deal.id)
-        .where(
-            LegacyDealImport.user_id == owner_id,
-            or_(Deal.id.is_(None), Deal.user_id != owner_id),
-        )
-        .limit(1)
-    )
-    if db.exec(invalid_mapping).first() is not None:
-        raise HTTPException(status_code=409, detail="Mapping requires reconciliation")
     rows = db.exec(
-        select(Deal, LegacyDealImport)
-        .outerjoin(
-            LegacyDealImport,
-            (LegacyDealImport.deal_id == Deal.id) & (LegacyDealImport.user_id == owner_id),
-        )
+        select(Deal)
         .where(Deal.user_id == owner_id)
         .order_by(Deal.id)
     ).yield_per(100)
     digest = hashlib.sha256()
     items = []
     total = 0
-    for deal, mapping in rows:
+    for deal in rows:
         item = jsonable_encoder({
             **_deal_dict(deal), "deleted": deal.status == DealStatus.deleted,
-            "source": source_metadata(mapping.legacy_id) if mapping else {"kind": "backend"},
         })
         encoded = json.dumps(item, sort_keys=True, separators=(",", ":"),
                              ensure_ascii=False).encode("utf-8")
@@ -461,8 +384,6 @@ def list_portfolio(
         if offset <= total < offset + limit:
             items.append(item)
         total += 1
-    if db.exec(invalid_mapping).first() is not None:
-        raise HTTPException(status_code=409, detail="Mapping requires reconciliation")
     token = digest.hexdigest()
     if (offset and snapshot is None) or (snapshot is not None and snapshot != token):
         raise HTTPException(status_code=409, detail="Portfolio snapshot changed; retry")
@@ -477,22 +398,6 @@ def list_portfolio(
     })
 
 
-def _local_source_path():
-    try:
-        return canonical_source_path(get_settings().local_deals_path)
-    except (ValueError, OSError) as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-
-
-@router.get("/local-source")
-def get_local_source(
-    current_user: User | LocalPrincipal = Depends(get_current_user),
-) -> dict:
-    if not isinstance(current_user, LocalPrincipal):
-        raise HTTPException(status_code=403, detail="Local source is available only in local mode")
-    return _envelope({"path": str(_local_source_path())})
-
-
 @router.get("/{deal_id}")
 def get_deal(
     deal_id: str,
@@ -503,13 +408,7 @@ def get_deal(
     deal = deal_repo.get_by_id_for_user(db, deal_id=deal_id, user_id=owner_id)
     if deal is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
-    mapping = db.exec(select(LegacyDealImport).where(
-        LegacyDealImport.user_id == owner_id, LegacyDealImport.deal_id == deal.id,
-    )).first()
-    return _envelope({
-        **_deal_dict(deal),
-        "source": source_metadata(mapping.legacy_id) if mapping else {"kind": "backend"},
-    })
+    return _envelope(_deal_dict(deal))
 
 
 @router.put("/{deal_id}")
@@ -855,192 +754,6 @@ def update_deal_status(
     return _envelope(_deal_dict(deal))
 
 
-_LEGACY_STATUSES = {
-    "Analysis": DealStatus.analysis,
-    "Under Contract": DealStatus.under_contract,
-    "Closed": DealStatus.closed,
-    "Rejected": DealStatus.rejected,
-    "analysis": DealStatus.analysis,
-    "under_contract": DealStatus.under_contract,
-    "closed": DealStatus.closed,
-    "rejected": DealStatus.rejected,
-}
-
-
-def _import_event_data(
-    event_data: Any,
-    *,
-    deal_id: str,
-) -> ActivityEvent:
-    if not isinstance(event_data, dict):
-        raise ValueError("Activity event must be an object")
-    event_id = event_data.get("id")
-    event_type = event_data.get("event_type")
-    if not isinstance(event_id, str) or not event_id.strip() or len(event_id) > 36:
-        raise ValueError("Activity event must have a stable ID")
-    if event_type != ActivityEventType.status_changed.value:
-        raise ValueError("Only recorded status changes can be imported")
-    old_status = event_data.get("old_status")
-    new_status = event_data.get("new_status")
-    if (
-        not isinstance(old_status, str)
-        or not isinstance(new_status, str)
-        or old_status not in _LEGACY_STATUSES
-        or new_status not in _LEGACY_STATUSES
-    ):
-        raise ValueError("Activity event contains an invalid status")
-    raw_timestamp = event_data.get("created_at")
-    if not isinstance(raw_timestamp, str):
-        raise ValueError("Activity event must have a recorded timestamp")
-    try:
-        created_at = datetime.fromisoformat(raw_timestamp.replace("Z", "+00:00"))
-    except ValueError as exc:
-        raise ValueError("Activity event timestamp must be ISO-8601") from exc
-    if created_at.tzinfo is None:
-        raise ValueError("Activity event timestamp must include a UTC offset")
-    created_at = created_at.astimezone(timezone.utc)
-    return ActivityEvent(
-        id=event_id,
-        deal_id=deal_id,
-        created_at=created_at,
-        event_type=ActivityEventType.status_changed,
-        source_record_id=event_id,
-        old_status=old_status,
-        new_status=new_status,
-    )
-
-
-def _import_one_legacy_record(
-    db: Session,
-    *,
-    user_id: str,
-    selected: Any,
-) -> dict:
-    def failed(reason: str) -> dict:
-        return {"outcome": "failed", "reason": reason}
-
-    if not isinstance(selected, dict):
-        return failed("Import selection must be an object")
-    legacy_id = selected.get("legacy_id")
-    record = selected.get("record")
-    if (
-        not isinstance(legacy_id, str)
-        or not legacy_id.strip()
-        or len(legacy_id) > 255
-        or not isinstance(record, dict)
-    ):
-        return failed("Legacy ID and record object are required")
-    if record.get("id") != legacy_id:
-        return failed("Record ID must match the selected legacy ID")
-    property_details = record.get("property_details")
-    if not isinstance(property_details, dict):
-        return failed("A valid property_details object is required")
-    status_text = record.get("status", "Analysis")
-    if not isinstance(status_text, str):
-        return failed("Legacy deal status is invalid")
-    deal_status = _LEGACY_STATUSES.get(status_text)
-    if deal_status is None:
-        return failed("Legacy deal status is invalid")
-    address = property_details.get("address")
-    if address is not None and not isinstance(address, str):
-        return failed("Property address must be a string")
-    asset_type = record.get("asset_type")
-    if asset_type is None:
-        asset_type = property_details.get("asset_type")
-    if asset_type is not None and not isinstance(asset_type, str):
-        return failed("Asset type must be a string")
-
-    event_data = selected.get("events", [])
-    if event_data == []:
-        other_details = record.get("other_details")
-        local_activity = (
-            other_details.get("_rental_activity")
-            if isinstance(other_details, dict)
-            else None
-        )
-        if isinstance(local_activity, dict):
-            event_data = local_activity.get("events", [])
-    if not isinstance(event_data, list):
-        return failed("Selected activity events must be a list")
-    try:
-        imported_events = [
-            _import_event_data(item, deal_id=legacy_id) for item in event_data
-        ]
-    except ValueError as exc:
-        return failed(str(exc))
-
-    events_by_id: dict[str, ActivityEvent] = {}
-    for imported_event in imported_events:
-        previous = events_by_id.get(imported_event.id)
-        if previous is not None and (
-            previous.created_at != imported_event.created_at
-            or previous.event_type != imported_event.event_type
-            or previous.old_status != imported_event.old_status
-            or previous.new_status != imported_event.new_status
-        ):
-            return failed("Duplicate activity event ID has conflicting content")
-        events_by_id[imported_event.id] = imported_event
-    imported_events = list(events_by_id.values())
-
-    return import_record(
-        db, user_id=user_id, legacy_id=legacy_id, record=record,
-        status=deal_status, address=address, asset_type=asset_type,
-        events=imported_events,
-    )
-
-
-@router.post("/import")
-def import_legacy_deals(
-    request: DealImportRequest,
-    db: Session = Depends(get_db),
-    current_user: User | LocalPrincipal = Depends(get_current_user),
-) -> dict:
-    path = _local_source_path() if isinstance(current_user, LocalPrincipal) else None
-    if path is not None and request.source_path is not None and Path(request.source_path).resolve() != path:
-        raise HTTPException(
-            status_code=409, detail="Source path differs from LOCAL_DEALS_PATH; check both processes.",
-        )
-    try:
-        with source_lock(path) if path is not None else nullcontext():
-            records = None
-            if path is not None:
-                try:
-                    records = json.loads(path.read_text(encoding="utf-8"))
-                    if not isinstance(records, list):
-                        raise ValueError("Local JSON must contain a list")
-                except (OSError, UnicodeError, ValueError) as exc:
-                    raise HTTPException(
-                        status_code=503, detail="Local JSON source is unreadable; check LOCAL_DEALS_PATH.",
-                    ) from exc
-            owner_id = _deal_owner_id(db, current_user)
-            results = []
-            counts = {"imported": 0, "duplicate": 0, "conflicting": 0, "failed": 0}
-            for index, selection in enumerate(request.records):
-                selected = selection.model_dump(mode="json", exclude_unset=True)
-                result = None
-                if records is not None:
-                    matching = [record for record in records if isinstance(record, dict)
-                                and record.get("id") == selected.get("legacy_id")]
-                    details = matching[0].get("other_details") if len(matching) == 1 else None
-                    activity = details.get("_rental_activity") if isinstance(details, dict) else None
-                    events = activity.get("events", []) if isinstance(activity, dict) else []
-                    if (len(matching) != 1
-                        or json.dumps(matching[0], sort_keys=True) != json.dumps(selected.get("record"), sort_keys=True)
-                        or ("events" in selected and selected["events"] not in ([], events))):
-                        result = {
-                            "outcome": "conflicting",
-                            "reason": "Local record changed or is ambiguous; reload and select it again.",
-                        }
-                if result is None:
-                    result = _import_one_legacy_record(db, user_id=owner_id, selected=selected)
-                counts[result["outcome"]] += 1
-                results.append({"legacy_id": selected.get("legacy_id"), **result, "index": index})
-            db.commit()
-    except OSError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    return _envelope({"counts": counts, "results": results})
-
-
 @activity_router.get("/activity")
 def list_activity(
     limit: int = Query(default=100, ge=1, le=100),
@@ -1057,20 +770,9 @@ def list_activity(
     )
     has_more = len(page) > limit
     items = list(page[:limit])
-    mappings = db.exec(select(LegacyEventImport).where(
-        LegacyEventImport.user_id == owner_id,
-        LegacyEventImport.activity_event_id.in_([item.id for item in items]),
-    )).all()
-    legacy_ids = {item.activity_event_id: item.legacy_event_id for item in mappings}
     return _envelope(
         {
-            "items": [
-                {**_activity_dict(item), **(
-                    {"legacy_event_id": legacy_ids[item.id]}
-                    if item.id in legacy_ids else {}
-                )}
-                for item in items
-            ],
+            "items": [_activity_dict(item) for item in items],
             "limit": limit,
             "offset": offset,
             "has_more": has_more,

@@ -2,8 +2,10 @@
 
 ## Current direction
 
-- [UI/UX redesign](2026-12-20-ui-ux-redesign.md): draft implementation plan for
-  the approved redesign specification; execution requires a separate decision.
+- [Vue redesign slice 1](2026-12-21-vue-redesign-slice-1.md): approved plan for
+  the slice 1 specification; Tasks 1-15 implemented, uncommitted.
+- [UI/UX redesign](2026-12-20-ui-ux-redesign.md): superseded by the Vue redesign
+  slice 1 plan.
 - [Phase 3 Profit First](2026-12-20-phase-3-profit-first.md):
   approved implementation plan for the final Phase 3 subproject.
 - [Phase 3 Refinance and Tax](2026-12-20-phase-3-refinance-tax.md):

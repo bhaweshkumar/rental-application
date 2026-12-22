@@ -406,21 +406,6 @@ def test_invalid_expenses_clear_verdict_and_refreshed_underwriting(value):
     assert deal.underwriting_inputs.opex_pct == 0
 
 
-def test_verdict_summary_renders_invalid_expenses_as_unavailable(monkeypatch):
-    from unittest.mock import MagicMock
-    from rental_platform.pages.components import verdict_summary
-
-    streamlit = MagicMock()
-    details = [MagicMock() for _ in range(3)]
-    streamlit.columns.side_effect = [[MagicMock() for _ in range(5)], details]
-    monkeypatch.setattr(verdict_summary, "st", streamlit)
-    deal = DealProfile()
-    deal.expense_line_items.monthly_hoa = -1
-
-    verdict_summary.render_verdict_summary(deal)
-
-    details[1].metric.assert_called_once_with("Operating Expenses", "Unavailable")
-    details[2].metric.assert_called_once_with("Net Operating Income", "Unavailable")
 
 
 @pytest.mark.parametrize(
@@ -826,87 +811,7 @@ def test_evaluate_invalid_purchase_price_has_unavailable_purchase_metrics(purcha
     assert outputs.dscr is None
 
 
-@pytest.mark.parametrize("purchase_price", [None, 0, -1])
-def test_verdict_summary_renders_unavailable_purchase_metrics(monkeypatch, purchase_price):
-    import sys
-    from unittest.mock import MagicMock
-
-    streamlit = MagicMock()
-    monkeypatch.setitem(sys.modules, "streamlit", streamlit)
-    from rental_platform.pages.components import verdict_summary
-
-    metrics = [MagicMock() for _ in range(5)]
-    streamlit.columns.side_effect = [metrics, [MagicMock() for _ in range(3)]]
-    monkeypatch.setattr(verdict_summary, "st", streamlit)
-    deal = DealProfile()
-    deal.acquisition_details.purchase_price = purchase_price
-
-    verdict_summary.render_verdict_summary(deal)
-
-    metrics[0].metric.assert_called_once_with("Monthly Cash Flow", "Unavailable")
-    metrics[1].metric.assert_called_once_with("DSCR", "Unavailable")
-    metrics[2].metric.assert_called_once_with("Cap Rate", "Unavailable")
-    metrics[3].metric.assert_called_once_with("Cash-on-Cash", "Unavailable")
-    metrics[4].metric.assert_called_once_with("Cash Required", "Unavailable")
 
 
-@pytest.mark.parametrize("purchase_price", [None, 0, -1])
-def test_live_preview_renders_unavailable_purchase_metrics(monkeypatch, purchase_price):
-    import sys
-    from unittest.mock import MagicMock
-
-    streamlit = MagicMock()
-    monkeypatch.setitem(sys.modules, "streamlit", streamlit)
-    from rental_platform.pages import deal_verdict_wizard
-
-    metrics = [MagicMock() for _ in range(4)]
-    streamlit.columns.return_value = metrics
-    monkeypatch.setattr(deal_verdict_wizard, "st", streamlit)
-    deal = DealProfile()
-    deal.acquisition_details.purchase_price = purchase_price
-    refresh_deal_calculations(deal)
-
-    deal_verdict_wizard._render_live_verdict_preview(deal)
-
-    metrics[0].metric.assert_called_once_with("Monthly Cash Flow", "Unavailable")
-    metrics[1].metric.assert_called_once_with("DSCR", "Unavailable")
-    metrics[2].metric.assert_called_once_with("Cash Required", "Unavailable")
-    metrics[3].metric.assert_called_once_with("Cap Rate", "Unavailable")
 
 
-@pytest.mark.parametrize(
-    "ltv_pct, cash_flow, cash_required",
-    [(0, "$0", "$250,000"), (100, "$-1,748", "$0")],
-)
-def test_valid_purchase_renders_zero_metrics_as_numbers(monkeypatch, ltv_pct, cash_flow, cash_required):
-    import sys
-    from unittest.mock import MagicMock
-
-    streamlit = MagicMock()
-    monkeypatch.setitem(sys.modules, "streamlit", streamlit)
-    from rental_platform.pages import deal_verdict_wizard
-    from rental_platform.pages.components import verdict_summary
-
-    monkeypatch.setattr(deal_verdict_wizard, "st", streamlit)
-    monkeypatch.setattr(verdict_summary, "st", streamlit)
-    deal = DealProfile()
-    deal.acquisition_details.purchase_price = 250000
-    deal.capital_markets_details.ltv_pct = ltv_pct
-    deal.capital_markets_details.closing_costs_pct = 0
-    deal.verdict_inputs.rent_ready_repairs = 0
-    summary = [MagicMock() for _ in range(5)]
-    preview = [MagicMock() for _ in range(4)]
-    streamlit.columns.side_effect = [summary, [MagicMock() for _ in range(3)], preview]
-
-    verdict_summary.render_verdict_summary(deal)
-    deal_verdict_wizard._render_live_verdict_preview(deal)
-
-    summary[0].metric.assert_called_once_with("Monthly Cash Flow", cash_flow)
-    summary[1].metric.assert_called_once_with("DSCR", "0.00")
-    summary[2].metric.assert_called_once_with("Cap Rate", "0.00%")
-    summary[3].metric.assert_called_once_with("Cash-on-Cash", "0.00%")
-    summary[4].metric.assert_called_once_with("Cash Required", cash_required)
-    preview[0].metric.assert_called_once_with("Monthly Cash Flow", cash_flow)
-    preview[1].metric.assert_called_once_with("DSCR", "0.00")
-    preview[2].metric.assert_called_once_with("Cash Required", cash_required)
-    preview[3].metric.assert_called_once_with("Cap Rate", "0.00%")

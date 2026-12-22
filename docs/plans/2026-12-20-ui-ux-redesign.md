@@ -3,7 +3,11 @@
 > **For agentic workers:** Execute these workstreams in reviewed increments
 > using `executing-plans`. Write and run failing tests before implementation.
 
-**Status:** Approved by the user on 2026-12-20; implementation may proceed.
+**Status:** Superseded on 2026-12-21 by the Vue redesign slice 1 plan. Originally approved 2026-12-20.
+
+Superseded: Streamlit was removed (user decision 2026-12-21).
+Do not start new Streamlit work from this plan. See the
+[Vue redesign slice 1 plan](2026-12-21-vue-redesign-slice-1.md).
 
 ## Goal
 

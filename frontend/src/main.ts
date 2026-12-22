@@ -1,0 +1,17 @@
+import { createApp } from 'vue'
+import { createPinia } from 'pinia'
+import PrimeVue from 'primevue/config'
+
+import './assets/base.css'
+import App from './App.vue'
+import router from './router'
+import { RentalPreset } from './theme'
+
+const app = createApp(App)
+
+app.use(createPinia())
+app.use(router)
+// Dark mode is disabled: 'none' matches no element, so dark tokens never apply.
+app.use(PrimeVue, { theme: { preset: RentalPreset, options: { darkModeSelector: 'none' } } })
+
+app.mount('#app')

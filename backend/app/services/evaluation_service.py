@@ -1,0 +1,159 @@
+"""Pure functions that turn evaluation inputs into a DealProfile and results.
+
+No financial formula lives here; everything delegates to rental_platform.
+"""
+import copy
+from typing import Optional
+
+from rental_platform.models.domain import DealProfile
+from rental_platform.services.market_service import apply_market_assumptions, set_vacancy_override
+from rental_platform.services.verdict_service import (
+    get_missing_fields_for_step,
+    refresh_deal_calculations,
+)
+
+from app.models.schemas.evaluations import EvaluationInputs
+
+ENGINE_VERSION = "2026.12.1"
+# API step name -> verdict_service step name
+_MISSING_STEPS = {"property": "property", "income": "rent", "financing": "financing", "expenses": "expenses"}
+
+
+def build_new_profile(name: str, address: str) -> DealProfile:
+    profile = DealProfile()
+    # DealProfile defaults to a 250000 placeholder; a new evaluation must start with no price.
+    profile.acquisition_details.purchase_price = None
+    profile.property_details.address = address.strip()
+    profile.other_details["evaluation"] = {"name": name, "current_step": "property"}
+    return profile
+
+
+def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
+    """Apply a partial update to a copy and refresh calculated fields."""
+    p = copy.deepcopy(profile)
+    prop, cap, vi = p.property_details, p.capital_markets_details, p.verdict_inputs
+    sent = inputs.model_fields_set
+
+    if "purchase_price" in sent:
+        p.acquisition_details.purchase_price = inputs.purchase_price
+    if "rent_ready_repairs" in sent:
+        vi.rent_ready_repairs = inputs.rent_ready_repairs
+
+    def _set(target, group):
+        if group is None:
+            return
+        for field in group.model_fields_set:
+            value = getattr(group, field)
+            if value is not None:
+                setattr(target, field, value)
+
+    pg = inputs.property
+    if pg is not None:
+        _set(prop, pg)
+        if pg.address is not None:
+            prop.address = pg.address.strip()
+        if pg.market_phase is not None or pg.state is not None:
+            apply_market_assumptions(p)
+
+    fg = inputs.financing
+    if fg is not None:
+        if fg.mode is not None:
+            p.other_details["wizard_financing_mode"] = fg.mode
+        _set(cap, fg.model_copy(update={"mode": None}))
+        if fg.closing_costs_pct is not None:
+            cap.closing_costs_explicit = True
+
+    ig = inputs.income
+    if ig is not None:
+        if ig.monthly_rent is not None:
+            vi.monthly_rent = ig.monthly_rent
+        if ig.monthly_other_income is not None:
+            vi.monthly_other_income = ig.monthly_other_income
+        if ig.vacancy_is_override is False:
+            prop.vacancy_override = prop.vacancy_override_pct = None
+            prop.vacancy_is_override = False
+            apply_market_assumptions(p)
+        elif ig.vacancy_pct is not None:
+            vi.vacancy_pct = ig.vacancy_pct
+            set_vacancy_override(p, ig.vacancy_pct)
+
+    _set(p.expense_line_items, inputs.expenses)
+    refresh_deal_calculations(p)
+    return p
+
+
+def _missing(profile: DealProfile) -> dict[str, list[str]]:
+    return {api: get_missing_fields_for_step(step, profile) for api, step in _MISSING_STEPS.items()}
+
+
+def is_complete(profile: DealProfile) -> bool:
+    return not any(_missing(profile).values())
+
+
+def _num(value: Optional[float], available: bool = True):
+    return value if available else None
+
+
+def compute_results(profile: DealProfile) -> dict:
+    p = copy.deepcopy(profile)
+    refresh_deal_calculations(p)
+    vo, cap = p.verdict_outputs, p.capital_markets_details
+    has_price = (p.acquisition_details.purchase_price or 0) > 0
+    missing = _missing(p)
+    return {
+        "engine_version": ENGINE_VERSION,
+        "complete": not any(missing.values()),
+        "missing_fields": missing,
+        "verdict": {"status": vo.verdict_status, "reasons": list(vo.verdict_reasons)},
+        "outputs": {
+            "effective_gross_income": vo.effective_gross_income,
+            "annual_operating_expenses": vo.annual_operating_expenses,
+            "noi": vo.noi,
+            "monthly_cash_flow": vo.monthly_cash_flow,
+            "dscr": vo.dscr,
+            "cap_rate": vo.cap_rate,
+            "cash_on_cash_return": vo.cash_on_cash_return,
+            "total_cash_required": vo.total_cash_required,
+        },
+        # Financing values are unavailable (null) without a purchase price.
+        "financing": {
+            "loan_amount": _num(cap.loan_amount, has_price),
+            "down_payment": _num(cap.down_payment, has_price),
+            "closing_costs": _num(cap.closing_costs, has_price),
+            "monthly_payment": _num(cap.monthly_payment, has_price),
+            "annual_debt_service": _num(cap.annual_debt_service, has_price),
+        },
+    }
+
+
+def inputs_view(profile: DealProfile) -> dict:
+    prop, cap, vi, acq = (
+        profile.property_details, profile.capital_markets_details,
+        profile.verdict_inputs, profile.acquisition_details,
+    )
+    e = profile.expense_line_items
+    return {
+        "property": {
+            "address": prop.address, "asset_type": prop.asset_type, "state": prop.state,
+            "sq_ft": prop.sq_ft, "year_built": prop.year_built, "market_phase": prop.market_phase,
+        },
+        "purchase_price": acq.purchase_price,
+        "financing": {
+            "mode": profile.other_details.get("wizard_financing_mode", "LTV %"),
+            "ltv_pct": cap.ltv_pct, "down_payment": cap.down_payment,
+            "interest_rate_pct": cap.interest_rate_pct, "term_years": cap.term_years,
+            "closing_costs_pct": cap.closing_costs_pct,
+        },
+        "income": {
+            "monthly_rent": vi.monthly_rent, "monthly_other_income": vi.monthly_other_income,
+            "vacancy_pct": vi.vacancy_pct, "vacancy_is_override": prop.vacancy_is_override,
+        },
+        "expenses": {
+            f: getattr(e, f) for f in (
+                "annual_property_taxes", "annual_insurance", "monthly_hoa",
+                "monthly_property_management", "monthly_maintenance_reserve",
+                "monthly_owner_paid_utilities", "monthly_other_expenses",
+            )
+        },
+        "rent_ready_repairs": vi.rent_ready_repairs,
+    }

@@ -4,7 +4,6 @@ Verifies that the SQLModel tables are correctly registered with metadata and
 can be created in an in-memory SQLite database without errors.
 """
 from pathlib import Path
-import uuid
 
 import pytest
 from alembic import command
@@ -156,7 +155,7 @@ def _migration_config(database_path: Path) -> Config:
     return config
 
 
-@pytest.mark.parametrize("revision", [None, "50287f78097c", "9c1735d2a8f1"])
+@pytest.mark.parametrize("revision", [None, "unknown"])
 def test_startup_rejects_existing_schema_without_altering_it(
     tmp_path, monkeypatch, revision
 ):
@@ -168,7 +167,10 @@ def test_startup_rejects_existing_schema_without_altering_it(
     if revision is None:
         SQLModel.metadata.create_all(engine)
     else:
-        command.upgrade(_migration_config(path), revision)
+        # A versioned database whose recorded revision is not the head.
+        command.upgrade(_migration_config(path), "head")
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE alembic_version SET version_num=:v"), {"v": revision})
     before = path.read_bytes()
     monkeypatch.setattr(database, "engine", engine)
 
@@ -200,91 +202,20 @@ def test_startup_initializes_new_database_and_reopens_without_ddl(tmp_path, monk
     engine.dispose()
 
 
-def test_upgrade_preserves_migrated_deals_and_verdicts(tmp_path, monkeypatch):
-    database_path = tmp_path / "migrated-representative.db"
-    database_url = f"sqlite:///{database_path}"
-    monkeypatch.setenv("DATABASE_URL", database_url)
+def test_migration_roundtrip_creates_and_drops_every_model_table(tmp_path, monkeypatch):
+    database_path = tmp_path / "roundtrip.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{database_path}")
     config = _migration_config(database_path)
-
-    command.upgrade(config, "9c1735d2a8f1")
-    deal_id = str(uuid.uuid4())
-    verdict_id = str(uuid.uuid4())
-    with create_engine(database_url).begin() as connection:
-        connection.execute(
-            text(
-                "INSERT INTO users "
-                "(id, email, display_name, is_active, created_at) "
-                "VALUES (:id, :email, :name, 1, :created)"
-            ),
-            {
-                "id": "migration-owner",
-                "email": "migration@example.com",
-                "name": "Migration Owner",
-                "created": "2026-01-02 03:04:05",
-            },
-        )
-        connection.execute(
-            text(
-                "INSERT INTO deals "
-                "(id, user_id, address, asset_type, status, deal_data, "
-                "revision, archived, created_at) "
-                "VALUES (:id, :user_id, :address, :asset, :status, :data, "
-                "4, 0, :created)"
-            ),
-            {
-                "id": deal_id,
-                "user_id": "migration-owner",
-                "address": "7 Legacy Lane",
-                "asset": "Single-Family",
-                "status": "analysis",
-                "data": '{"purchase_price":0,"monthly_rent":null}',
-                "created": "2026-01-02 03:04:05",
-            },
-        )
-        connection.execute(
-            text(
-                "INSERT INTO deal_verdicts "
-                "(id, deal_id, verdict_status, monthly_cash_flow, dscr, "
-                "cap_rate, cash_on_cash_return, total_cash_required, noi, "
-                "computed_at, decision_type, assessment_revision, "
-                "snapshot_payload, missing_fields, outdated) "
-                "VALUES (:id, :deal_id, 'Caution', 0, 0, 0, 0, 0, 0, "
-                ":computed, 'investigate_further', 4, :payload, :missing, 0)"
-            ),
-            {
-                "id": verdict_id,
-                "deal_id": deal_id,
-                "computed": "2026-01-02 04:05:06",
-                "payload": '{"monthly_rent":null}',
-                "missing": '["monthly_rent"]',
-            },
-        )
+    engine = create_engine(f"sqlite:///{database_path}")
 
     command.upgrade(config, "head")
-
-    with create_engine(database_url).connect() as connection:
-        assert "expected_revision" in {
-            column["name"]
-            for column in inspect(connection).get_columns("activity_events")
-        }
-        deal = connection.execute(
-            text("SELECT address, revision, deal_data FROM deals WHERE id=:id"),
-            {"id": deal_id},
-        ).one()
-        verdict = connection.execute(
-            text(
-                "SELECT verdict_status, assessment_revision, snapshot_payload, "
-                "analysis_snapshot_id FROM deal_verdicts WHERE id=:id"
-            ),
-            {"id": verdict_id},
-        ).one()
-        assert deal.address == "7 Legacy Lane"
-        assert deal.revision == 4
-        assert deal.deal_data == '{"purchase_price":0,"monthly_rent":null}'
-        assert verdict.verdict_status == "Caution"
-        assert verdict.assessment_revision == 4
-        assert verdict.snapshot_payload == '{"monthly_rent":null}'
-        assert verdict.analysis_snapshot_id is None
+    assert set(inspect(engine).get_table_names()) == (
+        set(SQLModel.metadata.tables) | {"alembic_version"}
+    )
+    command.downgrade(config, "base")
+    assert set(inspect(engine).get_table_names()) == {"alembic_version"}
+    command.upgrade(config, "head")
+    engine.dispose()
 
 
 def test_unversioned_create_all_database_stops_with_recovery_guidance(

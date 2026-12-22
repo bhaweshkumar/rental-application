@@ -1,0 +1,172 @@
+import { computed, ref } from 'vue'
+import { defineStore } from 'pinia'
+
+import { ApiError, getEvaluation, updateEvaluation, type EvaluationDetail } from '@/api/client'
+import { isStep, type Step } from '@/steps'
+
+export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'failed' | 'conflict'
+export type Inputs = Record<string, unknown>
+
+export const DEBOUNCE_MS = 800
+
+const isObj = (v: unknown): v is Inputs => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+// Groups are one level deep (property, income, ...): merge objects one level, replace scalars.
+const merge = (base: Inputs, patch: Inputs): Inputs => {
+  const out = { ...base }
+  for (const [k, v] of Object.entries(patch)) out[k] = isObj(v) && isObj(out[k]) ? { ...out[k], ...v } : v
+  return out
+}
+
+export const useEvaluationStore = defineStore('evaluation', () => {
+  const id = ref<string | null>(null)
+  const name = ref<string | null>(null)
+  const currentStep = ref<Step | null>(null)
+  const revision = ref(0)
+  const inputs = ref<Inputs>({})
+  const results = ref<Record<string, unknown>>({})
+  const draft = ref<Inputs>({})
+  const status = ref<SaveState>('idle')
+  const error = ref<{ code: string; message: string; detail: ApiError['detail'] } | null>(null)
+  const conflict = ref<{ currentRevision: number } | null>(null)
+  const savedAt = ref('')
+  const markSaved = () => {
+    savedAt.value = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    status.value = 'saved'
+  }
+
+  let pending: Inputs = {} // edits not yet acknowledged by the server
+  let running: Promise<void> | null = null // the whole save chain, including follow-up saves
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  const clearTimer = () => {
+    clearTimeout(timer)
+    timer = undefined
+  }
+
+  function load(d: EvaluationDetail) {
+    clearTimer()
+    id.value = d.id
+    name.value = d.name
+    currentStep.value = isStep(d.current_step) ? d.current_step : null
+    revision.value = d.revision
+    inputs.value = d.inputs
+    results.value = d.results
+    draft.value = d.inputs
+    pending = {}
+    error.value = null
+    conflict.value = null
+    status.value = 'idle'
+  }
+
+  function markDirty() {
+    if (status.value === 'conflict') return // wait for the user's choice
+    status.value = 'dirty'
+    if (running) return // saved right after the in-flight request returns
+    clearTimer()
+    timer = setTimeout(() => void save(), DEBOUNCE_MS)
+  }
+
+  function patchInputs(patch: Inputs) {
+    pending = merge(pending, patch)
+    draft.value = merge(draft.value, patch)
+    markDirty()
+  }
+
+  const setInput = (group: string, field: string, value: unknown) => patchInputs({ [group]: { [field]: value } })
+
+  function setStep(step: Step) {
+    currentStep.value = step
+    markDirty()
+    return flush()
+  }
+
+  // Callers during a save await that same chain, so they see its real outcome.
+  function save(): Promise<void> {
+    clearTimer()
+    if (running) return running
+    if (id.value === null) return Promise.resolve()
+    running = run().finally(() => (running = null))
+    return running
+  }
+
+  async function run(): Promise<void> {
+    const sent = pending
+    const sentStep = currentStep.value
+    pending = {}
+    status.value = 'saving'
+    error.value = null
+    try {
+      const res = await updateEvaluation(id.value!, {
+        expected_revision: revision.value,
+        ...(currentStep.value ? { current_step: currentStep.value } : {}),
+        inputs: sent,
+      })
+      revision.value = res.revision
+      results.value = res.results
+      inputs.value = res.inputs
+      draft.value = merge(res.inputs, pending) // keep edits made while saving
+      if (Object.keys(pending).length || currentStep.value !== sentStep) await run()
+      else markSaved()
+    } catch (e) {
+      pending = merge(sent, pending) // draft untouched; retry re-sends everything
+      const err = e instanceof ApiError ? e : new ApiError(0, 'UNKNOWN', 'Unexpected error.')
+      error.value = { code: err.code, message: err.message, detail: err.detail }
+      const current = err.status === 409 ? err.detail[0]?.current_revision : undefined
+      if (typeof current === 'number') {
+        conflict.value = { currentRevision: current }
+        status.value = 'conflict'
+      } else {
+        status.value = 'failed'
+      }
+    }
+  }
+
+  const flush = () => save()
+
+  async function retry() {
+    await save()
+  }
+
+  async function reloadFromServer() {
+    if (id.value === null) return
+    clearTimer()
+    try {
+      load(await getEvaluation(id.value))
+      markSaved()
+    } catch (e) {
+      const err = e instanceof ApiError ? e : new ApiError(0, 'UNKNOWN', 'Unexpected error.')
+      error.value = { code: err.code, message: err.message, detail: err.detail }
+      status.value = 'failed'
+    }
+  }
+
+  async function overwrite() {
+    if (!conflict.value) return
+    revision.value = conflict.value.currentRevision
+    conflict.value = null
+    await save()
+  }
+
+  const statusText = computed(() => {
+    switch (status.value) {
+      case 'dirty':
+        return 'Unsaved changes'
+      case 'saving':
+        return 'Saving…'
+      case 'saved':
+        return savedAt.value ? `Saved at ${savedAt.value}` : 'Saved'
+      case 'failed':
+        return 'Not saved — retry. Your changes are kept.'
+      case 'conflict':
+        return 'This evaluation changed elsewhere. Reload the latest version or overwrite it with your changes.'
+      default:
+        return ''
+    }
+  })
+
+  return {
+    id, name, currentStep, revision, inputs, results, draft, status, error, conflict, statusText,
+    load, patchInputs, setInput, setStep, flush, retry, reloadFromServer, overwrite,
+  }
+})

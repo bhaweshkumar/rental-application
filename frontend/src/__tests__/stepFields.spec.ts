@@ -1,0 +1,88 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+import { ASSET_TYPES, FIELDS, FINANCING_MODES, US_STATES, helpText, nextYear, validateText, type FieldDef } from '../stepFields'
+
+const read = (rel: string) => readFileSync(resolve(process.cwd(), '..', rel), 'utf8') // vitest root is frontend/
+const schema = read('backend/app/models/schemas/evaluations.py')
+const constants = read('rental_platform/constants/real_estate.py')
+
+const num = (s: string) => Number(s.replaceAll('_', ''))
+const CLASS_OF: Record<string, string> = {
+  property: 'PropertyInputs', income: 'IncomeInputs', expenses: 'ExpenseInputs', financing: 'FinancingInputs', top: 'EvaluationInputs',
+}
+const group1 = (re: RegExp, s: string) => re.exec(s)?.[1] ?? ''
+const opt = (v: string) => (v === '' ? undefined : num(v))
+
+function aliasOf(name: string) {
+  const m = new RegExp(`^${name} = Annotated\\[(\\w+), Field\\(([^)]*)\\)`, 'm').exec(schema)
+  return { type: m?.[1] ?? '', args: m?.[2] ?? '' }
+}
+
+function backendBounds(f: FieldDef) {
+  const cls = CLASS_OF[f.group ?? 'top'] ?? ''
+  const block = schema.split(/^class /m).find((b) => b.startsWith(cls)) ?? ''
+  const line = block.split('\n').find((l) => l.trim().startsWith(`${f.key}:`)) ?? ''
+  let args = line
+  let type = group1(/Optional\[(\w+)\]/, line)
+  if (/^[A-Z]/.test(type)) ({ type, args } = aliasOf(type)) // Money, Pct, IntPct, LtvPct
+  return {
+    min: opt(group1(/\bge=([\d_.e+]+)/, args)),
+    max: opt(group1(/\ble=([\d_.e+]+)/, args)),
+    integer: type === 'int',
+    maxLength: opt(group1(/max_length=(\d+)/, args)),
+  }
+}
+
+describe('frontend bounds mirror backend schema', () => {
+  for (const [step, fields] of Object.entries(FIELDS)) {
+    for (const f of fields.filter((x) => x.kind !== 'select')) {
+      it(`${step}.${f.key}`, () => {
+        const backend = backendBounds(f)
+        const mine =
+          f.kind === 'text'
+            ? { min: undefined, max: undefined, integer: false, maxLength: f.maxLength }
+            : { min: f.min, max: f.max?.(), integer: Boolean(f.integer), maxLength: undefined }
+        // year_built's upper bound is computed server-side as next calendar year.
+        const yearRule = f.key === 'year_built' && schema.includes('v > date.today().year + 1')
+        expect(mine).toEqual(yearRule ? { ...backend, max: nextYear() } : backend)
+      })
+    }
+  }
+
+  it('every selectable list equals the backend list', () => {
+    const list = (src: string, name: string) =>
+      [...group1(new RegExp(`${name} = \\[([^\\]]*)\\]`), src).matchAll(/"([^"]*)"/g)].map((m) => m[1])
+    expect([...ASSET_TYPES]).toEqual(list(constants, 'ASSET_TYPE_OPTIONS'))
+    expect([...US_STATES]).toEqual(list(constants, 'US_STATES').filter(Boolean))
+    expect([...FINANCING_MODES]).toEqual([...group1(/mode: Optional\[Literal\[([^\]]*)\]\]/, schema).matchAll(/"([^"]*)"/g)].map((m) => m[1]))
+  })
+
+  it('financing is mortgage-only: LTV starts at 1', () => {
+    expect(FIELDS.financing.find((f) => f.key === 'ltv_pct')).toMatchObject({ min: 1 })
+  })
+})
+
+describe('validateText and helpText', () => {
+  const f = (key: string) => Object.values(FIELDS).flat().find((x) => x.key === key)!
+  it('accepts boundaries and rejects outside', () => {
+    expect(validateText(f('ltv_pct'), '1')).toBeNull()
+    expect(validateText(f('ltv_pct'), '100')).toBeNull()
+    expect(validateText(f('ltv_pct'), '0')).toMatch(/1 to 100/)
+    expect(validateText(f('ltv_pct'), '101')).toMatch(/1 to 100/)
+    expect(validateText(f('ltv_pct'), '50.5')).toMatch(/whole/)
+    expect(validateText(f('vacancy_pct'), '7.5')).toBeNull()
+    expect(validateText(f('monthly_rent'), '-1')).not.toBeNull()
+    expect(validateText(f('monthly_rent'), '1,500.25')).toBeNull()
+    expect(validateText(f('monthly_rent'), 'abc')).toMatch(/number/)
+    expect(validateText(f('year_built'), '1799')).not.toBeNull()
+    expect(validateText(f('year_built'), String(nextYear()))).toBeNull()
+    expect(validateText(f('year_built'), String(nextYear() + 1))).not.toBeNull()
+    expect(validateText(f('address'), '   ')).not.toBeNull()
+  })
+  it('help text names unit, period and bounds', () => {
+    expect(helpText(f('ltv_pct'))).toBe('percent; 1 to 100, whole numbers.')
+    expect(helpText(f('monthly_rent'))).toBe('US dollars per month; $0 to $1,000,000,000,000.')
+  })
+})

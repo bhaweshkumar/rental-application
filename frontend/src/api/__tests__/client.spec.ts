@@ -1,0 +1,78 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { ApiError, createEvaluation, getEvaluation, listEvaluations, updateEvaluation } from '../client'
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+const mockFetch = (impl: () => Promise<Response>) => {
+  const fn = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(impl)
+  vi.stubGlobal('fetch', fn)
+  return fn
+}
+
+const failure = async (promise: Promise<unknown>) => {
+  try {
+    await promise
+  } catch (e) {
+    return e as ApiError
+  }
+  throw new Error('expected rejection')
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('api client', () => {
+  it('unwraps the envelope data on success', async () => {
+    const data = { items: [], counts: { total: 0, incomplete: 0 } }
+    const fetchMock = mockFetch(async () => json({ success: true, data, error: null }))
+    expect(await listEvaluations()).toEqual(data)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/evaluations', expect.objectContaining({ method: 'GET' }))
+  })
+
+  it('sends JSON bodies and encodes ids', async () => {
+    const fetchMock = mockFetch(async () => json({ success: true, data: { id: 'a/b' }, error: null }))
+    await createEvaluation({ name: 'n', address: 'a' })
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: 'POST', body: '{"name":"n","address":"a"}' })
+    await getEvaluation('a/b')
+    expect(fetchMock.mock.calls[1]![0]).toBe('/api/v1/evaluations/a%2Fb')
+  })
+
+  it('throws ApiError with field details on 422', async () => {
+    const detail = [{ field: 'body → name', message: 'String should have at least 1 character', type: 'string_too_short' }]
+    mockFetch(async () =>
+      json({ success: false, data: null, error: { code: 'VALIDATION_ERROR', message: 'Request payload validation failed.', detail } }, 422),
+    )
+    const error = await failure(createEvaluation({ name: '', address: 'a' }))
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 422, code: 'VALIDATION_ERROR', detail })
+  })
+
+  it('exposes revision numbers on a 409 REVISION_CONFLICT', async () => {
+    const conflict = { code: 'REVISION_CONFLICT', deal_id: 'x', expected_revision: 1, current_revision: 2 }
+    mockFetch(async () =>
+      json({ success: false, data: null, error: { code: 'REVISION_CONFLICT', message: 'REVISION_CONFLICT', detail: [conflict] } }, 409),
+    )
+    const error = await failure(updateEvaluation('x', { expected_revision: 1, inputs: {} }))
+    expect(error.status).toBe(409)
+    expect(error.code).toBe('REVISION_CONFLICT')
+    expect(error.detail[0]).toMatchObject({ current_revision: 2, expected_revision: 1 })
+  })
+
+  it('maps a network failure to code NETWORK', async () => {
+    mockFetch(async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    expect(await failure(listEvaluations())).toMatchObject({ status: 0, code: 'NETWORK', detail: [] })
+  })
+
+  it('handles a non-JSON error response', async () => {
+    mockFetch(async () => new Response('<html>Bad gateway</html>', { status: 502, statusText: 'Bad Gateway' }))
+    expect(await failure(listEvaluations())).toMatchObject({ status: 502, code: 'HTTP_502', message: 'Bad Gateway' })
+  })
+
+  it('rejects a non-JSON success response', async () => {
+    mockFetch(async () => new Response('ok', { status: 200 }))
+    expect(await failure(listEvaluations())).toMatchObject({ code: 'INVALID_RESPONSE' })
+  })
+})

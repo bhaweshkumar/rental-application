@@ -7,7 +7,7 @@ This document outlines the development plan for the Passive Real Estate Underwri
 - **Test-Driven Development (TDD):** All business logic will be developed test-first. We write a failing test, write the code to make it pass, and then refactor.
 - **Separation of Concerns (SOLID):**
   - **Logic:** Core financial calculations will be in pure, testable Python functions/modules (e.g., `src/logic/`).
-  - **UI:** Streamlit pages (`src/`) will handle user input and display data, but will not contain complex business logic.
+  - **UI:** The Vue 3 + TypeScript frontend (`frontend/`, added in slice 1) over the FastAPI backend will handle user input and display data, but will not contain complex business logic.
   - **Data:** All state will be managed through structured `dataclasses` in `src/shared/models.py`.
 - **Don't Repeat Yourself (DRY):** Common calculations and constants will be centralized.
 - **You Ain't Gonna Need It (YAGNI):** We will build the simplest thing that works to meet the current feature specification, avoiding premature optimization or features.
@@ -54,7 +54,7 @@ This document outlines the development plan for the Passive Real Estate Underwri
       - Create a new page file.
       - Add inputs for LTV, interest rate, and term.
       - Call the tested logic functions to calculate and display the loan details.
-      - On save, populate the `CapitalMarketsDetails` model in the session state.
+      - On save, populate the `CapitalMarketsDetails` model in the evaluation state.
 
 ### Feature 4: The Institutional Underwriting Engine
 

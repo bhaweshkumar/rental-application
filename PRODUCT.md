@@ -28,7 +28,8 @@ review analyses and decisions, and can use advanced tools directly.
 - Clearly distinguish unavailable data from an empty history.
 - Treat estimates as decision support, not guarantees or legal, tax, or
   investment advice.
-- Retain Streamlit and the existing Python services and backend.
+- Replace Streamlit with a Vue 3 + TypeScript UI. Retain the existing Python
+  calculation services and the FastAPI backend.
 
 ## Product Principles
 

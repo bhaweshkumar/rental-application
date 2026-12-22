@@ -1,5 +1,6 @@
 """Application settings loaded from environment variables or .env file."""
 from functools import lru_cache
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,11 +27,18 @@ class Settings(BaseSettings):
     auth_hash_algorithm: str = "bcrypt"
     deployment_mode: str = "hosted"
     local_credential_path: str = ""
-    local_deals_path: str = ""
+    # No-login local mode: skips the credential file/header check. Local mode only.
+    local_auth_disabled: bool = False
 
     # ── cors ─────────────────────────────────────────────────────────────
     # Comma-separated list of allowed origins.
     allowed_origins: str = "http://localhost:3000,http://localhost:5173"
+
+    @model_validator(mode="after")
+    def _no_login_requires_local_mode(self) -> "Settings":
+        if self.local_auth_disabled and self.deployment_mode.lower() != "local":
+            raise ValueError("local_auth_disabled requires deployment_mode='local'")
+        return self
 
     @property
     def allowed_origins_list(self) -> list[str]:

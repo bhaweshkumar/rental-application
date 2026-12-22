@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import signal
 import socket
+import shutil
 import subprocess
 import sys
 import time
@@ -19,7 +20,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = Path(__file__).resolve()
-PORTS = {"frontend": 8501, "backend": 8000}
+PORTS = {"frontend": 5173, "backend": 8000}
 
 
 @contextmanager
@@ -64,22 +65,22 @@ def local_environment():
     env.setdefault("DEPLOYMENT_MODE", "local")
     if env["DEPLOYMENT_MODE"].lower() != "local":
         raise RuntimeError("These scripts require DEPLOYMENT_MODE=local.")
-    env.setdefault("LOCAL_DEALS_PATH", str(ROOT / "deals.json"))
-    env.setdefault("LOCAL_CREDENTIAL_PATH", str(Path.home() / ".config/rental-platform/credential"))
-    for key in ("LOCAL_DEALS_PATH", "LOCAL_CREDENTIAL_PATH"):
-        path = Path(env[key]).expanduser()
-        if not path.is_absolute():
-            raise RuntimeError(f"{key} must be an absolute path.")
-        env[key] = str(path.resolve())
-    credential = Path(env["LOCAL_CREDENTIAL_PATH"])
-    try:
-        if not credential.is_file() or credential.stat().st_mode & 0o077:
-            raise RuntimeError("Local credential missing or unsafe; create it using README instructions.")
-        if not credential.read_text(encoding="utf-8").strip():
-            raise RuntimeError("Local credential file is empty.")
-    except (OSError, UnicodeError) as exc:
-        raise RuntimeError(f"Cannot read local credential file: {exc}") from exc
+    env.setdefault("LOCAL_AUTH_DISABLED", "true")
     return env
+
+
+def check_prerequisites(service, env):
+    if service == "backend":
+        python = ROOT / "backend/.venv/bin/python"
+        if not python.is_file() or not os.access(python, os.X_OK):
+            raise RuntimeError(f"Missing virtualenv interpreter: {python}. Follow README setup.")
+        return
+    if not (ROOT / "frontend/package.json").is_file():
+        raise RuntimeError(
+            "frontend/package.json not found: the Vue app has not been added yet (plan Task 10)."
+        )
+    if not shutil.which("npm", path=env.get("PATH")):
+        raise RuntimeError("npm was not found on PATH; install Node.js to run the frontend.")
 
 
 def start(service, port=None):
@@ -92,11 +93,8 @@ def start(service, port=None):
         if state:
             print(f"Removing stale {service} PID file; its process no longer matches.")
             pid_file.unlink()
-        base = ROOT / "backend" if service == "backend" else ROOT
-        python = base / ".venv/bin/python"
-        if not python.is_file() or not os.access(python, os.X_OK):
-            raise RuntimeError(f"Missing virtualenv interpreter: {python}. Follow README setup.")
         env = local_environment()
+        check_prerequisites(service, env)
         try:
             with socket.socket() as probe:
                 probe.bind(("127.0.0.1", port))
@@ -112,7 +110,7 @@ def start(service, port=None):
             )
         try:
             pid_file.write_text(json.dumps({"pid": process.pid, "token": token}))
-            endpoint = "/health" if service == "backend" else "/_stcore/health"
+            endpoint = "/health" if service == "backend" else "/"
             url = f"http://127.0.0.1:{port}"
             opener = build_opener(ProxyHandler({}))
             deadline = time.monotonic() + 30
@@ -161,19 +159,14 @@ def stop(service):
 
 
 def serve(service, port):
-    base = ROOT / "backend" if service == "backend" else ROOT
-    python = str(base / ".venv/bin/python")
+    base = ROOT / service
     if service == "backend":
         command = [
-            python, "-m", "uvicorn", "app.main:create_app", "--factory",
+            str(base / ".venv/bin/python"), "-m", "uvicorn", "app.main:create_app", "--factory",
             "--host", "127.0.0.1", "--port", str(port),
         ]
     else:
-        command = [
-            python, "-m", "streamlit", "run", str(ROOT / "app.py"),
-            "--server.address", "127.0.0.1", "--server.port", str(port),
-            "--server.headless", "true", "--browser.gatherUsageStats", "false",
-        ]
+        command = ["npm", "run", "dev", "--", "--host", "127.0.0.1", "--port", str(port)]
     child = None
     stopping = False
 

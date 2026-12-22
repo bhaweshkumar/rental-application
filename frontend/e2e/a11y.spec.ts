@@ -1,0 +1,99 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+// NFR-VUE-03: axe (WCAG 2.0/2.1/2.2 A and AA) on every route. No rules are disabled.
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+const STEPS = ['property', 'income', 'expenses', 'financing']
+
+const FILLED = {
+  property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995 },
+  purchase_price: 200000,
+  financing: { mode: 'LTV %', ltv_pct: 75, interest_rate_pct: 7.0, term_years: 30, closing_costs_pct: 3 },
+  income: { monthly_rent: 2400, monthly_other_income: 50, vacancy_pct: 6 },
+  expenses: {
+    annual_property_taxes: 3000, annual_insurance: 1200, monthly_hoa: 0, monthly_property_management: 200,
+    monthly_maintenance_reserve: 100, monthly_owner_paid_utilities: 0, monthly_other_expenses: 25,
+  },
+  rent_ready_repairs: 1500,
+}
+
+async function scan(page: Page) {
+
+  const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze()
+  const summary = violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
+  expect(summary).toEqual([])
+}
+
+test.describe('axe', () => {
+  let id = ''
+
+  test.beforeAll(async ({ request }) => {
+    const res = await request.post('/api/v1/evaluations', { data: { name: 'A11y check', address: '1 Oak St' } })
+    id = (await res.json()).data.id
+    const put = await request.put(`/api/v1/evaluations/${id}`, { data: { expected_revision: 1, inputs: FILLED } })
+    expect(put.ok()).toBeTruthy()
+  })
+
+  for (const [name, path] of [['home', '/'], ['evaluate new', '/evaluate/new'], ['properties', '/properties'], ['404', '/no-such-page']]) {
+    test(`route ${name}`, async ({ page }) => {
+      await page.goto(path!)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await scan(page)
+    })
+  }
+
+  test('evaluate new with validation errors', async ({ page }) => {
+    await page.goto('/evaluate/new')
+    await page.getByRole('button', { name: 'Start evaluation' }).click()
+    await expect(page.getByRole('alert').first()).toBeVisible()
+    await scan(page)
+  })
+
+  for (const step of STEPS) {
+    test(`evaluation step ${step}`, async ({ page }) => {
+      await page.goto(`/evaluations/${id}/${step}`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(page.locator('main input, main select').first()).toBeVisible()
+      await scan(page)
+    })
+  }
+
+  test('evaluation step analysis', async ({ page }) => {
+    await page.goto(`/evaluations/${id}/analysis`)
+    await expect(page.getByTestId('value-noi')).toHaveText('$19,536.00')
+    await scan(page)
+  })
+
+  test('financing step with a field error', async ({ page }) => {
+    await page.goto(`/evaluations/${id}/financing`)
+    const ltv = page.getByLabel('Loan-to-value (LTV)')
+    await ltv.fill('0')
+    await ltv.blur()
+    await expect(page.locator('#f-financing-ltv_pct-err')).toBeVisible()
+    await scan(page)
+  })
+
+  test('failed-save state, then analysis with missing inputs', async ({ page, request }) => {
+    const res = await request.post('/api/v1/evaluations', { data: { name: 'A11y empty', address: '2 Oak St' } })
+    const empty = (await res.json()).data.id as string
+    await page.goto(`/evaluations/${empty}/income`)
+    await page.route('**/api/v1/evaluations/*', (route) => (route.request().method() === 'PUT' ? route.abort() : route.fallback()))
+    await page.getByLabel('Monthly rent').fill('1000')
+    await page.getByRole('button', { name: /^5 Analysis/ }).click()
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
+    await scan(page) // failed-save state (the user stays on the step)
+    await page.unroute('**/api/v1/evaluations/*')
+    await page.getByRole('button', { name: 'Retry' }).click()
+    await expect(page.getByRole('status')).toContainText('Saved')
+    await page.getByRole('button', { name: /^5 Analysis/ }).click()
+    await expect(page.getByTestId('value-dscr')).toHaveText('Not available yet')
+    await scan(page)
+  })
+
+  test('canary: axe does flag a real violation', async ({ page }) => {
+    await page.goto('/')
+    await page.evaluate(() => document.querySelector('main')!.insertAdjacentHTML('beforeend', '<img src="x.png"><button></button>'))
+    const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze()
+    expect(violations.map((v) => v.id)).toEqual(expect.arrayContaining(['image-alt', 'button-name']))
+  })
+})

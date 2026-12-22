@@ -1,4 +1,4 @@
-"""Request contracts for deal history and explicit legacy imports."""
+"""Request contracts for deal history and decisions."""
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -43,20 +43,3 @@ class DealStatusUpdate(BaseModel):
     status: Literal["analysis", "under_contract", "closed", "rejected"]
     expected_revision: int = Field(ge=1)
     operation_id: str = Field(min_length=1, max_length=36)
-
-
-class LegacyImportRecord(BaseModel):
-    """One explicitly selected legacy record; validation is reported per item."""
-
-    model_config = ConfigDict(extra="allow")
-
-    legacy_id: Any = None
-    record: Any = None
-    events: Any = Field(default_factory=list)
-
-
-class DealImportRequest(BaseModel):
-    records: list[LegacyImportRecord]
-    source_path: str | None = None
-
-

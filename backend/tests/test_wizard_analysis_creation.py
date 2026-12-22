@@ -218,19 +218,15 @@ def test_historical_decision_cannot_hide_missing_fields(client):
     assert response.status_code == 422
 
 
-def test_create_operation_never_attaches_an_existing_imported_deal(client):
+def test_create_operation_never_attaches_an_existing_deal(client):
     headers = {"Authorization": f"Bearer {_token(client)}"}
-    legacy_id = str(uuid.uuid4())
-    record = {
-        "id": legacy_id, "status": "Analysis",
-        "property_details": {"address": "Legacy address"},
-    }
-    imported = client.post(
-        "/api/v1/deals/import", headers=headers,
-        json={"records": [{"legacy_id": legacy_id, "record": record}]},
-    ).json()["data"]
-    assert imported["counts"]["imported"] == 1
-    backend_deal_id = imported["results"][0]["deal_id"]
+    record = {"property_details": {"address": "Legacy address"}}
+    created = client.post(
+        "/api/v1/deals", headers=headers,
+        json={"address": "Legacy address", "deal_data": record},
+    )
+    assert created.status_code == 200
+    backend_deal_id = created.json()["data"]["id"]
     operation = str(uuid.uuid4())
     payload = {
         "schema_version": 1, "inputs": {}, "assumptions": {}, "results": {},

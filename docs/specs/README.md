@@ -2,8 +2,11 @@
 
 ## Product direction
 
-- [UI/UX redesign](2026-12-20-ui-ux-redesign-spec.md): approved specification
-  for the dashboard, guided navigation, and analysis history.
+- [Vue redesign slice 1](2026-12-21-vue-redesign-slice-1-spec.md): approved
+  specification; removes Streamlit; Vue shell, guided home, and persistent
+  property evaluation through Financial Analysis.
+- [UI/UX redesign](2026-12-20-ui-ux-redesign-spec.md): superseded by the Vue
+  redesign slice 1 specification for UI scope.
 - [Rental investment decisions](product-north-star-spec.md): approved phase 1
   direction and a roadmap for review.
 - [Phase 3 Proforma and DCF](phase-3-proforma-dcf-spec.md): approved first

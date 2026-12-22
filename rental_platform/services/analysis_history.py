@@ -3,7 +3,7 @@ import copy
 from dataclasses import asdict
 
 from rental_platform.models import DealProfile, VersionedAssessment
-from rental_platform.services.crm_service import _deal_from_record
+from rental_platform.models.serialization import deal_from_record as _deal_from_record
 from rental_platform.services.verdict_service import (
     evaluate_assessment,
     get_missing_fields_for_step,

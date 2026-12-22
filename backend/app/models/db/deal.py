@@ -29,7 +29,7 @@ class Deal(SQLModel, table=True):
 
     deal_data (JSON) stores the full DealProfile payload from
     rental_platform/models/domain.py, enabling zero-schema-migration during
-    the transition from Streamlit to the React frontend.
+    the move to the Vue frontend.
     """
     __tablename__ = "deals"
 

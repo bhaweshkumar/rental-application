@@ -1,0 +1,102 @@
+# Frontend
+
+Vue 3 + TypeScript + Vite single-page app (plan Task 10 of
+`docs/plans/2026-12-21-vue-redesign-slice-1.md`). Stack: Vue Router (history
+mode), Pinia, PrimeVue (styled mode, custom light deep-teal preset in
+`src/theme.ts`, dark mode disabled), Vitest + @vue/test-utils (jsdom),
+Playwright (Chromium), ESLint + oxlint.
+
+The frontend contains no financial formulas; the backend computes all results.
+
+## Install
+
+```bash
+cd frontend
+NODE_USE_SYSTEM_CA=1 npm install
+NODE_USE_SYSTEM_CA=1 npx playwright install chromium   # once, for e2e
+```
+
+Behind a TLS-inspecting proxy npm fails with `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`.
+Set `NODE_USE_SYSTEM_CA=1` on every `npm`, `npx` and `node` command so Node
+trusts the system certificate store. This keeps TLS verification on; never use
+`strict-ssl=false` or `NODE_TLS_REJECT_UNAUTHORIZED=0`.
+
+## Scripts
+
+| Script | Purpose |
+| --- | --- |
+| `npm run dev` | Vite dev server on `127.0.0.1:5173`; `/api` proxied to `http://127.0.0.1:8000` |
+| `npm run build` | Type-check, then production build to `dist/` |
+| `npm run preview` | Serve the production build |
+| `npm run type-check` | `vue-tsc --build` |
+| `npm run lint` | oxlint, then ESLint (no auto-fix); `npm run fix` applies fixes |
+| `npm run test:unit` | Vitest, single run |
+| `npm run test:e2e` | Playwright, all projects (see "End-to-end tests"); starts its own servers |
+| `npm run gen:api` | Regenerate `src/api/schema.d.ts` |
+
+## End-to-end tests
+
+```bash
+cd frontend
+NODE_USE_SYSTEM_CA=1 npm run test:unit                  # Vitest
+NODE_USE_SYSTEM_CA=1 npm run test:e2e                   # all Playwright projects, 1 worker
+NODE_USE_SYSTEM_CA=1 npx playwright test --project=chromium   # dev server only
+NODE_USE_SYSTEM_CA=1 npx playwright test --project=preview    # production build (dbpath + timings)
+NODE_USE_SYSTEM_CA=1 npx playwright test --project=restart    # backend restart spec
+NODE_USE_SYSTEM_CA=1 npx playwright test timings        # prints one `TIMINGS {...}` line per metric
+```
+
+`playwright.config.ts` starts four servers and reuses any that already listen
+(outside CI). Free these ports first, or the specs hit your own processes:
+
+| Project | App server | Backend | Database |
+| --- | --- | --- | --- |
+| `chromium` (all specs except restart) | Vite dev `5173` | uvicorn `8000` | `/tmp/rental-e2e.db`, deleted at start |
+| `preview` (`dbpath`, `timings`) | `vite build --outDir dist-e2e` + `vite preview` `4173` | uvicorn `8000` (shared) | same file |
+| `restart` (`restart.spec.ts`) | second Vite dev `5174` (`VITE_PORT`, `API_PROXY_TARGET`, `--bypass-lock`) | uvicorn `8100`, started and restarted by the spec | `/tmp/rental-e2e-restart.db`, deleted at the spec start |
+
+No e2e path touches `backend/rental_platform.db`. The backend creates and
+migrates an empty database itself on startup, so no separate `alembic` step is
+needed. The restart spec kills and respawns its uvicorn process and checks that
+Analysis shows identical values after resuming from Home. Specs run one at a
+time (`workers: 1`) so timings are stable. Accessibility specs (`a11y.spec.ts`)
+use `@axe-core/playwright` with tags wcag2a, wcag2aa, wcag21a, wcag21aa,
+wcag22aa on every route, with no rules disabled. Measured timings and budgets
+are in Appendix B of `docs/specs/2026-12-21-vue-redesign-slice-1-spec.md`.
+
+## API types
+
+`src/api/schema.d.ts` is generated from the FastAPI OpenAPI schema and is
+committed. After changing backend request or response models, run:
+
+```bash
+NODE_USE_SYSTEM_CA=1 npm run gen:api
+```
+
+`scripts/dump-openapi.py` builds the app with `backend/.venv` (cwd `backend/`,
+throwaway SQLite file in the OS temp dir, no server) and prints the schema;
+`openapi-typescript` turns it into types. Running it twice leaves no diff.
+There is no automated staleness check yet; run `gen:api` and check
+`git diff --exit-code src/api/schema.d.ts` before committing backend API changes.
+
+The evaluations endpoints return plain dicts without `response_model`, so the
+schema has request types only. Response types in `src/api/client.ts` are written
+by hand; adding `response_model` in the backend would let them be generated.
+
+## Version notes
+
+- TypeScript is `~6.0` (what the scaffolder pins), not 7. `openapi-typescript`
+  7.13 declares a `typescript@^5` peer; `package.json` `overrides` points its
+  peer at the project's TypeScript. Generation works.
+- PrimeVue is pinned to 4.5.5 with `@primeuix/themes` 2.0.3, both exact versions
+  (no caret). Every PrimeVue 4 package is MIT and needs no license key. PrimeVue 5
+  and `@primeuix/themes` 3.x need a PrimeUI license key (even the free Community
+  License), log a console warning, and show an "Invalid PrimeUI License" banner
+  without one. Do not upgrade to 5 without choosing a license first.
+
+## How it is started
+
+`scripts/start_frontend.sh` runs `scripts/local_service.py start frontend`,
+which runs `npm run dev -- --host 127.0.0.1 --port 5173` from this directory and
+treats `GET /` returning 200 as healthy. It does not run `npm install`.
+`scripts/stop_frontend.sh` stops it.

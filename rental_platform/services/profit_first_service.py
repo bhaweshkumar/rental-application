@@ -1,7 +1,8 @@
 """Profit First cash allocation service."""
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
+from fractions import Fraction
 from math import isfinite
-from typing import Optional
+from typing import List, Optional, Tuple
 
 from rental_platform.models import ProfitFirstInputs, ProfitFirstOutputs
 
@@ -12,6 +13,36 @@ _TAP_FIELDS = (
     "tax_tap_pct",
     "opex_tap_pct",
 )
+
+
+def round_to_cents(amount: float) -> int:
+    """Round a dollar amount to whole cents, half-even, via its decimal text."""
+    return int(
+        (Decimal(str(amount)) * 100).to_integral_value(rounding=ROUND_HALF_EVEN)
+    )
+
+
+def split_sweep_cents(monthly_amount: float) -> Tuple[int, int, int]:
+    """Split a monthly amount into (monthly, 10th, 25th) cents; the extra cent goes to the 25th."""
+    monthly_cents = round_to_cents(monthly_amount)
+    first_cents = monthly_cents // 2
+    return monthly_cents, first_cents, monthly_cents - first_cents
+
+
+def allocate_cents(gross_cents: int, taps: ProfitFirstInputs) -> List[int]:
+    """Split gross cents across the four taps so the parts sum exactly.
+
+    Largest-remainder method; ties go to Profit, Owner Pay, Tax, then OpEx.
+    """
+    shares = [
+        Fraction(gross_cents) * Fraction(str(getattr(taps, field))) / 100
+        for field in _TAP_FIELDS
+    ]
+    cents = [share.numerator // share.denominator for share in shares]
+    order = sorted(range(len(shares)), key=lambda i: shares[i] - cents[i], reverse=True)
+    for index in order[:gross_cents - sum(cents)]:
+        cents[index] += 1
+    return cents
 
 
 def _validate_taps(taps: ProfitFirstInputs) -> None:

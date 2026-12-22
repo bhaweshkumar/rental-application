@@ -30,6 +30,14 @@ async def http_exception_handler(
     exc: StarletteHTTPException,
 ) -> JSONResponse:
     """Handle FastAPI HTTPException → structured error envelope."""
+    if isinstance(exc.detail, dict) and "code" in exc.detail:
+        # Structured conflicts (e.g. REVISION_CONFLICT) keep their fields for clients.
+        return _error_response(
+            status_code=exc.status_code,
+            code=str(exc.detail["code"]),
+            message=str(exc.detail.get("message") or exc.detail["code"]),
+            detail=[exc.detail],
+        )
     return _error_response(
         status_code=exc.status_code,
         code=f"HTTP_{exc.status_code}",

@@ -1,0 +1,78 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute } from 'vue-router'
+import Button from 'primevue/button'
+
+import { ApiError, getEvaluation } from '@/api/client'
+import SaveStatus from '@/components/SaveStatus.vue'
+import StepNav from '@/components/StepNav.vue'
+import AnalysisStep from '@/components/steps/AnalysisStep.vue'
+import ExpensesStep from '@/components/steps/ExpensesStep.vue'
+import FinancingStep from '@/components/steps/FinancingStep.vue'
+import IncomeStep from '@/components/steps/IncomeStep.vue'
+import PropertyStep from '@/components/steps/PropertyStep.vue'
+import { isStep, STEP_LABELS } from '@/steps'
+import { useEvaluationStore } from '@/stores/evaluation'
+
+const route = useRoute()
+const store = useEvaluationStore()
+const loading = ref(true)
+const loadError = ref('')
+const heading = useTemplateRef<HTMLElement>('heading')
+
+const step = computed(() => (isStep(route.params.step) ? route.params.step : 'property'))
+const id = computed(() => String(route.params.id))
+let token = 0
+
+// Always reload from the server on entry so leaving and returning shows saved values.
+async function load() {
+  const mine = ++token
+  const wanted = id.value
+  loading.value = true
+  loadError.value = ''
+  if (store.id !== null && store.id !== wanted && store.status === 'dirty') await store.flush()
+  try {
+    const d = await getEvaluation(wanted)
+    if (mine === token) store.load(d)
+  } catch (e) {
+    if (mine === token) {
+      loadError.value =
+        e instanceof ApiError && e.status === 404 ? 'Evaluation not found.' : e instanceof ApiError ? e.message : 'Could not load the evaluation.'
+    }
+  } finally {
+    if (mine === token) loading.value = false
+  }
+}
+
+onMounted(load)
+watch(id, load)
+// Browser back/forward changes the step without StepNav; keep the stored step in sync.
+watch(step, async (s) => {
+  if (store.id === id.value && store.currentStep !== s) await store.setStep(s)
+  await nextTick()
+  heading.value?.focus()
+})
+onBeforeRouteLeave(async () => {
+  if (store.status === 'dirty') await store.flush()
+})
+</script>
+
+<template>
+  <h1 id="step-title" ref="heading" tabindex="-1">
+    {{ STEP_LABELS[step] }}<template v-if="store.name"> · {{ store.name }}</template>
+  </h1>
+  <p v-if="loading" role="status">Loading evaluation…</p>
+  <div v-else-if="loadError" role="alert">
+    <p>{{ loadError }}</p>
+    <Button type="button" label="Try again" severity="secondary" @click="load" />
+  </div>
+  <template v-else>
+    <SaveStatus />
+    <StepNav :step="step" />
+    <PropertyStep v-if="step === 'property'" />
+    <IncomeStep v-else-if="step === 'income'" />
+    <ExpensesStep v-else-if="step === 'expenses'" />
+    <FinancingStep v-else-if="step === 'financing'" />
+    <AnalysisStep v-else />
+  </template>
+</template>

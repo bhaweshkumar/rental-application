@@ -1,0 +1,140 @@
+"""Request and response models for /api/v1/evaluations.
+
+Bounds mirror the former verdict wizard, except where the API contract is
+narrower or wider (see the per-field constraints below).
+"""
+from datetime import date, datetime
+from typing import Annotated, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from rental_platform.constants import ASSET_TYPE_OPTIONS, MARKET_PHASE_OPTIONS, US_STATES
+
+STEPS = ("property", "income", "expenses", "financing", "analysis")
+Step = Literal["property", "income", "expenses", "financing", "analysis"]
+
+# Finite only; 1e12 cap keeps sums finite and JSON-storable.
+Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
+Pct = Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
+IntPct = Annotated[int, Field(ge=0, le=100)]
+# Mortgage-only: a zero loan is reported as incomplete by the existing missing-field rules.
+LtvPct = Annotated[int, Field(ge=1, le=100)]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class EvaluationCreate(_Strict):
+    name: str = Field(min_length=1, max_length=120)
+    address: str = Field(min_length=1, max_length=300)
+
+
+class PropertyInputs(_Strict):
+    address: Optional[str] = Field(default=None, min_length=1, max_length=300)
+    asset_type: Optional[str] = None
+    state: Optional[str] = None
+    sq_ft: Optional[int] = Field(default=None, ge=0, le=10_000_000)
+    year_built: Optional[int] = Field(default=None, ge=1800)
+    market_phase: Optional[str] = None
+
+    @field_validator("asset_type")
+    @classmethod
+    def _asset(cls, v):
+        if v is not None and v not in ASSET_TYPE_OPTIONS:
+            raise ValueError(f"must be one of {ASSET_TYPE_OPTIONS}")
+        return v
+
+    @field_validator("state")
+    @classmethod
+    def _state(cls, v):
+        if v is not None and v not in US_STATES:
+            raise ValueError("must be a US state name")
+        return v
+
+    @field_validator("market_phase")
+    @classmethod
+    def _phase(cls, v):
+        if v is not None and v not in MARKET_PHASE_OPTIONS:
+            raise ValueError(f"must be one of {MARKET_PHASE_OPTIONS}")
+        return v
+
+    @field_validator("year_built")
+    @classmethod
+    def _year(cls, v):
+        if v is not None and v > date.today().year + 1:
+            raise ValueError("must not be later than next year")
+        return v
+
+
+class FinancingInputs(_Strict):
+    mode: Optional[Literal["LTV %", "Down Payment $"]] = None
+    ltv_pct: Optional[LtvPct] = None
+    down_payment: Optional[Money] = None
+    interest_rate_pct: Optional[Pct] = None
+    term_years: Optional[int] = Field(default=None, ge=1, le=100)
+    closing_costs_pct: Optional[IntPct] = None
+
+
+class IncomeInputs(_Strict):
+    monthly_rent: Optional[Money] = None
+    monthly_other_income: Optional[Money] = None
+    vacancy_pct: Optional[Pct] = None
+    vacancy_is_override: Optional[bool] = None
+
+
+class ExpenseInputs(_Strict):
+    annual_property_taxes: Optional[Money] = None
+    annual_insurance: Optional[Money] = None
+    monthly_hoa: Optional[Money] = None
+    monthly_property_management: Optional[Money] = None
+    monthly_maintenance_reserve: Optional[Money] = None
+    monthly_owner_paid_utilities: Optional[Money] = None
+    monthly_other_expenses: Optional[Money] = None
+
+
+class EvaluationInputs(_Strict):
+    """Partial update; omitted fields are left unchanged. purchase_price and
+    rent_ready_repairs accept an explicit null to clear the value."""
+
+    property: Optional[PropertyInputs] = None
+    purchase_price: Optional[Money] = None
+    financing: Optional[FinancingInputs] = None
+    income: Optional[IncomeInputs] = None
+    expenses: Optional[ExpenseInputs] = None
+    rent_ready_repairs: Optional[Money] = None
+
+
+class EvaluationUpdate(_Strict):
+    expected_revision: int = Field(ge=1)
+    current_step: Optional[Step] = None
+    inputs: EvaluationInputs
+
+
+class EvaluationSummary(BaseModel):
+    id: str
+    name: str
+    address: Optional[str]
+    current_step: str
+    complete: bool
+    updated_at: Optional[datetime]
+    revision: int
+
+
+class EvaluationCounts(BaseModel):
+    total: int
+    incomplete: int
+
+
+class EvaluationList(BaseModel):
+    items: list[EvaluationSummary]
+    counts: EvaluationCounts
+
+
+class EvaluationDetail(BaseModel):
+    id: str
+    name: str
+    current_step: str
+    revision: int
+    inputs: dict
+    results: dict
