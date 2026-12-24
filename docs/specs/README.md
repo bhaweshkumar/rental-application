@@ -14,7 +14,9 @@
   owner 2026-12-24; Phase 1 implemented, acceptance e2e run pending; Phases 2-5
   detailed criteria still need review.
 - [Phase 3 Proforma and DCF](phase-3-proforma-dcf-spec.md): approved first
-  Phase 3 subproject specification.
+  Phase 3 subproject specification; Amendment A1 (2026-12-24, Vue and API
+  delivery) is approved; its implementation plan is implemented, pending
+  acceptance.
 - [Phase 3 Refinance and Tax](phase-3-refinance-tax-spec.md): approved second
   Phase 3 subproject specification.
 - [Phase 3 Profit First](phase-3-profit-first-spec.md): approved final

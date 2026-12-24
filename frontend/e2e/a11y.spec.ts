@@ -61,6 +61,7 @@ test.describe('axe', () => {
   test('evaluation step analysis', async ({ page }) => {
     await page.goto(`/evaluations/${id}/analysis`)
     await expect(page.getByTestId('value-noi')).toHaveText('$19,536.00')
+    await expect(page.getByTestId('projection')).toBeVisible()
     await scan(page)
   })
 

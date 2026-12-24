@@ -90,6 +90,19 @@ are in Appendix B of `docs/specs/2026-12-21-vue-redesign-slice-1-spec.md`.
   compare. It writes evaluations through the API, so run it only against a throwaway
   database with no other server on ports 8000 and 5173.
 
+## Phase 3 projection
+
+- The Analysis step ends with a Projection section (proforma and DCF) below the metrics. It has five
+  saved-per-evaluation inputs (holding period 1 to 10 years, rent growth, expense growth, discount rate, exit
+  cap rate) with default suggestions (5 years, 3%, 2%, 5%, 5%), a per-value "your saved value" or
+  "default assumption" label, an annual table, and NPV, IRR, terminal sale value, loan payoff and terminal
+  proceeds. Unknown values show "Unavailable", never 0; unavailable and invalid states list their reasons;
+  cash purchases show "No loan". Figures are estimates with no selling costs, and never gate completeness
+  or the decision. Older saved results without `projection` render without the section.
+- No migration; engine version 2026.12.5. Snapshots gain an additive `projection` key.
+- `e2e/phase3-projection.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
+  (throwaway database, no other server on ports 8000 and 5173).
+
 ## API types
 
 `src/api/schema.d.ts` is generated from the FastAPI OpenAPI schema and is

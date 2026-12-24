@@ -17,6 +17,8 @@
   approved implementation plan for the second Phase 3 subproject.
 - [Phase 3 Proforma and DCF](2026-12-20-phase-3-proforma-dcf.md):
   approved implementation plan for the first Phase 3 subproject.
+- [Phase 3 Proforma and DCF (Vue and API)](2026-12-24-phase-3-proforma-dcf-vue-api.md):
+  implemented, pending acceptance (e2e run not yet executed); plan for spec Amendment A1.
 - [Phase 2 market, rehab, and comparison (Vue and API)](2026-12-24-phase-2-vue-api.md):
   implemented, pending acceptance (e2e run not yet executed); plan for spec
   Amendment A1. Supersedes the Streamlit-era plan below.
