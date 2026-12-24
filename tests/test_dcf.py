@@ -332,3 +332,26 @@ def test_representable_extreme_irr_remains_available():
 
     assert result.irr_pct == pytest.approx(1e202)
     assert result.status == "available"
+
+
+def test_months_payoff_matches_known_amortization_and_year_function():
+    from rental_platform.services.dcf_service import estimate_outstanding_principal_months as m
+
+    assert m(100_000, 6, 30, 0) == 100_000
+    assert m(100_000, 6, 30, 12) == pytest.approx(estimate_outstanding_principal(100_000, 6, 30, 1))
+    assert m(100_000, 6, 30, 60) == pytest.approx(estimate_outstanding_principal(100_000, 6, 30, 5))
+    # 100k, 6%, 30y: payment 599.55; balance after 6 payments is about 99,382.9
+    assert m(100_000, 6, 30, 6) == pytest.approx(99_382.9, abs=1)
+
+
+def test_months_payoff_edges():
+    from rental_platform.services.dcf_service import estimate_outstanding_principal_months as m
+
+    assert m(120_000, 0, 10, 60) == pytest.approx(60_000)
+    assert m(100_000, 6, 10, 120) == 0 and m(100_000, 6, 10, 200) == 0
+    assert m(0, None, None, 5) == 0
+    assert m(None, 6, 30, 5) is None and m(100_000, None, 30, 5) is None and m(100_000, 6, None, 5) is None
+    assert m(100_000, None, None, 0) == 100_000
+    for bad in ((-1, 6, 30, 5), (100_000, -1, 30, 5), (100_000, 6, 0, 5), (100_000, 6, 30, -1), (100_000, 6, 30, 1.5), (100_000, 6, 30, True)):
+        with pytest.raises(ValueError):
+            m(*bad)

@@ -83,6 +83,54 @@ def estimate_outstanding_principal(
     return max(0.0, balance)
 
 
+def estimate_outstanding_principal_months(
+    loan_amount: Optional[float],
+    annual_interest_rate_pct: Optional[float],
+    loan_term_years: Optional[int],
+    elapsed_months: int,
+) -> Optional[float]:
+    """Remaining amortized principal after exactly ``elapsed_months`` payments.
+
+    Month-based sibling of ``estimate_outstanding_principal``: 0 months is the loan
+    amount, a term shorter than the elapsed months is 0, unknown loan inputs are None.
+    """
+    if isinstance(elapsed_months, bool) or not isinstance(elapsed_months, int) or elapsed_months < 0:
+        raise ValueError("elapsed_months must be a nonnegative integer")
+    if loan_amount is not None:
+        _validate_finite_nonnegative("loan_amount", loan_amount)
+    if annual_interest_rate_pct is not None:
+        _validate_finite_nonnegative("annual_interest_rate_pct", annual_interest_rate_pct)
+    if loan_term_years is not None and (
+        isinstance(loan_term_years, bool) or not isinstance(loan_term_years, int) or loan_term_years <= 0
+    ):
+        raise ValueError("loan_term_years must be a positive integer")
+
+    if loan_amount is None:
+        return None
+    if loan_amount == 0:
+        return 0.0
+    if elapsed_months == 0:
+        return float(loan_amount)
+    if loan_term_years is not None and elapsed_months >= loan_term_years * 12:
+        return 0.0
+    if annual_interest_rate_pct is None or loan_term_years is None:
+        return None
+
+    total_payments = loan_term_years * 12
+    monthly_rate = annual_interest_rate_pct / 100.0 / 12.0
+    if monthly_rate == 0:
+        balance = loan_amount - loan_amount / total_payments * elapsed_months
+    else:
+        factor = math.log1p(monthly_rate)
+        balance = (
+            loan_amount * -math.expm1(-(total_payments - elapsed_months) * factor)
+            / -math.expm1(-total_payments * factor)
+        )
+    if not math.isfinite(balance):
+        raise ValueError("loan inputs produce a non-finite outstanding principal")
+    return max(0.0, balance)
+
+
 def validate_dcf_assumptions(
     assumptions: DcfAssumptions,
     initial_cash_required: Optional[float],
