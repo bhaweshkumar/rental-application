@@ -58,6 +58,7 @@ def _detail(deal: Deal) -> dict:
         "name": meta["name"],
         "current_step": meta["current_step"],
         "revision": deal.revision,
+        "archived": bool(deal.archived),
         "inputs": svc.inputs_view(profile),
         "results": svc.compute_results(profile),
     }
@@ -95,14 +96,19 @@ def create_evaluation(
 
 @router.get("")
 def list_evaluations(
+    archived: bool = False,
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
+    """List evaluations; `archived` selects the archived (true) or active (false, default) set.
+
+    `counts` always describes the returned set: total items and how many are incomplete.
+    """
     owner_id = _deal_owner_id(db, current_user)
     # shortcut: loads up to 10000 rows and sorts in Python; paginate when lists grow.
     deals = [
         d for d in deal_repo.list_by_user_id(db, user_id=owner_id, limit=10000)
-        if not d.archived and _meta(d) is not None
+        if bool(d.archived) == archived and _meta(d) is not None
     ]
     deals.sort(key=lambda d: d.updated_at or d.created_at, reverse=True)
     items = []
@@ -116,6 +122,7 @@ def list_evaluations(
             "complete": svc.is_complete(deal_from_record(d.deal_data)),
             "updated_at": d.updated_at or d.created_at,
             "revision": d.revision,
+            "archived": bool(d.archived),
         })
     incomplete = sum(1 for i in items if not i["complete"])
     return _envelope({
@@ -132,6 +139,32 @@ def get_evaluation(
 ) -> dict:
     deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user))
     return _envelope(_detail(deal))
+
+
+def _set_archived(db: Session, evaluation_id: str, current_user, value: bool) -> dict:
+    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user))
+    # Idempotent; archiving never touches revision, snapshots, or decisions.
+    if bool(deal.archived) != value:
+        deal = deal_repo.update(db, db_obj=deal, updates={"archived": value})
+    return _envelope(_detail(deal))
+
+
+@router.post("/{evaluation_id}/archive")
+def archive_evaluation(
+    evaluation_id: str,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    return _set_archived(db, evaluation_id, current_user, True)
+
+
+@router.post("/{evaluation_id}/unarchive")
+def unarchive_evaluation(
+    evaluation_id: str,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    return _set_archived(db, evaluation_id, current_user, False)
 
 
 def _archived_error() -> HTTPException:
