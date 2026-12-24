@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { ASSET_TYPES, FIELDS, FINANCING_MODES, US_STATES, helpText, nextYear, validateText, type FieldDef } from '../stepFields'
+import { ASSET_TYPES, FIELDS, FINANCING_MODES, MARKET_PHASES, US_STATES, helpText, nextYear, validateText, type FieldDef } from '../stepFields'
 
 const read = (rel: string) => readFileSync(resolve(process.cwd(), '..', rel), 'utf8') // vitest root is frontend/
 const schema = read('backend/app/models/schemas/evaluations.py')
@@ -55,6 +55,7 @@ describe('frontend bounds mirror backend schema', () => {
     const list = (src: string, name: string) =>
       [...group1(new RegExp(`${name} = \\[([^\\]]*)\\]`), src).matchAll(/"([^"]*)"/g)].map((m) => m[1])
     expect([...ASSET_TYPES]).toEqual(list(constants, 'ASSET_TYPE_OPTIONS'))
+    expect([...MARKET_PHASES]).toEqual(list(constants, 'MARKET_PHASE_OPTIONS'))
     expect([...US_STATES]).toEqual(list(constants, 'US_STATES').filter(Boolean))
     expect([...FINANCING_MODES]).toEqual([...group1(/\n    mode: Optional\[Literal\[([^\]]*)\]\]/, schema).matchAll(/"([^"]*)"/g)].map((m) => m[1]))
   })

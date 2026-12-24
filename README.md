@@ -214,7 +214,8 @@ API docs: `http://localhost:8000/docs`.
   score. Texas, Indiana and Alabama are Low Risk; New Jersey and California are High
   Risk; every other state is Unknown. The label shows its as-of date (2026-12-20),
   source and a disclaimer: it is a project assumption, not a legal fact, lender
-  decision or guarantee. Vacancy defaults to 5% (Recovery, Expansion) or 8%
+  decision or guarantee. Choose the market phase with the Market phase select on the
+  Property step. Vacancy defaults to 5% (Recovery, Expansion) or 8%
   (Hyper-Supply, Recession) when you have not entered one; entering a vacancy makes it
   your override, which survives a market phase change until you reset it. The
   displayed source reads "Default for <phase>" or "Your override".
@@ -253,7 +254,7 @@ the Alembic head stays `0001_initial_schema`, and value-add inputs live in the
 existing evaluation JSON. `ENGINE_VERSION` is `2026.12.4`.
 
 Phase 1 completion introduced no schema change: the Alembic head stays
-`0001_initial_schema`, and `ENGINE_VERSION` is `2026.12.4`. New inputs (purchase mode,
+`0001_initial_schema`, and `ENGINE_VERSION` was `2026.12.3`. New inputs (purchase mode,
 confirmation flags, criteria, per-method expenses, unit count) live in existing JSON
 columns. `alembic upgrade head` on a copy of an existing database was run and left
 the head unchanged.

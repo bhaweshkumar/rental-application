@@ -89,7 +89,7 @@ describe('CompareView', () => {
     expect(rows[0]!.text()).toContain('1.25x')
     expect(rows[1]!.text()).toContain('N-b')
     expect(rows[1]!.text()).toContain('(Archived)')
-    expect(rows[1]!.text()).toBe(rows[1]!.text().replace(/Unknown/g, 'Unknown'))
+    expect(rows[0]!.text()).not.toContain('Unknown')
     expect(rows[1]!.text().match(/Unknown/g)).toHaveLength(5)
     expect(rows[1]!.text()).not.toMatch(/\$0|0\.00|Pass/)
     expect(rows[1]!.find('td').text()).toBe('—')
@@ -97,6 +97,20 @@ describe('CompareView', () => {
     expect(w.find('[data-testid="excluded"]').text()).toContain('zz (Not found)')
     expect(w.find('caption').exists()).toBe(true)
     expect(listEvaluations).toHaveBeenCalledTimes(2) // active + archived GETs only
+  })
+
+  it('renders an explicit 0 metric as a value, not Unknown', async () => {
+    const zero = { all_in_cost: 0, equity_capture: 0, monthly_cash_flow: 0, cap_rate: 0, dscr: 0 }
+    vi.mocked(compareEvaluations).mockResolvedValue(result([row('a'), row('b', { metrics: zero, rank: 2 })]))
+    const w = await render([item('a'), item('b')])
+    await boxes(w)[0]!.setValue(true)
+    await boxes(w)[1]!.setValue(true)
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    const t = w.findAll('tbody tr')[1]!.text()
+    expect(t).toContain('$0.00')
+    expect(t).toContain('0.00%')
+    expect(t).not.toContain('Unknown')
   })
 
   it('shows a specific message for 422', async () => {

@@ -802,7 +802,7 @@ export interface components {
         /** EvaluationUpdate */
         EvaluationUpdate: {
             /** Current Step */
-            current_step?: ("property" | "income" | "expenses" | "financing" | "analysis" | "decision" | "value_add") | null;
+            current_step?: ("property" | "income" | "expenses" | "financing" | "value_add" | "analysis" | "decision") | null;
             /** Expected Revision */
             expected_revision: number;
             inputs: components["schemas"]["EvaluationInputs"];

@@ -14,6 +14,7 @@ export const US_STATES = [
   'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas',
   'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming',
 ] as const
+export const MARKET_PHASES = ['Recovery', 'Expansion', 'Hyper-Supply', 'Recession'] as const
 export const FINANCING_MODES = ['LTV %', 'Down Payment $'] as const
 
 export type Unit = 'usd' | 'pct' | 'years' | 'sqft' | 'year' | 'units'
@@ -46,6 +47,7 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
     { group: 'property', key: 'address', label: 'Property address', kind: 'text', maxLength: 300 },
     { group: 'property', key: 'asset_type', label: 'Asset type', kind: 'select', options: ASSET_TYPES },
     { group: 'property', key: 'state', label: 'State', kind: 'select', options: US_STATES },
+    { group: 'property', key: 'market_phase', label: 'Market phase', kind: 'select', options: MARKET_PHASES },
     { group: 'property', key: 'sq_ft', label: 'Square feet', kind: 'number', unit: 'sqft', min: 0, max: () => 10_000_000, integer: true },
     { group: 'property', key: 'year_built', label: 'Year built', kind: 'number', unit: 'year', min: 1800, max: nextYear, integer: true },
     { group: 'property', key: 'unit_count', label: 'Unit count (optional)', kind: 'number', min: 1, max: () => 10_000, integer: true, unit: 'units' },

@@ -179,3 +179,32 @@ describe('IncomeStep notes', () => {
     expect(w.text()).toContain('Vacancy applies to rent plus other income.')
   })
 })
+
+describe('market phase select', () => {
+  it('PUTs property.market_phase; vacancy echo follows a phase change unless overridden', async () => {
+    const defaults: Record<string, number> = { Recovery: 5, Recession: 9 }
+    update.mockImplementation(async (_id, body) => {
+      const inc = server.income as { vacancy_is_override?: boolean; vacancy_pct?: number } | undefined
+      server.property = { ...(server.property as object), ...(body.inputs.property as object) }
+      if (body.inputs.income) server.income = { ...inc, ...(body.inputs.income as object) }
+      const cur = server.income as { vacancy_is_override?: boolean; vacancy_pct?: number } | undefined
+      if (!cur?.vacancy_is_override) server.income = { ...cur, vacancy_pct: defaults[(server.property as { market_phase: string }).market_phase] }
+      return { ...detail(structuredClone(server)), revision: body.expected_revision + 1 }
+    })
+    const prop = await mountStep(PropertyStep, { income: { vacancy_pct: 5 } })
+    await prop.w.get('#f-property-market_phase').setValue('Recession')
+    await flushPromises()
+    await prop.store.flush()
+    expect(sent().at(-1)).toEqual({ property: { market_phase: 'Recession' } })
+    const inc = mount(IncomeStep, { global: { plugins: [PrimeVue] } })
+    await flushPromises()
+    expect((inc.get('#f-income-vacancy_pct').element as HTMLInputElement).value).toBe('9')
+    await type(inc, 'f-income-vacancy_pct', '6')
+    await prop.store.flush()
+    expect(sent().at(-1)).toEqual({ income: { vacancy_pct: 6, vacancy_is_override: true } })
+    await prop.w.get('#f-property-market_phase').setValue('Recovery')
+    await flushPromises()
+    await prop.store.flush()
+    expect((inc.get('#f-income-vacancy_pct').element as HTMLInputElement).value).toBe('6')
+  })
+})

@@ -75,7 +75,8 @@ are in Appendix B of `docs/specs/2026-12-21-vue-redesign-slice-1-spec.md`.
   costs and total rehab) as returned by the backend, plus an all-in versus ARV chart
   with a data table. Missing values show "Unavailable", never 0. Square feet must be
   confirmed on the Property step.
-- The Property step shows the state risk label; Analysis shows a Market assumptions
+- The Property step has a Market phase select (Recovery, Expansion, Hyper-Supply,
+  Recession) and shows the state risk label; Analysis shows a Market assumptions
   block (phase, state, risk label with as-of date and disclaimer, vacancy with
   "Default for <phase>" or "Your override"). Risk labels are assumptions, not scores;
   states other than Texas, Indiana, Alabama, New Jersey and California are Unknown.

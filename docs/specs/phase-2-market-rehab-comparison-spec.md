@@ -154,7 +154,7 @@ risk label, or comparison surface, and the Vue app has none of them either.
 | D-A1-2 | A new **Value-add** step sits after Financing and before Analysis. Market phase and state stay on the Property step and gain a visible risk label. | Fold into Property and Financing (rejected by owner). | Owner choice |
 | D-A1-3 | Rehab level suggests a dated preset rate (None 0, Light 20, Medium 37.5, Heavy 65 USD per square foot). The user may enter a custom rate; the saved rate is the one calculated. | Presets only (rejected: north-star requires adjustable assumptions). | Owner choice |
 | D-A1-4 | Comparison reads the current computed results of 2 to 6 saved evaluations through a read-only API and a Compare view. | Compare latest immutable snapshots (rejected: evaluations with no saved analysis could not be compared). | Owner choice |
-| D-A1-5 | The Value-add step is optional. It never makes an evaluation incomplete, never changes the verdict, criteria, or decision gating, and its absence only makes value-add outputs unavailable. | Required step (rejected: it would make every existing buy-and-hold evaluation incomplete and break NFR-002). | Assumption, flagged for owner review |
+| D-A1-5 | The Value-add step is optional. It never makes an evaluation incomplete, never changes the verdict, criteria, or decision gating, and its absence only makes value-add outputs unavailable. | Required step (rejected: it would make every existing buy-and-hold evaluation incomplete and break NFR-002). | Owner-confirmed 2026-12-24 |
 | D-A1-6 | State risk labels stay as written in REQ-002 (labels, not numeric scores; dated; Unknown for other states). Hyper-Supply and Recession keep the approved 8% vacancy default and apply only when vacancy is not an explicit override. This satisfies the north-star instruction to review the original fixed scores and automatic adjustments before adopting them: they are adopted as visible, dated, overridable assumptions, not as facts. | Original feature text of 8% to 10% (rejected: REQ-001 already fixes 8%). | Existing approved REQ-001, REQ-002 |
 
 ### REQ-006: Delivery architecture
@@ -253,9 +253,9 @@ risk label, or comparison surface, and the Vue app has none of them either.
 - Vue unit tests for the step and chart states; e2e specs are written but run
   by the owner when local servers can be stopped (as in Phase 1).
 
-**Confidence:** Medium. The formulas and examples are approved and tested in
+**Confidence:** High. The formulas and examples are approved and tested in
 the calculation layer. D-A1-5 (optional step) and the total-capital-needed
-definition are my assumptions and need owner confirmation.
+definition were owner-confirmed on 2026-12-24.
 
 **Open questions:** none. The owner confirmed D-A1-5, the cash total capital
 needed definition, and archived evaluations in comparison on 2026-12-24.

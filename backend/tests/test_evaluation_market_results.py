@@ -187,3 +187,25 @@ def test_sq_ft_resend_noop_and_first_confirmation_bumps_once(client, h):
     assert r1["revision"] == r["revision"] + 1
     r2 = _prop(client, h, eid, r1["revision"], sq_ft=1000)
     assert r2["revision"] == r1["revision"]
+
+
+def test_financed_unknown_price_total_capital_is_none(client, h):
+    d = _create(client, h)
+    fin = {"purchase_mode": "financed", "mode": "LTV %", "ltv_pct": 75, "interest_rate_pct": 7.0, "term_years": 30, "closing_costs_pct": 3}
+    r = _put(client, h, d["id"], 1, {"property": {"sq_ft": 1500}, "financing": fin, "value_add": VA}).json()["data"]
+    v = r["results"]["value_add"]
+    assert v["total_capital_needed"] is None and "purchase_price" in v["missing"]
+
+
+def test_snapshot_inputs_include_saved_value_add_only(client, h):
+    eid, rev = _filled(client, h)
+    plain = _save(client, h, eid, rev).json()["data"]["payload"]
+    assert "value_add" not in plain["inputs"]["evaluation"]
+    rev = _get(client, h, eid)["revision"]
+    _put(client, h, eid, rev, {"value_add": {"arv": 250000, "contingency_pct": 10}})
+    rev = _get(client, h, eid)["revision"]
+    snap = _save(client, h, eid, rev).json()["data"]
+    assert snap["payload"]["inputs"]["evaluation"]["value_add"] == {"arv": 250000, "contingency_pct": 10}
+    again = client.get(f"{URL}/{eid}/analyses/{snap['id']}", headers=h).json()["data"]
+    assert again["payload"] == snap["payload"]
+    assert "value_add" not in _get(client, h, eid)["inputs"]["property"]

@@ -10,8 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from rental_platform.constants import ASSET_TYPE_OPTIONS, MARKET_PHASE_OPTIONS, US_STATES
 
-STEPS = ("property", "income", "expenses", "financing", "analysis", "decision", "value_add")
-Step = Literal["property", "income", "expenses", "financing", "analysis", "decision", "value_add"]
+STEPS = ("property", "income", "expenses", "financing", "value_add", "analysis", "decision")
+Step = Literal["property", "income", "expenses", "financing", "value_add", "analysis", "decision"]
 
 # Finite only; 1e12 cap keeps sums finite and JSON-storable.
 Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]

@@ -84,9 +84,14 @@ def test_price_unknown_or_zero(price, mode):
     assert "purchase_price" in r.missing
     assert (r.all_in_cost, r.equity_capture, r.refi_loan, r.cash_out) == (None,) * 4
     assert r.total_rehab == 33000
-    assert (r.total_capital_needed is None) == (mode == "cash")
+    assert r.total_capital_needed is None  # unknown price: unavailable in either mode, never a partial sum
 
 
 def test_all_unknown_unavailable():
     r = calc(None, None, None, None, None, None, "financed", None, None, None)
     assert r.status == "unavailable" and r.total_rehab is None
+
+
+def test_financed_unknown_price_capital_unavailable():
+    r = run(purchase_price=None, down_payment=0.0, closing_costs=3000)
+    assert r.total_capital_needed is None and "purchase_price" in r.missing

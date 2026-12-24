@@ -53,7 +53,7 @@ def calculate_value_add(
         r.all_in_cost, r.equity_capture, r.refi_loan, r.cash_out = (
             m.all_in_cost, m.equity_capture, m.refi_loan_amount, m.cash_out_proceeds)
 
-    upfront = price if cash else down_payment
+    upfront = price if cash else (down_payment if price is not None else None)  # unknown price: capital unavailable, not the 0.0 default
     if upfront is not None and closing_costs is not None and r.total_rehab is not None:
         r.total_capital_needed = upfront + closing_costs + r.total_rehab
 

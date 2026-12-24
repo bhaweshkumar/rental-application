@@ -66,7 +66,7 @@ const OUTPUTS = [
     </fieldset>
     <FieldInput :field="rateField" />
     <p v-if="mismatch" role="status" data-testid="rate-mismatch">
-      Saved rate ${{ savedRate }} per sq ft differs from {{ mismatch.level }} preset ${{ mismatch.preset }}. The saved rate is what is used in the calculation.
+      Entered rate ${{ savedRate }} per sq ft differs from the {{ mismatch.level }} preset (${{ mismatch.preset }}). The rate you entered is what the calculation uses.
       <button type="button" data-testid="use-preset-rate" @click="usePreset">Use ${{ mismatch.preset }}</button>
     </p>
     <FieldInput :field="contingency!" />
@@ -82,6 +82,9 @@ const OUTPUTS = [
           (set on the
           <RouterLink :to="{ name: 'evaluation', params: { id: String(store.id), step: m.step } }">{{ STEP_LABELS[m.step] }} step</RouterLink>)
         </template>
+        <span v-if="m.k === 'sq_ft'" data-testid="sqft-default-note">
+          The square footage shown on the Property step is a default until you enter it there.
+        </span>
       </li>
     </ul>
     <ul v-if="warnings.length" data-testid="va-warnings">

@@ -289,7 +289,14 @@ def inputs_view(profile: DealProfile) -> dict:
             )
         } | expense_view(profile),
         "rent_ready_repairs": vi.rent_ready_repairs,
-    }
+    } | _saved_value_add(profile)
+
+
+def _saved_value_add(profile: DealProfile) -> dict:
+    """Saved value-add keys only, so snapshots without value-add keep their shape."""
+    saved = profile.other_details.get("value_add") or {}
+    keys = {f: saved[f] for f in ValueAddInputs.model_fields if f in saved}
+    return {"value_add": keys} if keys else {}
 
 
 def detail_inputs_view(profile: DealProfile) -> dict:

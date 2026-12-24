@@ -35,7 +35,7 @@ async function seed(request: APIRequestContext, inputs: object, prefix = 'P2') {
   await put(request, e.id, inputs)
   return e
 }
-const saved = (page: Page) => expect(page.getByRole('status').filter({ hasText: /Saved/ })).toBeVisible()
+const saved = (page: Page) => expect(page.getByRole('status').filter({ hasText: /^\s*Saved(\s+at\b.*)?\s*$/ })).toBeVisible()
 async function fill(page: Page, label: string, v: string) {
   const f = page.getByLabel(label, { exact: true })
   await f.fill(v)
@@ -117,7 +117,9 @@ test('market: phase default vacancy, override survives a phase switch, state ris
   await page.goto(`/evaluations/${id}/income`)
   await fill(page, 'Vacancy', '6')
   await expect(page.getByTestId('vacancy-source')).toContainText('Your override')
-  await put(request, id, { property: { market_phase: 'Recession' } })
+  await page.goto(`/evaluations/${id}/property`)
+  await page.getByLabel('Market phase', { exact: true }).selectOption('Recession')
+  await saved(page)
   await page.goto(`/evaluations/${id}/analysis`)
   await expect(page.getByTestId('market-vacancy')).toContainText('6.00%')
   await expect(page.getByTestId('market-vacancy')).toContainText('Your override')
@@ -145,7 +147,7 @@ test('compare: two evaluations ranked by monthly cash flow, an unknown value sho
   await page.getByLabel(withArv.name).check()
   await page.getByLabel(noArv.name).check()
   await page.getByLabel('Rank by').selectOption({ label: 'Monthly Cash Flow' })
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
   await expect(page.getByTestId('direction')).toContainText('Higher is better for Monthly Cash Flow')
 
   const row = (name: string) => page.getByRole('row').filter({ hasText: name })

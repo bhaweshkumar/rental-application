@@ -85,7 +85,26 @@ describe('ValueAddStep', () => {
     expect(miss.text()).toContain('After-repair value (ARV)')
     expect(miss.text()).toContain('Refinance loan-to-value (LTV)')
     expect(miss.get('a').attributes('href')).toBe('/evaluations/e1/property')
+    expect(miss.get('[data-testid=sqft-default-note]').text()).toBe('The square footage shown on the Property step is a default until you enter it there.')
     expect(w.text()).toContain('Base rehab = sq ft x rehab rate per sq ft')
+  })
+
+  it('typing 0 sends an explicit 0 for ARV and rate; the explicit-zero ARV warning and $0 chart value show', async () => {
+    const warn = 'ARV is explicitly zero; equity capture and cash out reflect a zero value.'
+    update.mockImplementation(async (_id, body) => ({
+      ...detail(JSON.parse(JSON.stringify(useEvaluationStore().draft)), { value_add: { all_in_cost: 150000, equity_capture: -150000, warnings: [warn], missing: [] } }),
+      revision: body.expected_revision + 1,
+    }))
+    const { w } = await mountStep()
+    for (const [id, key] of [['f-value_add-rehab_rate_per_sqft', 'rehab_rate_per_sqft'], ['f-value_add-arv', 'arv']] as const) {
+      const el = w.get(`#${id}`)
+      await el.setValue('0')
+      await el.trigger('blur')
+      await flushPromises()
+      expect(sent().at(-1)).toEqual({ value_add: { [key]: 0 } })
+    }
+    expect(w.get('[data-testid=va-warnings]').text()).toContain(warn)
+    expect(w.get('[data-testid=chart-arv]').text()).toBe('$0.00')
   })
 
   it('shows values in USD (zero is a value) and warnings as a list', async () => {
@@ -103,8 +122,8 @@ describe('ValueAddStep', () => {
       expect(note(w).exists()).toBe(false)
       await w.get('input[value=Heavy]').setValue()
       await store.flush()
-      expect(note(w).text()).toContain('Saved rate $20 per sq ft differs from Heavy preset $65')
-      expect(note(w).text()).toContain('used in the calculation')
+      expect(note(w).text()).toContain('Entered rate $20 per sq ft differs from the Heavy preset ($65)')
+      expect(note(w).text()).toContain('The rate you entered is what the calculation uses.')
       update.mockClear()
       await w.get('[data-testid=use-preset-rate]').trigger('click')
       await store.flush()

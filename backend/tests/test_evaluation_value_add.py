@@ -88,6 +88,18 @@ def test_clearing_last_field_bumps_and_removes_key(client, h):
     assert r["revision"] == 3 and not _stored_key(d["id"])
 
 
+@pytest.mark.parametrize("field", ["contingency_pct", "refinance_ltv_pct"])
+@pytest.mark.parametrize("value,status", [(0, 200), (100, 200), (101, 422), (-1, 422)])
+def test_pct_boundaries(client, h, field, value, status):
+    d = _create(client, h)
+    assert _put(client, h, d["id"], 1, {"value_add": {field: value}}).status_code == status
+
+
+def test_extra_field_in_value_add_422(client, h):
+    d = _create(client, h)
+    assert _put(client, h, d["id"], 1, {"value_add": {"bogus": 1}}).status_code == 422
+
+
 @pytest.mark.parametrize("bad", [{"contingency_pct": 101}, {"refinance_ltv_pct": -1}, {"rehab_level": "Gut"}, {"arv": -5}])
 def test_invalid_422(client, h, bad):
     d = _create(client, h)

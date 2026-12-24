@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 // NFR-VUE-03: axe (WCAG 2.0/2.1/2.2 A and AA) on every route. No rules are disabled.
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-const STEPS = ['property', 'income', 'expenses', 'financing']
+const STEPS = ['property', 'income', 'expenses', 'financing', 'value_add']
 
 const FILLED = {
   property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995 },
@@ -34,7 +34,7 @@ test.describe('axe', () => {
     expect(put.ok()).toBeTruthy()
   })
 
-  for (const [name, path] of [['home', '/'], ['evaluate new', '/evaluate/new'], ['properties', '/properties'], ['404', '/no-such-page']]) {
+  for (const [name, path] of [['home', '/'], ['evaluate new', '/evaluate/new'], ['properties', '/properties'], ['compare', '/compare'], ['404', '/no-such-page']]) {
     test(`route ${name}`, async ({ page }) => {
       await page.goto(path!)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
