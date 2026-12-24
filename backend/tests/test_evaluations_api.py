@@ -362,3 +362,42 @@ def test_errors_have_no_traceback_or_paths(client, h):
     for r in bodies:
         assert r.status_code >= 400
         assert "Traceback" not in r.text and ".py" not in r.text and "/Users" not in r.text
+
+
+# --- D-1: unsent financing defaults are echoed as null (Q-1) ---
+_FIN = ("interest_rate_pct", "term_years", "closing_costs_pct")
+
+
+def _fin_view(client, h, id_):
+    return client.get(f"{URL}/{id_}", headers=h).json()["data"]
+
+
+def test_fresh_evaluation_echoes_null_for_unconfirmed_financing_defaults(client, h):
+    d = _create(client, h)
+    fin = _fin_view(client, h, d["id"])["inputs"]["financing"]
+    assert all(fin[k] is None for k in _FIN)
+
+
+def test_saved_default_values_echo_back_and_leave_missing(client, h):
+    d = _create(client, h)
+    body = {"financing": {"purchase_mode": "financed", "interest_rate_pct": 7.5, "term_years": 30, "closing_costs_pct": 3}}
+    r = _put(client, h, d["id"], d["revision"], body).json()["data"]
+    assert [r["inputs"]["financing"][k] for k in _FIN] == [7.5, 30, 3]
+    missing = r["results"]["missing_fields"]
+    assert not {"annual_interest_rate_pct", "term_years", "closing_costs"} & set(missing)
+
+
+def test_explicit_zero_echoes_zero_not_null(client, h):
+    d = _create(client, h)
+    r = _put(client, h, d["id"], d["revision"], {"financing": {"interest_rate_pct": 0, "closing_costs_pct": 0}}).json()["data"]
+    fin = r["inputs"]["financing"]
+    assert (fin["interest_rate_pct"], fin["closing_costs_pct"], fin["term_years"]) == (0, 0, None)
+
+
+def test_legacy_profile_without_flags_echoes_null():
+    from rental_platform.models.serialization import deal_from_record
+    from app.services import evaluation_service as svc
+    p = deal_from_record({"capital_markets_details": {"interest_rate_pct": 7.5, "term_years": 30, "closing_costs_pct": 3}})
+    fin = svc.detail_inputs_view(p)["financing"]
+    assert all(fin[k] is None for k in _FIN)
+    assert svc.inputs_view(p)["financing"]["interest_rate_pct"] == 7.5  # snapshot view unchanged

@@ -280,3 +280,11 @@ def test_snapshot_soft_cap_returns_409_and_adds_no_record(client, h, monkeypatch
 
     history = client.get(f"{URL}/{eid}/history", headers=h).json()["data"]["items"]
     assert [i["kind"] for i in history] == ["analysis"]
+
+
+def test_snapshot_inputs_still_carry_unconfirmed_defaults(client, h):
+    """Ruling 9: snapshots are immutable records; the API echo nulling must not reach them."""
+    r = client.post(URL, headers=h, json={"name": "S", "address": "1 S St"}).json()["data"]
+    snap = _save(client, h, r["id"], r["revision"]).json()["data"]
+    fin = snap["payload"]["inputs"]["evaluation"]["financing"]
+    assert (fin["interest_rate_pct"], fin["term_years"], fin["closing_costs_pct"]) == (7.5, 30, 3)

@@ -69,6 +69,20 @@ describe('FinancingStep', () => {
     expect(sent().at(-1)).toEqual({ financing: { purchase_mode: 'cash' } })
   })
 
+  it('real server echo (null for unsent fields) shows suggestions and sends nothing; saved echo reads Confirmed', async () => {
+    const nulls = { purchase_mode: 'financed', interest_rate_pct: null, term_years: null, closing_costs_pct: null }
+    const { w, store } = await mountStep(FinancingStep, { financing: nulls })
+    expect(w.text()).toContain('Suggested: 7.5% (not yet confirmed)')
+    expect(w.find('[data-testid=use-suggested-interest_rate_pct]').exists()).toBe(true)
+    expect(w.text()).not.toContain('Confirmed')
+    await store.flush()
+    expect(sent()).toEqual([])
+    store.load(detail({ financing: { ...nulls, interest_rate_pct: 7.5 } }))
+    await flushPromises()
+    expect(w.find('[data-testid=use-suggested-interest_rate_pct]').exists()).toBe(false)
+    expect(w.text()).toContain('Confirmed')
+  })
+
   it('shows suggestions and sends nothing until edited or accepted', async () => {
     const { w, store } = await mountStep(FinancingStep, { financing: { purchase_mode: 'financed' } })
     expect(w.text()).toContain('Suggested: 7.5% (not yet confirmed)')

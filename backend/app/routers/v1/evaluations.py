@@ -59,7 +59,7 @@ def _detail(deal: Deal) -> dict:
         "current_step": meta["current_step"],
         "revision": deal.revision,
         "archived": bool(deal.archived),
-        "inputs": svc.inputs_view(profile),
+        "inputs": svc.detail_inputs_view(profile),
         "results": svc.compute_results(profile),
     }
 

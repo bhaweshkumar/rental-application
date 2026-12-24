@@ -266,3 +266,17 @@ def inputs_view(profile: DealProfile) -> dict:
         } | expense_view(profile),
         "rent_ready_repairs": vi.rent_ready_repairs,
     }
+
+
+def detail_inputs_view(profile: DealProfile) -> dict:
+    """API echo: inputs_view with unconfirmed financing defaults as None (Q-1). Snapshots keep inputs_view."""
+    view = inputs_view(profile)
+    cap = profile.capital_markets_details
+    for field, flag in (
+        ("interest_rate_pct", cap.interest_rate_explicit),
+        ("term_years", cap.term_years_explicit),
+        ("closing_costs_pct", cap.closing_costs_explicit),
+    ):
+        if not flag:
+            view["financing"][field] = None
+    return view
