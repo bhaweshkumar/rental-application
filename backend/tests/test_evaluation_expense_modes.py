@@ -28,14 +28,21 @@ def test_switching_method_does_not_double_count(client, h):
     assert d["inputs"]["expenses"]["annual_property_taxes"] == 3000
 
 
+def _warnings(client, h, eid):
+    return client.get(f"{URL}/{eid}/decision-readiness", headers=h).json()["data"]["warnings"]
+
+
 def test_unknown_total_is_missing_zero_is_warned(client, h):
     eid, rev = _filled(client, h)
     d = _put(client, h, eid, rev, {"expenses": {"mode": "monthly_total"}}).json()["data"]
     assert not d["results"]["complete"]
     assert "monthly_expenses" in d["results"]["missing_fields_by_step"]["expenses"]
+    assert not [w for w in _warnings(client, h, eid) if w["code"] == "REQUIRED_EXPENSE_ZERO"]
     d = _put(client, h, eid, d["revision"], {"expenses": {"total_amount": 0}}).json()["data"]
     assert d["results"]["complete"]
     assert d["results"]["outputs"]["annual_operating_expenses"] == 0
+    zero = [w for w in _warnings(client, h, eid) if w["code"] == "REQUIRED_EXPENSE_ZERO"]
+    assert [w["fields"] for w in zero] == [["total_amount"]]
 
 
 def test_legacy_default_is_itemized(client, h):
