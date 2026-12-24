@@ -18,8 +18,8 @@
 - [Phase 3 Proforma and DCF](2026-12-20-phase-3-proforma-dcf.md):
   approved implementation plan for the first Phase 3 subproject.
 - [Phase 2 market, rehab, and comparison (Vue and API)](2026-12-24-phase-2-vue-api.md):
-  approved plan for spec Amendment A1. Supersedes the
-  Streamlit-era plan below.
+  implemented, pending acceptance (e2e run not yet executed); plan for spec
+  Amendment A1. Supersedes the Streamlit-era plan below.
 - [Phase 2 market, rehab, and comparison](2026-12-20-phase-2-market-rehab-comparison.md):
   superseded by the Vue and API plan above (targets removed Streamlit pages).
 - [Local decision foundation](2026-12-19-local-decision-foundation.md): phase 1

@@ -21,7 +21,8 @@
   Phase 3 subproject specification.
 - [Phase 2 market, rehab, and comparison](phase-2-market-rehab-comparison-spec.md):
   approved Phase 2 specification; Amendment A1 (2026-12-24, Vue and API
-  delivery) is approved.
+  delivery) is approved; its implementation plan is implemented, pending
+  acceptance.
 
 ## Earlier specifications
 

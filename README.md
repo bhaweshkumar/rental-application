@@ -193,6 +193,39 @@ API docs: `http://localhost:8000/docs`.
 - **Local metric panel (Home):** per UTC month, decisions recorded (pursue, pass,
   investigate), complete decisions versus decisions with missing inputs. It is a
   measure of this installation only, not a verified count of unique investors.
+- **Value-add (optional step, between Financing and Analysis):** it never blocks
+  Analysis or Decision, and skipping it leaves completeness unchanged. Inputs: rehab
+  level (None, Light, Medium, Heavy), rehab rate per sq ft, contingency %, after-repair
+  value (ARV) and refinance LTV %. Level presets suggest a rate of $0, $20, $37.50 and
+  $65 per sq ft; a suggestion is never saved until you confirm it, and you can type a
+  custom rate instead. ARV and refinance LTV have no suggestion. Square feet must be
+  confirmed on the Property step: the engine's 1,000 sq ft default does not count.
+  Computed by the backend (`results.value_add`): base rehab = sq ft x rate; total
+  rehab = base rehab plus contingency; all-in cost = purchase price + total rehab;
+  equity capture = ARV - all-in cost (may be negative, shown with a "No equity
+  captured" note); refinance loan = ARV x refinance LTV; cash out = refinance loan -
+  all-in cost. Total capital needed = down payment + closing costs + total rehab for a
+  financed purchase, and purchase price + closing costs + total rehab for cash. A
+  value that cannot be computed shows "Unavailable" and names what is missing; Unknown
+  is never shown as 0, while an entered 0 is a real 0. A chart and table compare
+  all-in cost with ARV.
+- **Market assumptions and risk labels:** Analysis shows a Market assumptions block.
+  Landlord-flexibility risk is a label (Low Risk, High Risk, or Unknown), never a
+  score. Texas, Indiana and Alabama are Low Risk; New Jersey and California are High
+  Risk; every other state is Unknown. The label shows its as-of date (2026-12-20),
+  source and a disclaimer: it is a project assumption, not a legal fact, lender
+  decision or guarantee. Vacancy defaults to 5% (Recovery, Expansion) or 8%
+  (Hyper-Supply, Recession) when you have not entered one; entering a vacancy makes it
+  your override, which survives a market phase change until you reset it. The
+  displayed source reads "Default for <phase>" or "Your override".
+- **Compare (nav item and Properties link):** pick 2 to 6 saved evaluations (archived
+  ones included), choose a metric (all-in cost, equity capture, monthly cash flow, cap
+  rate, DSCR) and see them ranked side by side. All-in cost ranks lower-is-better, the
+  rest higher-is-better. An evaluation missing a metric shows Unknown, is listed last
+  and unranked, and is never treated as 0. Comparison is read-only. API:
+  `GET /api/v1/evaluations/compare?ids=<id>&ids=<id>&metric=<metric>` (2 to 6
+  distinct ids; ids that are not found are returned under `excluded`; an invalid
+  count or metric returns 422).
 - Outputs are estimates for decision support, not guarantees or advice.
 
 ### CRM JSON import
@@ -215,6 +248,10 @@ a `0700` directory. They contain real financial data and are git-ignored.
 
 ### Upgrade, migration and recovery
 
+Phase 2 (market assumptions, Value-add, Compare) also needs no database migration:
+the Alembic head stays `0001_initial_schema`, and value-add inputs live in the
+existing evaluation JSON. `ENGINE_VERSION` is `2026.12.4`.
+
 Phase 1 completion introduced no schema change: the Alembic head stays
 `0001_initial_schema`, and `ENGINE_VERSION` is `2026.12.4`. New inputs (purchase mode,
 confirmation flags, criteria, per-method expenses, unit count) live in existing JSON
@@ -234,6 +271,11 @@ Data compatibility:
   missing until confirmed. Users reconfirm once.
 - Prior analysis snapshots and recorded decisions are not rewritten and keep their
   stored values.
+- New snapshots carry additive `market` and `value_add` keys; snapshots made before
+  Phase 2 reopen unchanged without them.
+- Evaluations saved before Phase 2 reopen with Value-add empty. Their square feet
+  count as missing for Value-add until the Property step is saved again, because only
+  a confirmed square-feet value is used.
 - If a later release adds a migration, run it on a copy first, as described under Setup.
 
 ## Running Tests

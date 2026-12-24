@@ -64,6 +64,31 @@ use `@axe-core/playwright` with tags wcag2a, wcag2aa, wcag21a, wcag21aa,
 wcag22aa on every route, with no rules disabled. Measured timings and budgets
 are in Appendix B of `docs/specs/2026-12-21-vue-redesign-slice-1-spec.md`.
 
+## Phase 2 screens
+
+- Steps are Property, Income, Expenses, Financing, Value-add (optional), Analysis,
+  Decision. Value-add never gates Analysis or Decision. It takes a rehab level
+  (suggests a rate; never saved until confirmed), a rate per sq ft, contingency %,
+  ARV and refinance LTV %, and shows base rehab, contingency, total rehab, all-in
+  cost, equity capture, refinance loan, cash out and total capital needed (a financed
+  purchase uses the down payment, cash uses the purchase price, both plus closing
+  costs and total rehab) as returned by the backend, plus an all-in versus ARV chart
+  with a data table. Missing values show "Unavailable", never 0. Square feet must be
+  confirmed on the Property step.
+- The Property step shows the state risk label; Analysis shows a Market assumptions
+  block (phase, state, risk label with as-of date and disclaimer, vacancy with
+  "Default for <phase>" or "Your override"). Risk labels are assumptions, not scores;
+  states other than Texas, Indiana, Alabama, New Jersey and California are Unknown.
+- Compare (`/compare`) ranks 2 to 6 saved evaluations by one metric through
+  `GET /api/v1/evaluations/compare`. It is read-only, and Unknown values are shown as
+  Unknown.
+- No database migration: Alembic head stays `0001_initial_schema`; value-add inputs
+  live in the existing evaluation JSON. Snapshots gain additive `market` and
+  `value_add` keys, and older snapshots reopen unchanged. Engine version 2026.12.4.
+- `e2e/phase2-journeys.spec.ts` covers value-add (light, heavy, optional), market and
+  compare. It writes evaluations through the API, so run it only against a throwaway
+  database with no other server on ports 8000 and 5173.
+
 ## API types
 
 `src/api/schema.d.ts` is generated from the FastAPI OpenAPI schema and is
