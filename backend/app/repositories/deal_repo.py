@@ -898,6 +898,9 @@ class DealRepository(BaseRepository[Deal]):
         monthly: dict[str, dict[str, int]] = {}
 
         for snapshot in snapshots:
+            # Legacy rows without a recorded decision are not decisions.
+            if snapshot.decision_type not in {"pursue", "pass", "investigate_further"}:
+                continue
             recorded_at = snapshot.computed_at
             if recorded_at.tzinfo is not None:
                 recorded_at = recorded_at.astimezone(tz=timezone.utc)
@@ -909,11 +912,22 @@ class DealRepository(BaseRepository[Deal]):
                     "pursue": 0,
                     "pass": 0,
                     "investigate_further": 0,
+                    "complete_decisions": 0,
+                    "decisions_with_gaps": 0,
                 },
             )
             bucket["investors"] = 1
-            if snapshot.decision_type in {"pursue", "pass", "investigate_further"}:
-                bucket[snapshot.decision_type] += 1
+            bucket[snapshot.decision_type] += 1
+            # Use the missing list stored with the snapshot, never current inputs.
+            # No snapshot or no stored list (old data) = unknown: counted in neither bucket.
+            stored = db.get(AnalysisSnapshot, snapshot.analysis_snapshot_id) if snapshot.analysis_snapshot_id else None
+            missing = (stored.payload or {}).get("missing_fields") if stored else None
+            if not isinstance(missing, list):
+                continue
+            if missing:
+                bucket["decisions_with_gaps"] += 1
+            elif snapshot.decision_type in {"pursue", "pass"}:
+                bucket["complete_decisions"] += 1
 
         return monthly
 

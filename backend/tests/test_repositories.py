@@ -896,6 +896,51 @@ class TestDealRepository:
         assert metrics["2026-12"]["pass"] == 1
         assert metrics["2027-01"]["investigate_further"] == 1
 
+    def _metrics_rows(self, db, rows):
+        for v in db.exec(select(DealVerdict)).all():
+            db.delete(v)
+        db.commit()
+        deal = deal_repo.create(db, obj=_make_deal(self._owner.id))
+        for decision, when, missing in rows:
+            snap_id = None
+            if missing is not None:
+                snap = AnalysisSnapshot(
+                    deal_id=deal.id, assessment_revision=1,
+                    payload={"schema_version": 1, "missing_fields": missing},
+                )
+                db.add(snap)
+                db.flush()
+                snap_id = snap.id
+            db.add(DealVerdict(
+                deal_id=deal.id, verdict_status="Pass", decision_type=decision,
+                computed_at=when, analysis_snapshot_id=snap_id,
+            ))
+        db.commit()
+        return deal_repo.local_metrics(db)
+
+    def test_null_decision_rows_not_counted(self, db):
+        d = datetime(2026, 12, 5, tzinfo=timezone.utc)
+        m = self._metrics_rows(db, [(None, d, None), ("pursue", d, [])])
+        assert m["2026-12"] == {
+            "investors": 1, "pursue": 1, "pass": 0, "investigate_further": 0,
+            "complete_decisions": 1, "decisions_with_gaps": 0,
+        }
+
+    def test_month_with_only_null_rows_has_no_investor(self, db):
+        d = datetime(2026, 11, 5, tzinfo=timezone.utc)
+        assert self._metrics_rows(db, [(None, d, None)]) == {}
+
+    def test_gap_investigate_not_counted_complete(self, db):
+        d = datetime(2026, 12, 5, tzinfo=timezone.utc)
+        m = self._metrics_rows(db, [
+            ("investigate_further", d, ["purchase_price"]),
+            ("pass", d, []),
+            ("pursue", d, None),  # old snapshot, unknown: neither bucket
+        ])["2026-12"]
+        assert m["investigate_further"] == 1
+        assert m["complete_decisions"] == 1
+        assert m["decisions_with_gaps"] == 1
+
 
 # ── /health endpoint ──────────────────────────────────────────────────────────
 
