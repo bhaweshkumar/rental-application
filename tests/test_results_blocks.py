@@ -30,3 +30,28 @@ def test_projection_block_invalid_saved_value():
     d = DealProfile()
     d.other_details["projection"] = {"holding_period_years": 99}
     assert build_projection_block(d)["status"] == "invalid"
+
+
+def _rich_deal(**over):
+    d = DealProfile()
+    d.acquisition_details.purchase_price = 200000
+    d.verdict_inputs.monthly_rent = 2000
+    d.other_details["wizard_purchase_mode"] = "cash"
+    for k, v in over.items():
+        setattr(d.verdict_inputs, k, v)
+    return d
+
+
+def test_projection_invalid_vacancy_is_unknown_not_invalid():
+    from rental_platform.services.results_blocks import build_projection_block
+    p = build_projection_block(_rich_deal(vacancy_pct=150))
+    assert p["status"] == "unavailable" and any("vacancy" in r for r in p["reasons"])
+
+
+def test_projection_overflow_has_reason():
+    from rental_platform.services.results_blocks import build_projection_block
+    d = _rich_deal()
+    d.other_details["projection"] = {"rent_growth_pct": 100, "holding_period_years": 10}
+    d.verdict_inputs.monthly_rent = 1e300
+    p = build_projection_block(d)
+    assert p["status"] != "available" and p["reasons"]

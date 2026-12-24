@@ -149,3 +149,53 @@ def test_snapshot_projection_is_deterministic(client, h):
     a = _save(client, h, eid, rev).json()["data"]["payload"]["results"]["projection"]
     b = _save(client, h, eid, rev).json()["data"]["payload"]["results"]["projection"]
     assert a == b
+
+
+def test_block_matches_direct_services_for_known_financed_case(client, h):
+    from rental_platform.models import DcfAssumptions, ProformaAssumptions
+    from rental_platform.services.dcf_service import calculate_dcf
+    from rental_platform.services.proforma_service import generate_proforma
+    from rental_platform.services.verdict_service import calculate_monthly_payment
+
+    eid, _ = _filled(client, h)
+    r = _get(client, h, eid)["results"]
+    p = r["projection"]
+    loan, ds = 150000.0, calculate_monthly_payment(150000.0, annual_rate_pct=7.0, term_years=30) * 12
+    gpr, egi = (2400 + 50) * 12, (2400 + 50) * 12 * 0.94
+    rows = generate_proforma(gpr, r["outputs"]["annual_operating_expenses"], 6, ds, ProformaAssumptions(5, 3.0, 2.0))
+    cash = r["outputs"]["total_cash_required"]
+    d = calculate_dcf(rows, DcfAssumptions(5, 5.0, 5.0), cash, loan, 7.0, 30)
+    assert p["purchase_mode"] == "financed" and d.status == "available"
+    assert p["net_present_value"] == pytest.approx(d.net_present_value)
+    assert p["irr_pct"] == pytest.approx(d.irr_pct)
+    assert p["terminal_sale_value"] == pytest.approx(d.terminal_sale_value)
+    assert p["outstanding_loan_principal"] == pytest.approx(d.outstanding_loan_principal)
+    assert p["years"][0]["effective_gross_income"] == pytest.approx(egi)
+
+
+def test_financed_unconfirmed_rate_is_unavailable_without_zero_debt(client, h):
+    d = _create(client, h)
+    fin = {"purchase_mode": "financed", "mode": "LTV %", "ltv_pct": 75}
+    r = _put(client, h, d["id"], 1, {k: v for k, v in FILLED.items() if k != "financing"} | {"financing": fin}).json()["data"]
+    p = r["results"]["projection"]
+    assert p["status"] == "unavailable" and p["years"] == [] and any("debt service" in x for x in p["reasons"])
+
+
+def test_matured_loan_is_financed_with_zero_principal(client, h):
+    eid, rev = _filled(client, h)
+    r = _put(client, h, eid, rev, {"financing": FILLED["financing"] | {"term_years": 5}}).json()["data"]
+    r = _put(client, h, eid, r["revision"], {"projection": {"holding_period_years": 5}}).json()["data"]
+    p = r["results"]["projection"]
+    assert p["purchase_mode"] == "financed" and p["outstanding_loan_principal"] == 0
+
+
+def test_purchase_mode_cash_and_unknown(client, h):
+    eid, rev = _filled(client, h)
+    r = _put(client, h, eid, rev, {"financing": {"purchase_mode": "cash"}}).json()["data"]
+    assert r["results"]["projection"]["purchase_mode"] == "cash"
+    assert _get(client, h, _create(client, h)["id"])["results"]["projection"]["purchase_mode"] is None
+
+
+def test_identical_requests_give_identical_projection(client, h):
+    eid, _ = _filled(client, h)
+    assert _get(client, h, eid)["results"]["projection"] == _get(client, h, eid)["results"]["projection"]

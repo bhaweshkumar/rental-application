@@ -68,26 +68,30 @@ def build_projection_block(deal) -> dict:
         "years": [], "initial_cash_required": None, "terminal_sale_value": None,
         "outstanding_loan_principal": None, "terminal_proceeds": None,
         "net_present_value": None, "irr_pct": None, "selling_costs_included": False,
+        "purchase_mode": deal.other_details.get("wizard_purchase_mode") if deal.other_details.get("wizard_purchase_mode") in ("cash", "financed") else None,
     }
     a = build_assessment(deal)
     ev = evaluate_assessment(a)
     available = lambda m: m.value if m.state == "available" else None  # noqa: E731
     egi, noi, cash = (available(ev.effective_gross_income), available(ev.noi), available(ev.total_cash_required))
     gpr = None if a.monthly_rent is None else (a.monthly_rent + a.monthly_other_income) * 12
-    opex = None if egi is None or noi is None else egi - noi
-    # the verdict engine derives debt service the same way; it is unknown until the cash-flow metric is known
-    debt = 0.0 if a.purchase_mode == "cash" else (
-        deal.capital_markets_details.annual_debt_service if available(ev.monthly_cash_flow) is not None else None)
+    vacancy = a.vacancy_pct if a.vacancy_pct is not None and 0 <= a.vacancy_pct <= 100 else None
+    opex = None if egi is None or noi is None or vacancy is None else egi - noi
+    cap = deal.capital_markets_details
+    terms_known = (a.loan_amount or 0) > 0 and a.annual_interest_rate_pct is not None and a.term_years is not None
+    debt = 0.0 if a.purchase_mode == "cash" else (cap.annual_debt_service if terms_known else None)
     loan = 0.0 if a.purchase_mode == "cash" else a.loan_amount
     for label, value in (("gross rent", gpr), ("operating expenses", opex),
-                         ("vacancy", a.vacancy_pct), ("debt service", debt), ("total initial cash", cash)):
+                         ("vacancy (must be 0 to 100)", vacancy), ("debt service (loan amount, rate and term)", debt), ("total initial cash", cash)):
         if value is None:
             block["reasons"].append(f"{label} is unknown")
     block["initial_cash_required"] = cash
     try:
-        rows = generate_proforma(gpr, opex, a.vacancy_pct, debt, ProformaAssumptions(
+        rows = generate_proforma(gpr, opex, vacancy, debt, ProformaAssumptions(
             used["holding_period_years"], used["rent_growth_pct"], used["expense_growth_pct"]))
         if not rows:
+            if not block["reasons"]:
+                block["reasons"].append("projection overflowed")
             return block
         dcf = calculate_dcf(
             rows, DcfAssumptions(used["holding_period_years"], used["discount_rate_pct"], used["exit_cap_rate_pct"]),

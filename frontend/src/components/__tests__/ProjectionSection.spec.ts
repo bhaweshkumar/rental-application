@@ -31,6 +31,14 @@ const t = (w: Awaited<ReturnType<typeof mountWith>>, id: string) => w.get(`[data
 beforeEach(() => setActivePinia(createPinia()))
 
 describe('ProjectionSection', () => {
+  it('labels cash as No loan and a matured financed loan as Paid off', async () => {
+    let w = await mountWith({ projection: block({ purchase_mode: 'cash', outstanding_loan_principal: 0 }) })
+    expect(t(w, 'proj-payoff')).toBe('No loan')
+    setActivePinia(createPinia())
+    w = await mountWith({ projection: block({ purchase_mode: 'financed', outstanding_loan_principal: 0 }) })
+    expect(t(w, 'proj-payoff')).toBe('Paid off')
+  })
+
   it('shows table, figures, and estimate copy when available', async () => {
     const w = await mountWith({ projection: block() })
     expect(w.findAll('tbody tr')).toHaveLength(2)
@@ -43,7 +51,7 @@ describe('ProjectionSection', () => {
   })
 
   it('cash purchase shows no loan payoff', async () => {
-    const w = await mountWith({ projection: block({ outstanding_loan_principal: 0, years: [{ ...row(1), debt_service: 0 }] }) })
+    const w = await mountWith({ projection: block({ purchase_mode: 'cash', outstanding_loan_principal: 0, years: [{ ...row(1), debt_service: 0 }] }) })
     expect(t(w, 'proj-payoff')).toBe('No loan')
     expect(w.get('tbody').text()).toContain('None')
   })

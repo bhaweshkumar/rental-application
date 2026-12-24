@@ -17,6 +17,7 @@ interface Projection {
   terminal_proceeds: number | null
   net_present_value: number | null
   irr_pct: number | null
+  purchase_mode?: 'cash' | 'financed' | null
 }
 
 const store = useEvaluationStore()
@@ -31,8 +32,12 @@ const COLS: [keyof Row, string][] = [
   ['operating_expenses', 'Operating expenses'], ['noi', 'NOI'], ['debt_service', 'Debt service'],
   ['cash_flow_before_tax', 'Cash flow before tax'], ['present_value', 'Present value'],
 ]
-const cash = computed(() => p.value?.outstanding_loan_principal === 0)
-const loanPayoff = computed(() => (cash.value ? 'No loan' : money(p.value?.outstanding_loan_principal)))
+const cash = computed(() => p.value?.purchase_mode === 'cash')
+const loanPayoff = computed(() => {
+  if (cash.value) return 'No loan'
+  const principal = p.value?.outstanding_loan_principal
+  return principal === 0 && p.value?.purchase_mode === 'financed' ? 'Paid off' : money(principal)
+})
 const cell = (r: Row, k: keyof Row) => (k === 'debt_service' && cash.value && r[k] === 0 ? 'None' : money(r[k]))
 </script>
 
