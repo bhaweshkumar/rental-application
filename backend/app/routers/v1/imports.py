@@ -1,0 +1,47 @@
+"""CRM JSON import (FR-06): POST /api/v1/imports/crm-deals, multipart field `file`."""
+import json
+
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
+from sqlmodel import Session
+
+from app.auth.dependencies import LocalPrincipal, get_current_user
+from app.config import get_settings
+from app.database import get_db
+from app.models.db.user import User
+from app.repositories.deal_repo import deal_repo
+from app.routers.v1.deals import _deal_owner_id, _envelope
+from app.routers.v1.evaluations import _create_deal, _meta
+from app.services import crm_import_service as svc
+
+router = APIRouter(prefix="/imports", tags=["imports"])
+
+
+def get_imports_dir() -> str:
+    return get_settings().imports_dir
+
+
+@router.post("/crm-deals")
+async def import_crm_deals(
+    file: UploadFile,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+    imports_dir: str = Depends(get_imports_dir),
+) -> dict:
+    raw = await file.read(svc.MAX_IMPORT_BYTES + 1)
+    if len(raw) > svc.MAX_IMPORT_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Import file exceeds the 5 MB limit")
+    svc.preserve_source(imports_dir, raw)  # before parsing: a malformed file is still kept
+    try:
+        records = json.loads(raw)
+    except (ValueError, RecursionError):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "File is not valid UTF-8 JSON")
+    if not isinstance(records, list) or not all(isinstance(r, dict) for r in records):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "File must be a JSON array of objects")
+
+    owner_id = _deal_owner_id(db, current_user)
+    existing: dict[str, str] = {}
+    # shortcut: same 10000-row cap as the evaluations list; page when lists grow.
+    for d in deal_repo.list_by_user_id(db, user_id=owner_id, limit=10000):
+        if _meta(d) is not None and d.address:
+            existing.setdefault(svc.normalize_address(d.address), d.id)
+    return _envelope(svc.import_records(records, existing, lambda p: _create_deal(db, owner_id, p)))

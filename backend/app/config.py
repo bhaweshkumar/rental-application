@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     # No-login local mode: skips the credential file/header check. Local mode only.
     local_auth_disabled: bool = False
 
+    # ── imports ──────────────────────────────────────────────────────────
+    # Raw CRM import files are preserved here (relative paths resolve against the cwd, like the database).
+    imports_dir: str = "./imports"
+
     # ── cors ─────────────────────────────────────────────────────────────
     # Comma-separated list of allowed origins.
     allowed_origins: str = "http://localhost:3000,http://localhost:5173"
