@@ -3,7 +3,9 @@ import { computed, onMounted } from 'vue'
 
 import CriteriaPanel from '@/components/CriteriaPanel.vue'
 import RiskLabel from '@/components/RiskLabel.vue'
+import DepreciationSection from '@/components/steps/DepreciationSection.vue'
 import ProjectionSection from '@/components/steps/ProjectionSection.vue'
+import RefinanceSection from '@/components/steps/RefinanceSection.vue'
 import MetricCard from '@/components/MetricCard.vue'
 import { assessmentLabel, formatCurrency, formatPercent, formatRatio } from '@/format'
 import { FIELDS, MISSING_LABELS } from '@/stepFields'
@@ -152,6 +154,8 @@ onMounted(() => {
     </section>
 
     <ProjectionSection />
+    <RefinanceSection />
+    <DepreciationSection />
 
     <p class="disclaimer" data-testid="disclaimer">
       Outputs are estimates for decision support. They are not guaranteed returns and are not legal, tax, or investment advice.

@@ -823,6 +823,20 @@ export interface components {
              */
             operation_id: string;
         };
+        /**
+         * DepreciationInputs
+         * @description Depreciation assumptions. No land percentage default; cost segregation is off unless enabled.
+         */
+        DepreciationInputs: {
+            /** Cost Seg 15 Year Pct */
+            cost_seg_15_year_pct?: number | null;
+            /** Cost Seg 5 Year Pct */
+            cost_seg_5_year_pct?: number | null;
+            /** Enable Cost Segregation */
+            enable_cost_segregation?: boolean | null;
+            /** Land Value Pct */
+            land_value_pct?: number | null;
+        };
         /** EvaluationCreate */
         EvaluationCreate: {
             /** Address */
@@ -837,6 +851,7 @@ export interface components {
          */
         EvaluationInputs: {
             criteria?: components["schemas"]["CriteriaInputs"] | null;
+            depreciation?: components["schemas"]["DepreciationInputs"] | null;
             expenses?: components["schemas"]["ExpenseInputs"] | null;
             financing?: components["schemas"]["FinancingInputs"] | null;
             income?: components["schemas"]["IncomeInputs"] | null;
@@ -844,6 +859,7 @@ export interface components {
             property?: components["schemas"]["PropertyInputs"] | null;
             /** Purchase Price */
             purchase_price?: number | null;
+            refinance?: components["schemas"]["RefinanceInputs"] | null;
             /** Rent Ready Repairs */
             rent_ready_repairs?: number | null;
             value_add?: components["schemas"]["ValueAddInputs"] | null;
@@ -942,6 +958,18 @@ export interface components {
             unit_count?: number | null;
             /** Year Built */
             year_built?: number | null;
+        };
+        /**
+         * RefinanceInputs
+         * @description Refinance assumptions. Only sent values are stored; explicit null removes a value (never zero-filled).
+         */
+        RefinanceInputs: {
+            /** Closing Costs */
+            closing_costs?: number | null;
+            /** Refinance Interest Rate Pct */
+            refinance_interest_rate_pct?: number | null;
+            /** Stabilization Months */
+            stabilization_months?: number | null;
         };
         /** RefreshTokenRequest */
         RefreshTokenRequest: {

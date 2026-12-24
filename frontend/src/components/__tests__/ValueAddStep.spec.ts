@@ -112,6 +112,8 @@ describe('ValueAddStep', () => {
     expect(w.get('[data-testid=va-base_rehab]').text()).toBe('$0.00')
     expect(w.get('[data-testid=va-total_rehab]').text()).toBe('$1,000.00')
     expect(w.get('[data-testid=va-cash_out]').text()).toBe('Unavailable')
+    expect(w.text()).toContain('before payoff and closing costs')
+    expect(w.get('[data-testid=va-refi-pointer]').text()).toContain('Refinance section')
     expect(w.findAll('[data-testid=va-warnings] li')).toHaveLength(2)
   })
 

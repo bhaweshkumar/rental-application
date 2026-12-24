@@ -49,7 +49,7 @@ const OUTPUTS = [
   { key: 'all_in_cost', label: 'All-in cost', formula: 'All-in cost = purchase price + total rehab' },
   { key: 'equity_capture', label: 'Equity capture', formula: 'Equity capture = ARV - all-in cost' },
   { key: 'refi_loan', label: 'Refinance loan', formula: 'Refinance loan = ARV x refinance LTV %' },
-  { key: 'cash_out', label: 'Cash out', formula: 'Cash out = refinance loan - all-in cost' },
+  { key: 'cash_out', label: 'Cash out (before payoff and closing costs)', formula: 'Cash out = refinance loan - all-in cost' },
   { key: 'total_capital_needed', label: 'Total capital needed', formula: 'Total capital needed = down payment (or price if cash) + closing costs + total rehab' },
 ].map((o) => ({ ...o, value: computed(() => (res.value[o.key] as number | null | undefined) ?? null) }))
 </script>
@@ -99,6 +99,11 @@ const OUTPUTS = [
         <dd class="formula">{{ o.formula }}</dd>
       </div>
     </dl>
+    <p data-testid="va-refi-pointer">
+      Cash out here ignores the original loan payoff and refinance closing costs. See the Refinance section on the
+      <RouterLink :to="{ name: 'evaluation', params: { id: String(store.id), step: 'analysis' } }">Analysis step</RouterLink>
+      for the full estimate.
+    </p>
   </section>
 </template>
 

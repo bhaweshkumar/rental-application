@@ -17,7 +17,7 @@ export const US_STATES = [
 export const MARKET_PHASES = ['Recovery', 'Expansion', 'Hyper-Supply', 'Recession'] as const
 export const FINANCING_MODES = ['LTV %', 'Down Payment $'] as const
 
-export type Unit = 'usd' | 'pct' | 'years' | 'sqft' | 'year' | 'units'
+export type Unit = 'usd' | 'pct' | 'years' | 'months' | 'sqft' | 'year' | 'units'
 export interface FieldDef {
   group: string | null // null = top-level key of inputs
   key: string
@@ -97,6 +97,20 @@ export const PROJECTION_FIELDS: FieldDef[] = [
   proj('exit_cap_rate_pct', 'Exit cap rate', 5, { min: 0.01 }),
 ]
 
+// Phase 3 refinance and depreciation inputs (spec A1 REQ-006). No defaults except the cost segregation suggestions,
+// which the backend never applies; closing costs and land percentage stay unknown until entered (explicit 0 is allowed).
+const clr = (key: string, label: string, group: string, f: Partial<FieldDef> = {}): FieldDef => ({ ...pct(group, key, label), clearable: true, ...f })
+export const REFINANCE_FIELDS: FieldDef[] = [
+  clr('refinance_interest_rate_pct', 'Refinance interest rate', 'refinance'),
+  clr('stabilization_months', 'Stabilization period', 'refinance', { unit: 'months', min: 0, max: () => 120, integer: true }),
+  money('refinance', 'closing_costs', 'Refinance closing costs', undefined, true),
+]
+export const DEPRECIATION_FIELDS: FieldDef[] = [
+  clr('land_value_pct', 'Land share of purchase price', 'depreciation'),
+  clr('cost_seg_5_year_pct', 'Cost segregation: 5-year share', 'depreciation', { suggested: 15 }),
+  clr('cost_seg_15_year_pct', 'Cost segregation: 15-year share', 'depreciation', { suggested: 10 }),
+]
+
 export const REHAB_LEVELS = ['None', 'Light', 'Medium', 'Heavy'] as const
 // Suggested rehab rates in USD per sq ft; never saved until the user confirms.
 export const REHAB_PRESETS: Record<(typeof REHAB_LEVELS)[number], number> = { None: 0, Light: 20, Medium: 37.5, Heavy: 65 }
@@ -123,7 +137,7 @@ export const MISSING_LABELS: Record<string, string> = {
 }
 
 const nf = new Intl.NumberFormat('en-US')
-const UNIT_TEXT: Record<Unit, string> = { usd: 'US dollars', pct: 'percent', years: 'years', sqft: 'square feet', year: 'four-digit year', units: 'whole units' }
+const UNIT_TEXT: Record<Unit, string> = { usd: 'US dollars', pct: 'percent', years: 'years', months: 'months', sqft: 'square feet', year: 'four-digit year', units: 'whole units' }
 const num = (f: FieldDef, n: number) => (f.unit === 'year' ? String(n) : nf.format(n))
 
 export function helpText(f: FieldDef): string {
