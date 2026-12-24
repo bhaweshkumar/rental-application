@@ -41,6 +41,31 @@ describe('ValueAddChart', () => {
   })
 })
 
+describe('chart sync gate', () => {
+  const inputs = { value_add: { arv: 300000 } }
+  const results = { value_add: { all_in_cost: 150000, equity_capture: 50000 } }
+  const chart = (w: { find: (s: string) => { exists: () => boolean } }) => w.find('[data-testid=va-chart]').exists()
+  it.each(['failed', 'conflict', 'saving', 'dirty'] as const)('hidden when %s', async (st) => {
+    const w = await mountIt(ValueAddStep, inputs, results)
+    useEvaluationStore().status = st
+    await flushPromises()
+    expect(chart(w)).toBe(false)
+    expect(w.find('[data-testid=va-chart-table]').exists()).toBe(false)
+  })
+  it.each(['idle', 'saved'] as const)('shown when %s, zero ARV too', async (st) => {
+    const w = await mountIt(ValueAddStep, { value_add: { arv: 0 } }, { value_add: { all_in_cost: 1, equity_capture: -1 } })
+    useEvaluationStore().status = st
+    await flushPromises()
+    expect(chart(w)).toBe(true)
+  })
+  it('negative equity: note, no captured legend, no negative widths', async () => {
+    const w = await mountIt(ValueAddStep, { value_add: { arv: 100000 } }, { value_add: { all_in_cost: 150000, equity_capture: -50000 } })
+    expect(w.find('[data-testid=no-equity]').exists()).toBe(true)
+    expect(w.get('[data-testid=va-chart]').text()).not.toContain('Captured')
+    expect(w.get('[data-testid=va-chart]').html()).not.toMatch(/width: -/)
+  })
+})
+
 describe('risk label', () => {
   it.each([
     ['Texas', mk(), 'Low Risk'],

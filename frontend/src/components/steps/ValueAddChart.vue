@@ -32,7 +32,11 @@ const summary = computed(
         </span>
       </div>
     </div>
-    <p class="legend"><span class="sw trapped" aria-hidden="true" /> Trapped (all-in cost) <span class="sw captured" aria-hidden="true" /> Captured (equity above all-in cost, hatched)</p>
+    <p class="legend">
+      <span class="sw trapped" aria-hidden="true" /> Trapped (all-in cost)
+      <template v-if="captured"><span class="sw captured" aria-hidden="true" /> Captured (equity above all-in cost, hatched)</template>
+    </p>
+    <p v-if="!captured" data-testid="no-equity">No equity captured: ARV is not above all-in cost.</p>
     <table data-testid="va-chart-table">
       <caption class="sr-only">Chart values</caption>
       <tbody>

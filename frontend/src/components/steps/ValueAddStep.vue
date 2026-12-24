@@ -36,6 +36,8 @@ const warnings = computed(() => (res.value.warnings as string[] | undefined) ?? 
 const STEP_OF: Record<string, Step> = { sq_ft: 'property', purchase_price: 'property', down_payment: 'financing', closing_costs: 'financing' }
 const label = (k: string) => MISSING_LABELS[k] ?? (k === 'purchase_price' ? 'Purchase price' : k === 'down_payment' ? 'Down payment' : k.replace(/_/g, ' '))
 const missingItems = computed(() => missing.value.map((k) => ({ k, text: label(k), step: STEP_OF[k] })))
+// Allow-list: only 'idle' (load) and 'saved' have draft and results from the same server response.
+const inSync = computed(() => store.status === 'saved' || store.status === 'idle')
 const updating = computed(() => store.status === 'dirty' || store.status === 'saving')
 
 const num = (v: unknown) => (typeof v === 'number' ? v : null)
@@ -85,7 +87,8 @@ const OUTPUTS = [
     <ul v-if="warnings.length" data-testid="va-warnings">
       <li v-for="w in warnings" :key="w"><strong>Warning:</strong> {{ w }}</li>
     </ul>
-    <ValueAddChart v-if="!updating" :all-in="num(res.all_in_cost)" :arv="savedArv" :equity="num(res.equity_capture)" />
+    <p v-if="!inSync" role="status" class="muted" data-testid="chart-hidden">Chart hidden until your changes are saved.</p>
+    <ValueAddChart v-else :all-in="num(res.all_in_cost)" :arv="savedArv" :equity="num(res.equity_capture)" />
     <dl>
       <div v-for="o in OUTPUTS" :key="o.key" class="row">
         <dt>{{ o.label }}</dt>
@@ -103,5 +106,6 @@ legend { font-weight: 600; }
 .row { margin-bottom: 0.75rem; }
 dt { font-weight: 600; }
 dd { margin: 0; }
+.muted { color: #475569; }
 .formula { color: #475569; }
 </style>
