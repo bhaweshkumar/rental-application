@@ -103,6 +103,20 @@ are in Appendix B of `docs/specs/2026-12-21-vue-redesign-slice-1-spec.md`.
 - `e2e/phase3-projection.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
   (throwaway database, no other server on ports 8000 and 5173).
 
+## Phase 3 refinance and depreciation
+
+- The Analysis step gains a Refinance and a Depreciation section below Projection. Refinance saves a rate
+  (recorded only, it does not change results), stabilization months (0 to 120) and closing costs (unknown until
+  entered, explicit 0 allowed), and shows the ARV and LTV used from the Value-add step, new loan, original loan
+  payoff (exact months; none for cash purchases), cash pulled out (with a note when floored at 0) and capital
+  remaining ("No capital remaining" at zero or below). Depreciation saves a land share (no default), a cost
+  segregation toggle (off) and 5-year and 15-year shares (suggestions 15% and 10%, never applied until used).
+  Unknown values show "Unavailable", never 0; reasons are listed. Estimates only; not tax advice.
+- The Value-add cash-out figure is labeled "before payoff and closing costs" and points to Refinance. Older
+  results without `refinance` or `depreciation` render without those sections.
+- `e2e/phase3-refinance-tax.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
+  (throwaway database, no other server on ports 8000 and 5173).
+
 ## API types
 
 `src/api/schema.d.ts` is generated from the FastAPI OpenAPI schema and is
