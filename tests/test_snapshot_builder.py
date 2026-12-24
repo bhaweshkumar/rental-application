@@ -24,30 +24,31 @@ def _deal() -> DealProfile:
     deal.expense_line_items.annual_insurance = 1200
     deal.expense_line_items.monthly_property_management = 200
     deal.expense_line_items.monthly_maintenance_reserve = 150
+    deal.other_details["wizard_purchase_mode"] = "financed"
     refresh_deal_calculations(deal)
     return deal
 
 
 def test_payload_is_schema_v2_with_origin_and_engine_version():
-    payload = build_snapshot_payload(_deal(), origin="save", revision=7, engine_version="2026.12.2")
+    payload = build_snapshot_payload(_deal(), origin="save", revision=7, engine_version="2026.12.3")
 
     assert payload["schema_version"] == 2
     assert payload["origin"] == "save"
     assert payload["source_revision"] == 7
-    assert payload["engine_version"] == "2026.12.2"
+    assert payload["engine_version"] == "2026.12.3"
 
 
 def test_builder_is_deterministic_for_same_input():
     deal = _deal()
-    first = build_snapshot_payload(deal, origin="save", revision=1, engine_version="2026.12.2")
-    second = build_snapshot_payload(deal, origin="save", revision=1, engine_version="2026.12.2")
+    first = build_snapshot_payload(deal, origin="save", revision=1, engine_version="2026.12.3")
+    second = build_snapshot_payload(deal, origin="save", revision=1, engine_version="2026.12.3")
 
     assert first == second
 
 
 def test_payload_is_isolated_from_later_mutation():
     deal = _deal()
-    payload = build_snapshot_payload(deal, origin="save", revision=1, engine_version="2026.12.2")
+    payload = build_snapshot_payload(deal, origin="save", revision=1, engine_version="2026.12.3")
     frozen = copy.deepcopy(payload)
 
     deal.verdict_inputs.monthly_rent = 9999
@@ -57,7 +58,7 @@ def test_payload_is_isolated_from_later_mutation():
 
 
 def test_payload_has_no_legacy_verdict_outputs_or_title_case_status():
-    payload = build_snapshot_payload(_deal(), origin="save", revision=1, engine_version="2026.12.2")
+    payload = build_snapshot_payload(_deal(), origin="save", revision=1, engine_version="2026.12.3")
     text = json.dumps(payload)
 
     assert "verdict_outputs" not in text
@@ -66,7 +67,7 @@ def test_payload_has_no_legacy_verdict_outputs_or_title_case_status():
 
 
 def test_criteria_list_every_target_the_engine_used():
-    payload = build_snapshot_payload(_deal(), origin="save", revision=1, engine_version="2026.12.2")
+    payload = build_snapshot_payload(_deal(), origin="save", revision=1, engine_version="2026.12.3")
 
     assert payload["assumptions"]["criteria"] == {
         "monthly_cash_flow_target": 300.0,
@@ -78,7 +79,7 @@ def test_missing_fields_are_flat_and_derive_by_step():
     deal = _deal()
     deal.property_details.address = ""
     deal.verdict_inputs.monthly_rent = None
-    payload = build_snapshot_payload(deal, origin="save", revision=1, engine_version="2026.12.2")
+    payload = build_snapshot_payload(deal, origin="save", revision=1, engine_version="2026.12.3")
 
     flat = payload["missing_fields"]
     assert flat == payload["results"]["evaluation"]["missing_fields"]
@@ -100,7 +101,7 @@ def test_unknown_metric_values_are_null_not_zero():
     deal = _deal()
     deal.acquisition_details.purchase_price = 0
     refresh_deal_calculations(deal)
-    payload = build_snapshot_payload(deal, origin="save", revision=1, engine_version="2026.12.2")
+    payload = build_snapshot_payload(deal, origin="save", revision=1, engine_version="2026.12.3")
 
     metrics = payload["results"]["evaluation"]["metrics"]
     assert metrics["cap_rate"]["value"] is None
@@ -109,11 +110,11 @@ def test_unknown_metric_values_are_null_not_zero():
 
 def test_invalid_origin_is_rejected():
     with pytest.raises(ValueError):
-        build_snapshot_payload(_deal(), origin="client", revision=1, engine_version="2026.12.2")
+        build_snapshot_payload(_deal(), origin="client", revision=1, engine_version="2026.12.3")
 
 
 def test_restore_snapshot_rejects_v2_payloads():
-    payload = build_snapshot_payload(_deal(), origin="save", revision=1, engine_version="2026.12.2")
+    payload = build_snapshot_payload(_deal(), origin="save", revision=1, engine_version="2026.12.3")
 
     with pytest.raises(ValueError):
         restore_snapshot(payload)

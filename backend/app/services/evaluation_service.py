@@ -17,7 +17,7 @@ from rental_platform.services.verdict_service import (
 
 from app.models.schemas.evaluations import EvaluationInputs
 
-ENGINE_VERSION = "2026.12.2"
+ENGINE_VERSION = "2026.12.3"
 # API step name -> verdict_service step name
 _MISSING_STEPS = {"property": "property", "income": "rent", "financing": "financing", "expenses": "expenses"}
 
@@ -66,7 +66,9 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
     if fg is not None:
         if fg.mode is not None:
             p.other_details["wizard_financing_mode"] = fg.mode
-        _set(cap, fg.model_copy(update={"mode": None}))
+        if fg.purchase_mode is not None:
+            p.other_details["wizard_purchase_mode"] = fg.purchase_mode
+        _set(cap, fg.model_copy(update={"mode": None, "purchase_mode": None}))
         if fg.closing_costs_pct is not None:
             cap.closing_costs_explicit = True
 
@@ -193,6 +195,7 @@ def inputs_view(profile: DealProfile) -> dict:
         },
         "purchase_price": acq.purchase_price,
         "financing": {
+            "purchase_mode": profile.other_details.get("wizard_purchase_mode"),
             "mode": profile.other_details.get("wizard_financing_mode", "LTV %"),
             "ltv_pct": cap.ltv_pct, "down_payment": cap.down_payment,
             "interest_rate_pct": cap.interest_rate_pct, "term_years": cap.term_years,

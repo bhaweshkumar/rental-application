@@ -58,6 +58,7 @@ CANONICAL_FIELD_STEPS: Dict[str, str] = {
     "loan_amount": "financing",
     "monthly_payment": "financing",
     "annual_debt_service": "financing",
+    "purchase_mode": "financing",
     "closing_costs": "financing",
     "annual_interest_rate_pct": "financing",
     "term_years": "financing",
@@ -380,6 +381,11 @@ def get_missing_fields_for_step(step: str, deal: DealProfile) -> List[str]:
         return missing
 
     if step == "financing":
+        mode = deal.other_details.get("wizard_purchase_mode")
+        if mode not in {"cash", "financed"}:
+            missing.append("purchase_mode")
+        if mode != "financed":
+            return missing
         if deal.capital_markets_details.loan_amount <= 0:
             missing.append("loan_amount")
         if deal.capital_markets_details.monthly_payment <= 0:
@@ -512,7 +518,7 @@ def build_assessment(deal: DealProfile) -> VersionedAssessment:
     capital = deal.capital_markets_details
     inputs = deal.verdict_inputs
     return VersionedAssessment(
-        purchase_mode="financed",
+        purchase_mode=deal.other_details.get("wizard_purchase_mode"),
         purchase_price=deal.acquisition_details.purchase_price,
         monthly_rent=inputs.monthly_rent,
         monthly_other_income=inputs.monthly_other_income,
@@ -560,6 +566,8 @@ def refresh_deal_calculations(deal: DealProfile) -> None:
     purchase_price = float(deal.acquisition_details.purchase_price or 0)
     financing_mode = deal.other_details.get("wizard_financing_mode", "LTV %")
 
+    cash = deal.other_details.get("wizard_purchase_mode") == "cash"
+
     if purchase_price <= 0:
         capital.loan_amount = 0.0
         if financing_mode != "Down Payment $":
@@ -580,11 +588,14 @@ def refresh_deal_calculations(deal: DealProfile) -> None:
                 capital.closing_costs_pct,
             )
 
-        monthly_payment = calculate_monthly_payment(
-            loan_amount,
-            capital.interest_rate_pct,
-            capital.term_years,
-        )
+        if cash:  # loan inputs are retained but ignored
+            loan_amount, down_payment, monthly_payment = 0.0, purchase_price, 0.0
+        else:
+            monthly_payment = calculate_monthly_payment(
+                loan_amount,
+                capital.interest_rate_pct,
+                capital.term_years,
+            )
 
         capital.loan_amount = loan_amount
         capital.down_payment = down_payment

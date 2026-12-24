@@ -16,7 +16,7 @@ URL = "/api/v1/evaluations"
 FILLED = {
     "property": {"state": "Texas", "asset_type": "Single-Family", "sq_ft": 1500, "year_built": 1995},
     "purchase_price": 200000,
-    "financing": {"mode": "LTV %", "ltv_pct": 75, "interest_rate_pct": 7.0, "term_years": 30, "closing_costs_pct": 3},
+    "financing": {"purchase_mode": "financed", "mode": "LTV %", "ltv_pct": 75, "interest_rate_pct": 7.0, "term_years": 30, "closing_costs_pct": 3},
     "income": {"monthly_rent": 2400, "monthly_other_income": 50, "vacancy_pct": 6},
     "expenses": {
         "annual_property_taxes": 3000, "annual_insurance": 1200, "monthly_hoa": 0,
@@ -66,6 +66,7 @@ def _expected(inputs: dict, mode="LTV %") -> dict:
     c.down_payment = f.get("down_payment", 0.0)
     c.closing_costs_explicit = True
     p.other_details["wizard_financing_mode"] = mode
+    p.other_details["wizard_purchase_mode"] = f.get("purchase_mode")
     v = p.verdict_inputs
     v.monthly_rent, v.monthly_other_income = i["monthly_rent"], i["monthly_other_income"]
     v.rent_ready_repairs = inputs["rent_ready_repairs"]
@@ -231,12 +232,50 @@ def test_regression_financed(client, h):
     assert r["results"]["outputs"]["noi"] is not None
 
 
-def test_zero_ltv_is_rejected_because_all_cash_is_not_supported(client, h):
-    # Existing missing-field rules treat a zero loan as incomplete (spec ADR-6).
+CASH_INPUTS = {
+    **FILLED,
+    "financing": {"purchase_mode": "cash", "closing_costs_pct": 3},
+}
+
+
+def test_cash_purchase_complete_without_loan_inputs(client, h):
     d = _create(client, h)
-    r = _put(client, h, d["id"], 1, {"financing": {"ltv_pct": 0}})
-    assert r.status_code == 422
-    assert any(e["field"].endswith("ltv_pct") for e in r.json()["error"]["detail"])
+    r = _put(client, h, d["id"], 1, CASH_INPUTS)
+    assert r.status_code == 200, r.text
+    res = r.json()["data"]["results"]
+    assert res["complete"] is True and res["missing_fields"] == []
+    o = res["outputs"]
+    assert res["financing"]["loan_amount"] == 0
+    assert res["financing"]["monthly_payment"] == 0
+    # closing costs and rent-ready repairs still gate initial cash
+    assert o["total_cash_required"] == 200000 + 6000 + 1500
+    assert r.json()["data"]["inputs"]["financing"]["purchase_mode"] == "cash"
+
+
+def test_cash_dscr_not_applicable(client, h):
+    d = _create(client, h)
+    res = _put(client, h, d["id"], 1, CASH_INPUTS).json()["data"]["results"]
+    assert res["output_states"]["dscr"] == "not_applicable"
+    assert res["outputs"]["dscr"] is None
+
+
+def test_mode_switch_keeps_loan_inputs_ignored(client, h):
+    d = _create(client, h)
+    r = _put(client, h, d["id"], 1, FILLED)
+    fin = _put(client, h, d["id"], 2, {"financing": {"purchase_mode": "cash"}}).json()["data"]
+    assert fin["results"]["complete"] is True
+    assert fin["results"]["financing"]["loan_amount"] == 0
+    assert fin["inputs"]["financing"]["ltv_pct"] == 75  # retained, ignored
+    back = _put(client, h, d["id"], 3, {"financing": {"purchase_mode": "financed"}}).json()["data"]
+    assert back["results"]["financing"]["loan_amount"] == 150000
+
+
+def test_unset_purchase_mode_is_missing(client, h):
+    d = _create(client, h)
+    no_mode = {**FILLED, "financing": {k: v for k, v in FILLED["financing"].items() if k != "purchase_mode"}}
+    res = _put(client, h, d["id"], 1, no_mode).json()["data"]["results"]
+    assert "purchase_mode" in res["missing_fields"]
+    assert "purchase_mode" in res["missing_fields_by_step"]["financing"]
 
 
 def test_new_evaluation_has_no_placeholder_purchase_price(client, h):

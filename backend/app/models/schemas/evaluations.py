@@ -68,6 +68,7 @@ class PropertyInputs(_Strict):
 
 
 class FinancingInputs(_Strict):
+    purchase_mode: Optional[Literal["cash", "financed"]] = None
     mode: Optional[Literal["LTV %", "Down Payment $"]] = None
     ltv_pct: Optional[LtvPct] = None
     down_payment: Optional[Money] = None

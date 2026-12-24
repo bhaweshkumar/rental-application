@@ -56,7 +56,7 @@ describe('frontend bounds mirror backend schema', () => {
       [...group1(new RegExp(`${name} = \\[([^\\]]*)\\]`), src).matchAll(/"([^"]*)"/g)].map((m) => m[1])
     expect([...ASSET_TYPES]).toEqual(list(constants, 'ASSET_TYPE_OPTIONS'))
     expect([...US_STATES]).toEqual(list(constants, 'US_STATES').filter(Boolean))
-    expect([...FINANCING_MODES]).toEqual([...group1(/mode: Optional\[Literal\[([^\]]*)\]\]/, schema).matchAll(/"([^"]*)"/g)].map((m) => m[1]))
+    expect([...FINANCING_MODES]).toEqual([...group1(/\n    mode: Optional\[Literal\[([^\]]*)\]\]/, schema).matchAll(/"([^"]*)"/g)].map((m) => m[1]))
   })
 
   it('financing is mortgage-only: LTV starts at 1', () => {

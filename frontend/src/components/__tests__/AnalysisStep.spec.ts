@@ -16,7 +16,7 @@ const update = vi.mocked(updateEvaluation)
 
 // Server results for backend/tests/test_evaluations_api.py FILLED (captured from compute_results).
 const FILLED_RESULTS = {
-  engine_version: '2026.12.2',
+  engine_version: '2026.12.3',
   complete: true,
   missing_fields: [],
   missing_fields_by_step: { property: [], income: [], financing: [], expenses: [] },
@@ -36,7 +36,7 @@ const FILLED_RESULTS = {
   },
 }
 const EMPTY_RESULTS = {
-  engine_version: '2026.12.2',
+  engine_version: '2026.12.3',
   complete: false,
   missing_fields: ['state', 'purchase_price', 'monthly_rent', 'loan_amount', 'annual_property_taxes'],
   missing_fields_by_step: { property: ['state', 'purchase_price'], income: ['monthly_rent'], financing: ['loan_amount'], expenses: ['annual_property_taxes'] },
@@ -84,7 +84,7 @@ describe('AnalysisStep', () => {
     expect(w.get('[data-testid="verdict-status"]').text()).toContain('Meets criteria')
     expect(w.text()).toContain('DSCR meets or exceeds the 1.20 lender safety threshold.')
     expect(w.text()).toContain('effective gross income minus operating expenses')
-    expect(w.text()).toContain('2026.12.2')
+    expect(w.text()).toContain('2026.12.3')
     expect(w.get('[data-testid="disclaimer"]').text()).toMatch(/estimates for decision support.*not guaranteed returns.*not legal, tax, or investment advice/)
     expect(w.text()).not.toContain('Updating')
   })

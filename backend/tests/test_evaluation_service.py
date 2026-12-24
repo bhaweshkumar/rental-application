@@ -59,6 +59,7 @@ def test_is_complete_false_for_new_profile_true_when_filled():
         _inputs(
             property={"state": "Texas"},
             purchase_price=250000,
+            financing={"purchase_mode": "financed"},
             rent_ready_repairs=0,
             income={"monthly_rent": 2500},
             expenses={

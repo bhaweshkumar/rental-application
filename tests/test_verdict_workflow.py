@@ -501,6 +501,7 @@ def test_evaluate_deal_verdict_status_thresholds(monthly_rent, expected_status):
         ),
     )
     deal.acquisition_details.purchase_price = purchase_price
+    deal.other_details["wizard_purchase_mode"] = "financed"
 
     outputs = evaluate_deal_verdict(deal)
 
@@ -564,6 +565,8 @@ def test_get_missing_fields_for_step_blocks_progression_until_required_inputs_pr
     deal.verdict_inputs.monthly_rent = 0
 
     deal.verdict_inputs.monthly_rent = 2500
+    assert "purchase_mode" in get_missing_fields_for_step("financing", deal)
+    deal.other_details["wizard_purchase_mode"] = "financed"
     assert "loan_amount" in get_missing_fields_for_step("financing", deal)
 
     deal.capital_markets_details.loan_amount = 150000
@@ -736,6 +739,7 @@ def test_refresh_deal_calculations_recomputes_financing_verdict_and_underwriting
     deal.capital_markets_details.term_years = 30
     deal.capital_markets_details.closing_costs_pct = 3
     deal.other_details["wizard_financing_mode"] = "LTV %"
+    deal.other_details["wizard_purchase_mode"] = "financed"
 
     refresh_deal_calculations(deal)
 

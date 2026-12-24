@@ -33,6 +33,7 @@ def base_deal(**overrides) -> DealProfile:
     deal.capital_markets_details.interest_rate_pct = 7.5
     deal.capital_markets_details.term_years = 30
     deal.other_details["wizard_financing_mode"] = "LTV %"
+    deal.other_details["wizard_purchase_mode"] = "financed"
     for key, value in overrides.items():
         target, field = key.split("__")
         setattr(getattr(deal, target), field, value)
