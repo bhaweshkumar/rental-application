@@ -6,20 +6,25 @@ import { isStep, STEP_LABELS } from '@/steps'
 
 type Section = 'home' | 'evaluate' | 'properties'
 
-const LIVE: { label: string; to: string; section: Section }[] = [
+const LIVE: { label: string; to: string; section: Section; name?: string }[] = [
   { label: 'Home', to: '/', section: 'home' },
   { label: 'Evaluate Property', to: '/evaluate/new', section: 'evaluate' },
   { label: 'My Properties', to: '/properties', section: 'properties' },
+  { label: 'Compare', to: '/compare', section: 'properties', name: 'compare' },
 ]
-const SOON = ['Compare', 'Portfolio', 'Market Research', 'Reports', 'Settings']
+const SOON = [ 'Portfolio', 'Market Research', 'Reports', 'Settings']
 
 const route = useRoute()
 const menuOpen = ref(false)
 watch(() => route.fullPath, () => (menuOpen.value = false))
 
+// Compare shares the properties section but is its own nav item.
+const isActive = (item: { section: Section; name?: string }) =>
+  route.meta.section === item.section && (route.name === 'compare') === (item.name === 'compare')
+
 const crumbs = computed(() => {
   const home = { label: 'Home', to: '/' }
-  const section = LIVE.find((item) => item.section === route.meta.section)
+  const section = LIVE.find(isActive)
   if (route.meta.section === 'home') return [{ label: 'Home' }]
   if (route.name === 'evaluation') {
     const step = isStep(route.params.step) ? STEP_LABELS[route.params.step] : ''
@@ -51,8 +56,8 @@ const crumbs = computed(() => {
           <RouterLink
             :to="item.to"
             class="nav-item"
-            :class="{ active: route.meta.section === item.section }"
-            :aria-current="route.meta.section === item.section ? 'page' : undefined"
+            :class="{ active: isActive(item) }"
+            :aria-current="isActive(item) ? 'page' : undefined"
           >
             {{ item.label }}
           </RouterLink>

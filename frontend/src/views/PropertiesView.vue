@@ -67,6 +67,7 @@ async function setArchived(id: string, name: string, value: boolean) {
         @click="showArchived(!store.archived)"
       />
     </p>
+    <p><RouterLink to="/compare">Compare evaluations</RouterLink></p>
     <h2>{{ store.archived ? 'Archived evaluations (read-only)' : 'Active evaluations' }}</h2>
     <p v-if="store.items.length === 0 && store.archived">No archived evaluations.</p>
     <p v-else-if="store.items.length === 0">No evaluations yet. <RouterLink to="/evaluate/new">Evaluate a property</RouterLink>.</p>

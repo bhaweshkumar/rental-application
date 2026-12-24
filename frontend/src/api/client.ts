@@ -99,6 +99,28 @@ export const archiveEvaluation = (id: string) =>
 export const unarchiveEvaluation = (id: string) =>
   request<EvaluationDetail>('POST', `/evaluations/${encodeURIComponent(id)}/unarchive`)
 
+// GET /evaluations/compare (read-only); the OpenAPI response is an untyped dict, so these mirror compare_evaluations().
+export const COMPARE_METRICS = ['all_in_cost', 'equity_capture', 'monthly_cash_flow', 'cap_rate', 'dscr'] as const
+export type CompareMetric = (typeof COMPARE_METRICS)[number]
+export interface CompareRow {
+  id: string
+  name: string
+  address: string | null
+  archived: boolean
+  complete: boolean
+  metrics: Record<CompareMetric, number | null>
+  rank: number | null
+  status: 'ranked' | 'unknown'
+}
+export interface CompareResult {
+  metric: CompareMetric
+  direction: 'ascending' | 'descending'
+  rows: CompareRow[]
+  excluded: { id: string; reason: string }[]
+}
+export const compareEvaluations = (ids: string[], metric: CompareMetric) =>
+  request<CompareResult>('GET', `/evaluations/compare?${ids.map((i) => `ids=${encodeURIComponent(i)}`).join('&')}&metric=${metric}`)
+
 // GET /deals/metrics/local returns an untyped dict keyed by UTC month ("YYYY-MM"); see
 // DealRepository.local_metrics. "investors" is a per-installation flag, not a person count.
 export interface LocalMonthMetrics {

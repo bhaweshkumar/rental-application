@@ -56,7 +56,7 @@ describe('PropertiesView archive', () => {
     await flushPromises()
     expect(listEvaluations).toHaveBeenLastCalledWith(true)
     expect(w.text()).toContain('Archived')
-    expect(w.findAll('a').map((a) => a.attributes('href'))).toEqual(['/evaluations/z/history'])
+    expect(w.findAll('a').map((a) => a.attributes('href'))).toEqual(['/compare', '/evaluations/z/history'])
     expect(w.text()).not.toContain('Resume')
     await w.get('[data-testid="unarchive-z"]').trigger('click')
     await flushPromises()

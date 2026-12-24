@@ -25,6 +25,7 @@ const router = createRouter({
       component: () => import('@/views/PropertiesView.vue'),
       meta: { section: 'properties', title: 'My Properties' },
     },
+    { path: '/compare', name: 'compare', component: () => import('@/views/CompareView.vue'), meta: { section: 'properties', title: 'Compare' } },
     {
       path: '/evaluations/:id/history',
       name: 'evaluation-history',
