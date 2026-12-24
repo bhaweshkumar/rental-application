@@ -10,8 +10,9 @@
   History, Activity) and one verdict engine.
 - [UI/UX redesign](2026-12-20-ui-ux-redesign-spec.md): superseded by the Vue
   redesign slice 1 specification for UI scope.
-- [Rental investment decisions](product-north-star-spec.md): approved phase 1
-  direction and a roadmap for review.
+- [Rental investment decisions](product-north-star-spec.md): approved by the
+  owner 2026-12-24; Phase 1 implemented, acceptance e2e run pending; Phases 2-5
+  detailed criteria still need review.
 - [Phase 3 Proforma and DCF](phase-3-proforma-dcf-spec.md): approved first
   Phase 3 subproject specification.
 - [Phase 3 Refinance and Tax](phase-3-refinance-tax-spec.md): approved second

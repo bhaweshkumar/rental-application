@@ -1,6 +1,6 @@
 # Product Specification: Rental Investment Decisions
 
-**Status:** Phase 1 direction approved; expanded roadmap for review
+**Status:** Approved by the owner 2026-12-24. Phase 1 implemented on branch agents/vue-redesign, acceptance e2e run pending; Phases 2-5 detailed acceptance criteria still require review per section 8
 
 **Scope:** Detailed first-release requirements and phased product roadmap
 

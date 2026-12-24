@@ -94,6 +94,17 @@ by hand; adding `response_model` in the backend would let them be generated.
   License), log a console warning, and show an "Invalid PrimeUI License" banner
   without one. Do not upgrade to 5 without choosing a license first.
 
+## Local credential in dev
+
+The backend requires `X-Rental-Local-Credential` by default. `vite.config.ts` reads
+the credential file (`vite.credential.ts`: `LOCAL_CREDENTIAL_PATH`, else
+`${XDG_CONFIG_HOME:-~/.config}/rental-application/local-credential`) once at start and
+adds the header to proxied `/api` requests; the browser never sees it. If the file is
+missing the dev server still starts but `/api` calls return 401. `scripts/start_frontend.sh`
+creates the file first; a raw `npm run dev` does not, so start the backend launcher
+once or restart `npm run dev` after the file exists. Rotation and recovery are in the
+root `README.md`. The e2e backends use `LOCAL_AUTH_DISABLED=true` and need no file.
+
 ## How it is started
 
 `scripts/start_frontend.sh` runs `scripts/local_service.py start frontend`,

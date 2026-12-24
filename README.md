@@ -8,8 +8,8 @@ The application is a Vue 3 + TypeScript frontend (`frontend/`) over a FastAPI ba
 
 ## Features
 
-The Vue UI is not available yet. The calculation package `rental_platform/services/`
-provides, with tests: Deal Verdict (Go/No-Go scorecard), market and regulatory
+The Vue UI covers the single-evaluation decision loop (see [Using the app](#using-the-app)).
+The calculation package `rental_platform/services/` provides, with tests: Deal Verdict (Go/No-Go scorecard), market and regulatory
 assumptions, acquisition/rehab and BRRRR modeling, financing (DSCR, FHA,
 Conventional, creative), underwriting metrics (NOI, cap rate, DSCR,
 cash-on-cash), proforma and DCF, tax and refinance, Profit First allocation,
@@ -150,7 +150,8 @@ Direct API clients (curl) must send the header themselves.
 - Rotate: stop both services, delete the file, start both again (a new secret is created).
 - Recover: if the UI shows 401 "Local credential ..." errors, check the file exists
   with mode `0600` (`chmod 600 <file>`), then restart the frontend (it reads the file only at start).
-  Starting the frontend before the file exists also yields 401s until it is restarted.
+  The launcher creates the file for the frontend too; only a raw `npm run dev`
+  started before the file exists yields 401s until it is restarted.
 - No-login (development only): set `LOCAL_AUTH_DISABLED=true` explicitly. Existing
   setups that relied on the old default must now set it or adopt the credential.
   The backend refuses it outside `DEPLOYMENT_MODE=local`.
@@ -174,9 +175,66 @@ API docs: `http://localhost:8000/docs`.
 
 ---
 
-### CRM import source files
+### Using the app
 
-Imported CRM JSON source files are stored in `imports_dir` (default `./imports`, relative to the backend's working directory). They contain real financial data, are git-ignored, and the directory is configurable through the `IMPORTS_DIR` setting.
+- **Purchase mode:** each evaluation is `cash` or `financed`; the user must choose
+  one. Cash hides loan fields and shows DSCR as "Not applicable". Closing costs are
+  required in both modes.
+- **Financing suggest-and-confirm:** 7.5% rate, 30-year term and 3% closing costs are
+  pre-filled suggestions only. The field counts as missing until the user saves a
+  value (an explicit 0 is valid). The engine defaults are unchanged.
+- **Expenses:** enter either itemized lines or one total (monthly or annual). Switching
+  method keeps the other method's values and never double counts; a converted figure
+  is offered only as a suggestion. Unit count and assumption labels are on the income step.
+- **Criteria:** DSCR and cash-flow targets are editable per evaluation (reset returns
+  the default). A decision made before a later input or criteria edit is shown as outdated.
+- **Archive:** Properties can archive and unarchive an evaluation and show archived ones.
+  Archived evaluations are read-only (saves return 409); history and snapshots stay.
+- **Local metric panel (Home):** per UTC month, decisions recorded (pursue, pass,
+  investigate), complete decisions versus decisions with missing inputs. It is a
+  measure of this installation only, not a verified count of unique investors.
+- Outputs are estimates for decision support, not guarantees or advice.
+
+### CRM JSON import
+
+Properties has an import control (API `POST /api/v1/imports/crm-deals`, multipart
+field `file`). The file must be a JSON array of saved-deal records (`asdict` of
+`DealProfile`); address is required. Mapped only when present: address, asset type,
+state, square feet, year built, purchase price, monthly rent and other income, and
+itemized expenses. Financing, vacancy and rehab are not mapped. Each record becomes
+an evaluation (missing inputs show as incomplete); no decision is recorded automatically. A record is a duplicate when its
+normalized address (lowercase, trimmed, whitespace collapsed, punctuation stripped)
+matches an existing evaluation (archived included) or an earlier record in the same
+file; it is skipped and the report names the existing evaluation. The response and
+UI report imported, skipped and failed records. Files over 5 MB are rejected (413,
+not preserved); invalid JSON or wrong shape returns 422.
+
+Source files are preserved in `imports_dir` (default `./imports`, relative to the
+backend's working directory; set `IMPORTS_DIR`) with a generated name, mode `0600` in
+a `0700` directory. They contain real financial data and are git-ignored.
+
+### Upgrade, migration and recovery
+
+Phase 1 completion introduced no schema change: the Alembic head stays
+`0001_initial_schema`, and `ENGINE_VERSION` is `2026.12.3`. New inputs (purchase mode,
+confirmation flags, criteria, per-method expenses, unit count) live in existing JSON
+columns. `alembic upgrade head` on a copy of an existing database was run and left
+the head unchanged.
+
+1. Stop both services.
+2. Back up the SQLite file: `backend/rental_platform.db` by default (`DATABASE_URL`
+   default `sqlite:///./rental_platform.db`, relative to the backend's working
+   directory), plus `imports/` if used. Copy the file while the backend is stopped.
+3. Start the services. To restore, stop them and copy the backup file back.
+
+Data compatibility:
+
+- Legacy evaluations reopen. Those without a stored purchase mode show it as missing
+  until the user chooses cash or financed; rate, term and closing costs likewise show
+  missing until confirmed. Users reconfirm once.
+- Prior analysis snapshots and recorded decisions are not rewritten and keep their
+  stored values.
+- If a later release adds a migration, run it on a copy first, as described under Setup.
 
 ## Running Tests
 

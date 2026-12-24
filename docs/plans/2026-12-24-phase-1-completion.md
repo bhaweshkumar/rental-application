@@ -1,6 +1,6 @@
 # Phase 1 Completion Implementation Plan
 
-**Status:** Owner answered Q-1 to Q-5 on 2026-12-24 (see Decisions). Execution method not yet chosen; no task has started.
+**Status:** Implemented, pending acceptance. All tasks are done on branch `agents/vue-redesign`. The e2e acceptance run has NOT been executed: the author's local servers occupy ports 8000 and 5173. After stopping them, the user must run `npm run test:e2e` from `frontend/`.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Steps use checkbox syntax.
 
@@ -182,3 +182,19 @@ Close the gaps between the built single-evaluation decision loop and FR-01 to FR
 | Q-5 | Yes: keep current limits (`Money` cap 1e12, `Pct` 0-100, term 1-100). |
 
 **Confidence:** Medium. The gap list comes from one read-only review with no test run; Task 0 and the first failing tests in Tasks 1-2 will confirm or correct it. Unknowns: CRM file shape, and whether any new column is needed.
+
+## Deviations and deferred items
+
+- Task 9 was split into 9a (contract regeneration, purchase mode, financing confirm UX, expense method, unit count, labels), 9b (criteria editing, archive controls, metric panel, CRM import UI) and 9c (e2e journeys).
+- Per-method expense totals: the 9a fix round changed backend storage so `total_amount` stays "the active method's total" but is stored per method (monthly or annual totals are no longer reinterpreted on a method switch).
+- Task 2b: the evaluation detail view returns null for unconfirmed rate, term and closing costs (defect D-1: defaults were echoed, so "Use suggested value" never appeared). Snapshots keep their existing shape and values.
+- E2E specs (including the new `phase1-journeys.spec.ts` and repaired existing specs) were written and statically checked but never executed. Risks to watch on the first run: cash completeness with `{purchase_mode: 'cash', closing_costs_pct: 3}`; the keyboard radio Tab + ArrowDown flow and the focus-ring check on a native radio; axe on the archived list, archived banner and metrics table, and on the `properties` route (now with import and archive controls); metric deltas on the shared e2e database near a UTC month boundary. The run must use a clean config (no servers on 5173 or 8000) so it hits the throwaway `/tmp` database.
+- Known environmental failure: root test `test_failed_start_reports_log_and_removes_pid` fails only while a Vite server holds port 5173.
+- No schema change: Alembic head stays `0001_initial_schema`; `ENGINE_VERSION` is `2026.12.3` (bumped in Task 1).
+- Deferred minors a reviewer may triage: a null criteria reset on a deal with no criteria can write an empty `criteria` key and bump the revision (spurious "outdated"); sending `mode: "itemized"` on a legacy evaluation can bump the revision; imports with oversize files are not preserved, and financing, vacancy and rehab are not mapped; a relative `LOCAL_CREDENTIAL_PATH` resolves differently for backend and Vite, and credential creation is not warned about when the file is empty or has loose permissions; local metrics leave legacy decisions with no missing-input list in neither bucket and do one extra read per decision; archived evaluations still offer Duplicate; several tests were written after implementation (9b, 8).
+
+## PR classification (for the future PR)
+
+- Change type: behavior change.
+- Spec: `docs/specs/product-north-star-spec.md` (FR-01 to FR-06, section 6).
+- Plan: `docs/plans/2026-12-24-phase-1-completion.md`.
