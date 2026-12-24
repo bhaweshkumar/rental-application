@@ -29,6 +29,7 @@ export const useEvaluationStore = defineStore('evaluation', () => {
   const status = ref<SaveState>('idle')
   const error = ref<{ code: string; message: string; detail: ApiError['detail'] } | null>(null)
   const conflict = ref<{ currentRevision: number } | null>(null)
+  const archived = ref(false) // archived evaluations are read-only: nothing is sent
   const savedAt = ref('')
   const markSaved = () => {
     savedAt.value = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -50,6 +51,7 @@ export const useEvaluationStore = defineStore('evaluation', () => {
     name.value = d.name
     currentStep.value = isStep(d.current_step) ? d.current_step : null
     revision.value = d.revision
+    archived.value = d.archived === true
     inputs.value = d.inputs
     results.value = d.results
     draft.value = d.inputs
@@ -60,6 +62,7 @@ export const useEvaluationStore = defineStore('evaluation', () => {
   }
 
   function markDirty() {
+    if (archived.value) return
     if (status.value === 'conflict') return // wait for the user's choice
     status.value = 'dirty'
     if (running) return // saved right after the in-flight request returns
@@ -68,6 +71,7 @@ export const useEvaluationStore = defineStore('evaluation', () => {
   }
 
   function patchInputs(patch: Inputs) {
+    if (archived.value) return
     pending = merge(pending, patch)
     draft.value = merge(draft.value, patch)
     markDirty()
@@ -85,7 +89,7 @@ export const useEvaluationStore = defineStore('evaluation', () => {
   function save(): Promise<void> {
     clearTimer()
     if (running) return running
-    if (id.value === null) return Promise.resolve()
+    if (id.value === null || archived.value) return Promise.resolve()
     running = run().finally(() => (running = null))
     return running
   }
@@ -110,6 +114,7 @@ export const useEvaluationStore = defineStore('evaluation', () => {
       else markSaved()
     } catch (e) {
       pending = merge(sent, pending) // draft untouched; retry re-sends everything
+      if (e instanceof ApiError && e.code === 'EVALUATION_ARCHIVED') archived.value = true // archived elsewhere
       const err = e instanceof ApiError ? e : new ApiError(0, 'UNKNOWN', 'Unexpected error.')
       error.value = { code: err.code, message: err.message, detail: err.detail }
       const current = err.status === 409 ? err.detail[0]?.current_revision : undefined
@@ -149,6 +154,7 @@ export const useEvaluationStore = defineStore('evaluation', () => {
   }
 
   const statusText = computed(() => {
+    if (archived.value) return 'This evaluation is archived and read-only. Changes are not saved.'
     switch (status.value) {
       case 'dirty':
         return 'Unsaved changes'
@@ -166,7 +172,7 @@ export const useEvaluationStore = defineStore('evaluation', () => {
   })
 
   return {
-    id, name, currentStep, revision, inputs, results, draft, status, error, conflict, statusText,
+    id, name, archived, currentStep, revision, inputs, results, draft, status, error, conflict, statusText,
     load, patchInputs, setInput, setStep, flush, retry, reloadFromServer, overwrite,
   }
 })

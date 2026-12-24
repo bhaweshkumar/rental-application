@@ -24,6 +24,7 @@ export interface EvaluationDetail {
   name: string
   current_step: string
   revision: number
+  archived?: boolean // set by the detail route (_detail); not in the OpenAPI schema
   inputs: Record<string, unknown>
   results: Record<string, unknown>
 }

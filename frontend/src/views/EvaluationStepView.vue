@@ -3,6 +3,8 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import Button from 'primevue/button'
 
+import { RouterLink } from 'vue-router'
+
 import { ApiError, getEvaluation } from '@/api/client'
 import SaveStatus from '@/components/SaveStatus.vue'
 import StepNav from '@/components/StepNav.vue'
@@ -72,11 +74,22 @@ onBeforeRouteLeave(async () => {
     <SaveStatus />
     <EvaluationTabs current="steps" :id="id" />
     <StepNav :step="step" />
+    <p v-if="store.archived" role="status" data-testid="archived-banner" class="archived-banner">
+      <strong>This evaluation is archived and read-only.</strong>
+      Unarchive it from <RouterLink to="/properties">My Properties</RouterLink> to edit.
+    </p>
+    <fieldset :disabled="store.archived" class="steps">
     <PropertyStep v-if="step === 'property'" />
     <IncomeStep v-else-if="step === 'income'" />
     <ExpensesStep v-else-if="step === 'expenses'" />
     <FinancingStep v-else-if="step === 'financing'" />
     <AnalysisStep v-else-if="step === 'analysis'" />
     <DecisionStep v-else />
+    </fieldset>
   </template>
 </template>
+
+<style scoped>
+.steps { border: 0; padding: 0; margin: 0; min-width: 0; }
+.archived-banner { padding: 0.75rem 1rem; border: 2px solid #94a3b8; border-radius: 6px; }
+</style>
