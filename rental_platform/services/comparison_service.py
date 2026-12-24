@@ -244,3 +244,27 @@ def rank_comparisons(
         prior_rank = rank
     ranked.extend(replace(row, rank=None) for row in unknown)
     return tuple(ranked)
+
+
+def rank_metric_values(
+    values: Sequence[Optional[float]], metric: str
+) -> list[tuple[int, Optional[int]]]:
+    """Rank plain metric values; returns (input_index, rank) in display order.
+
+    Known values first (direction per metric, ties stable by input order, standard
+    competition ranking: 1,1,3). Unknown (None) values follow in input order with rank None.
+    A known 0 is ranked, never treated as unknown.
+    """
+    if metric not in _METRIC_DIRECTIONS:
+        raise ValueError(f"Unknown comparison metric: {metric}")
+    known = [i for i, v in enumerate(values) if v is not None]
+    # sorted() is stable, so equal values keep input order (also under reverse=True)
+    known.sort(key=lambda i: values[i], reverse=_METRIC_DIRECTIONS[metric] == "descending")
+    out: list[tuple[int, Optional[int]]] = []
+    rank = 0
+    for pos, i in enumerate(known, start=1):
+        if pos == 1 or values[i] != values[known[pos - 2]]:
+            rank = pos
+        out.append((i, rank))
+    out.extend((i, None) for i, v in enumerate(values) if v is None)
+    return out

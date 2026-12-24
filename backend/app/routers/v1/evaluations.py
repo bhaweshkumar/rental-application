@@ -3,7 +3,7 @@ import copy
 import uuid
 from dataclasses import asdict
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlmodel import Session, select
 
 from app.auth.dependencies import LocalPrincipal, get_current_user
@@ -13,7 +13,7 @@ from app.models.db.user import User
 from app.models.db.deal_verdict import DealVerdict
 from app.models.db.analysis_snapshot import AnalysisSnapshot
 from app.models.schemas.decisions import DecisionRequest, SaveAnalysisRequest
-from app.models.schemas.evaluations import EvaluationCreate, EvaluationUpdate
+from app.models.schemas.evaluations import CompareResponse, EvaluationCreate, EvaluationUpdate
 from app.repositories.deal_repo import (
     IdempotencyConflictError,
     RevisionConflictError,
@@ -28,6 +28,11 @@ from app.services.decision_service import (
     enforce_decision_rules,
 )
 from rental_platform.models.serialization import deal_from_record
+from rental_platform.services.comparison_service import (
+    METRIC_LABELS,
+    _METRIC_DIRECTIONS,
+    rank_metric_values,
+)
 from rental_platform.services.analysis_history import build_snapshot_payload
 from rental_platform.services.verdict_service import get_warnings
 
@@ -129,6 +134,55 @@ def list_evaluations(
         "items": items,
         "counts": {"total": len(items), "incomplete": incomplete},
     })
+
+
+def _compare_metrics(results: dict) -> dict:
+    out, va = results["outputs"], results["value_add"]
+    return {
+        "all_in_cost": va.get("all_in_cost"),
+        "equity_capture": va.get("equity_capture"),
+        "monthly_cash_flow": out.get("monthly_cash_flow"),
+        "cap_rate": out.get("cap_rate"),
+        "dscr": out.get("dscr"),
+    }
+
+
+@router.get("/compare")
+def compare_evaluations(
+    ids: list[str] = Query(default=[]),
+    metric: str = "",
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    """Read-only ranking of saved evaluations (incl. archived) by one metric (REQ-005, REQ-010)."""
+    if metric not in METRIC_LABELS:
+        raise HTTPException(status_code=422, detail=f"metric must be one of {sorted(METRIC_LABELS)}")
+    unique = list(dict.fromkeys(ids))
+    if not 2 <= len(unique) <= 6:
+        raise HTTPException(status_code=422, detail="Select 2 to 6 distinct evaluations")
+    owner_id = _deal_owner_id(db, current_user)
+    loaded, excluded = [], []
+    for eid in unique:
+        try:
+            loaded.append(_load(db, eid, owner_id))
+        except HTTPException:
+            excluded.append({"id": eid, "reason": "not_found"})
+    rows = []
+    for deal, meta in loaded:
+        results = svc.compute_results(deal_from_record(deal.deal_data))
+        rows.append({
+            "id": deal.id, "name": meta["name"], "address": deal.address,
+            "archived": bool(deal.archived), "complete": results["complete"],
+            "metrics": _compare_metrics(results),
+        })
+    order = rank_metric_values([r["metrics"][metric] for r in rows], metric)
+    ranked = [
+        {**rows[i], "rank": rank, "status": "ranked" if rank is not None else "unknown"}
+        for i, rank in order
+    ]
+    return _envelope(CompareResponse(
+        metric=metric, direction=_METRIC_DIRECTIONS[metric], rows=ranked, excluded=excluded,
+    ).model_dump())
 
 
 @router.get("/{evaluation_id}")

@@ -161,3 +161,26 @@ class EvaluationDetail(BaseModel):
     revision: int
     inputs: dict
     results: dict
+
+
+class CompareRow(BaseModel):
+    id: str
+    name: str
+    address: Optional[str]
+    archived: bool
+    complete: bool
+    metrics: dict[str, Optional[float]]
+    rank: Optional[int]
+    status: Literal["ranked", "unknown"]
+
+
+class CompareExcluded(BaseModel):
+    id: str
+    reason: Literal["not_found"]
+
+
+class CompareResponse(BaseModel):
+    metric: str
+    direction: Literal["ascending", "descending"]
+    rows: list[CompareRow]
+    excluded: list[CompareExcluded]

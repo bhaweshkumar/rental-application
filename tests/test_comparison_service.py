@@ -378,3 +378,29 @@ def test_invalid_utf8_is_reported_as_malformed_input_without_mutation(tmp_path):
     assert result.malformed_count == 1
     assert result.source_error
     assert filepath.read_bytes() == original
+
+
+from rental_platform.services.comparison_service import rank_metric_values  # noqa: E402
+
+
+def test_values_descending_and_ascending_directions():
+    assert rank_metric_values([1, 3, 2], "cap_rate") == [(1, 1), (2, 2), (0, 3)]
+    assert rank_metric_values([1, 3, 2], "all_in_cost") == [(0, 1), (2, 2), (1, 3)]
+
+
+def test_values_ties_use_standard_competition_ranking_stable_by_input():
+    assert rank_metric_values([5, 9, 5, 1], "dscr") == [(1, 1), (0, 2), (2, 2), (3, 4)]
+
+
+def test_values_unknown_last_in_input_order_never_ranked():
+    assert rank_metric_values([None, 2, None, 4], "dscr") == [(3, 1), (1, 2), (0, None), (2, None)]
+
+
+def test_values_explicit_zero_is_ranked():
+    assert rank_metric_values([None, 0, -1], "monthly_cash_flow") == [(1, 1), (2, 2), (0, None)]
+
+
+def test_values_all_unknown_and_bad_metric():
+    assert rank_metric_values([None, None], "dscr") == [(0, None), (1, None)]
+    with pytest.raises(ValueError):
+        rank_metric_values([1], "bogus")
