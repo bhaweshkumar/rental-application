@@ -216,7 +216,7 @@ a `0700` directory. They contain real financial data and are git-ignored.
 ### Upgrade, migration and recovery
 
 Phase 1 completion introduced no schema change: the Alembic head stays
-`0001_initial_schema`, and `ENGINE_VERSION` is `2026.12.3`. New inputs (purchase mode,
+`0001_initial_schema`, and `ENGINE_VERSION` is `2026.12.4`. New inputs (purchase mode,
 confirmation flags, criteria, per-method expenses, unit count) live in existing JSON
 columns. `alembic upgrade head` on a copy of an existing database was run and left
 the head unchanged.

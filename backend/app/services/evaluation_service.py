@@ -22,7 +22,7 @@ from rental_platform.services.verdict_service import (
 
 from app.models.schemas.evaluations import EvaluationInputs
 
-ENGINE_VERSION = "2026.12.3"
+ENGINE_VERSION = "2026.12.4"
 # API step name -> verdict_service step name
 _MISSING_STEPS = {"property": "property", "income": "rent", "financing": "financing", "expenses": "expenses"}
 
