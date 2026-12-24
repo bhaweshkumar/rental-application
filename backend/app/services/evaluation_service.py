@@ -311,7 +311,7 @@ def inputs_view(profile: DealProfile) -> dict:
             )
         } | expense_view(profile),
         "rent_ready_repairs": vi.rent_ready_repairs,
-    } | _saved_value_add(profile) | _saved_projection(profile)
+    } | _saved_value_add(profile) | _saved_projection(profile) | _saved_group(profile, "refinance", RefinanceInputs) | _saved_group(profile, "depreciation", DepreciationInputs)
 
 
 def _saved_value_add(profile: DealProfile) -> dict:
@@ -326,6 +326,13 @@ def _saved_projection(profile: DealProfile) -> dict:
     saved = profile.other_details.get("projection") or {}
     keys = {f: saved[f] for f in ProjectionInputs.model_fields if f in saved}
     return {"projection": keys} if keys else {}
+
+
+def _saved_group(profile: DealProfile, group: str, model) -> dict:
+    """Saved keys of one inputs group only, so snapshots without them keep their shape."""
+    saved = profile.other_details.get(group) or {}
+    keys = {f: saved[f] for f in model.model_fields if f in saved}
+    return {group: keys} if keys else {}
 
 
 def detail_inputs_view(profile: DealProfile) -> dict:

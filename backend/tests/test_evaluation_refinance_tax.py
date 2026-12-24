@@ -193,3 +193,53 @@ def test_noop_keeps_revision(client, h):
     eid, rev = _filled(client, h)
     rev = _res(client, h, eid, rev, refinance={"closing_costs": 5})["revision"]
     assert _res(client, h, eid, rev, refinance={"closing_costs": 5})["revision"] == rev
+
+
+def _save(client, h, eid, rev):
+    import uuid
+    return client.post(f"{URL}/{eid}/analyses", headers=h, json={"expected_revision": rev, "operation_id": str(uuid.uuid4())})
+
+
+def test_snapshot_carries_blocks_and_saved_inputs_only_when_saved(client, h):
+    eid, rev = _filled(client, h)
+    plain = _save(client, h, eid, rev).json()["data"]["payload"]
+    assert plain["schema_version"] == 2 and plain["results"]["refinance"]["status"] == "unavailable"
+    assert plain["results"]["depreciation"]["status"] == "unavailable"
+    assert "refinance" not in plain["inputs"]["evaluation"] and "depreciation" not in plain["inputs"]["evaluation"]
+    rev = _get(client, h, eid)["revision"]
+    _put(client, h, eid, rev, {"value_add": VA, "refinance": {"closing_costs": 0, "stabilization_months": 6}, "depreciation": {"land_value_pct": 20}})
+    snap = _save(client, h, eid, _get(client, h, eid)["revision"]).json()["data"]
+    p = snap["payload"]
+    assert p["inputs"]["evaluation"]["refinance"] == {"closing_costs": 0, "stabilization_months": 6}
+    assert p["inputs"]["evaluation"]["depreciation"] == {"land_value_pct": 20}
+    assert p["results"]["refinance"]["status"] == "available" and p["results"]["depreciation"]["status"] == "available"
+    assert p["schema_version"] == 2
+    assert client.get(f"{URL}/{eid}/analyses/{snap['id']}", headers=h).json()["data"]["payload"] == p
+
+
+def test_legacy_snapshot_without_blocks_reopens_unchanged(client, h):
+    import copy
+
+    from sqlalchemy import update
+    from sqlmodel import Session
+
+    from app.models.db.analysis_snapshot import AnalysisSnapshot
+    from tests.conftest import test_engine
+
+    eid, rev = _filled(client, h)
+    snap = _save(client, h, eid, rev).json()["data"]
+    old = copy.deepcopy(snap["payload"])
+    del old["results"]["refinance"], old["results"]["depreciation"]
+    with Session(test_engine) as sess:
+        sess.execute(update(AnalysisSnapshot).where(AnalysisSnapshot.id == snap["id"]).values(payload=old))
+        sess.commit()
+    assert client.get(f"{URL}/{eid}/analyses/{snap['id']}", headers=h).json()["data"]["payload"] == old
+
+
+def test_snapshot_blocks_are_deterministic(client, h):
+    eid, rev = _filled(client, h)
+    _put(client, h, eid, rev, {"value_add": VA, "refinance": REFI, "depreciation": {"land_value_pct": 20}})
+    rev = _get(client, h, eid)["revision"]
+    a = _save(client, h, eid, rev).json()["data"]["payload"]["results"]
+    b = _save(client, h, eid, rev).json()["data"]["payload"]["results"]
+    assert a["refinance"] == b["refinance"] and a["depreciation"] == b["depreciation"]
