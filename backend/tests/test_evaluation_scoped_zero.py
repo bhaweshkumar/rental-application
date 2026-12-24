@@ -44,3 +44,23 @@ def test_other_groups_do_not_fill():
     p = _apply(_new(), income={"monthly_rent": 1000}, financing={"purchase_mode": "cash"})
     assert p.verdict_inputs.rent_ready_repairs is None
     assert all(getattr(p.expense_line_items, f) is None for f in _EXPENSE_FIELDS)
+
+
+# REQ-012: property defaults unconfirmed for new evaluations only.
+def _prop_missing(p):
+    return set(compute_results(p)["missing_fields_by_step"]["property"])
+
+
+def test_new_evaluation_property_defaults_missing_until_saved():
+    p = _new()
+    assert {"sq_ft", "year_built", "market_phase"} <= _prop_missing(p)
+    p = _apply(p, property={"sq_ft": 1200})
+    assert {"year_built", "market_phase"} <= _prop_missing(p) and "sq_ft" not in _prop_missing(p)
+    p = _apply(p, property={"year_built": 1990, "market_phase": "Expansion"})
+    assert not {"sq_ft", "year_built", "market_phase"} & _prop_missing(p)
+
+
+def test_legacy_evaluation_property_completeness_unchanged():
+    p = _new()
+    p.other_details.pop("property_defaults_unconfirmed")
+    assert not {"sq_ft", "year_built", "market_phase"} & _prop_missing(p)

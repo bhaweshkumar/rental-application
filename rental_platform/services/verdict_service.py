@@ -43,6 +43,7 @@ CANONICAL_FIELD_STEPS: Dict[str, str] = {
     "state": "property",
     "sq_ft": "property",
     "year_built": "property",
+    "market_phase": "property",
     "purchase_price": "property",
     "rent_ready_repairs": "property",
     "monthly_rent": "income",
@@ -403,6 +404,10 @@ def get_missing_fields_for_step(step: str, deal: DealProfile) -> List[str]:
             missing.append("sq_ft")
         if deal.property_details.year_built <= 0:
             missing.append("year_built")
+        if deal.other_details.get("property_defaults_unconfirmed"):  # REQ-012, new evaluations only
+            for name in ("sq_ft", "year_built", "market_phase"):
+                if not deal.other_details.get(f"{name}_explicit") and name not in missing:
+                    missing.append(name)
         if deal.acquisition_details.purchase_price is None or deal.acquisition_details.purchase_price <= 0:
             missing.append("purchase_price")
         if deal.verdict_inputs.rent_ready_repairs is None:

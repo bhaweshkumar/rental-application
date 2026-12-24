@@ -37,6 +37,8 @@ def build_new_profile(name: str, address: str) -> DealProfile:
     profile.verdict_inputs.monthly_rent = None
     for f in fields(profile.expense_line_items):
         setattr(profile.expense_line_items, f.name, None)
+    # REQ-012: sq_ft, year_built and market_phase stay missing until saved explicitly.
+    profile.other_details["property_defaults_unconfirmed"] = True
     profile.other_details["evaluation"] = {"name": name, "current_step": "property"}
     return profile
 
@@ -68,6 +70,9 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
                 p.other_details.pop("sq_ft_explicit", None)
             else:
                 p.other_details["sq_ft_explicit"] = True
+        for name in ("year_built", "market_phase"):
+            if getattr(pg, name) is not None:
+                p.other_details[f"{name}_explicit"] = True
         if pg.address is not None:
             prop.address = pg.address.strip()
         if pg.market_phase is not None or pg.state is not None:
