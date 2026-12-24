@@ -37,6 +37,7 @@ class PropertyInputs(_Strict):
     sq_ft: Optional[int] = Field(default=None, ge=0, le=10_000_000)
     year_built: Optional[int] = Field(default=None, ge=1800)
     market_phase: Optional[str] = None
+    unit_count: Optional[int] = Field(default=None, ge=1, le=10_000)
 
     @field_validator("asset_type")
     @classmethod
@@ -85,6 +86,8 @@ class IncomeInputs(_Strict):
 
 
 class ExpenseInputs(_Strict):
+    mode: Optional[Literal["itemized", "monthly_total", "annual_total"]] = None
+    total_amount: Optional[Money] = None
     annual_property_taxes: Optional[Money] = None
     annual_insurance: Optional[Money] = None
     monthly_hoa: Optional[Money] = None

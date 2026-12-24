@@ -12,6 +12,7 @@ from rental_platform.services.verdict_service import (
     build_assessment,
     evaluate_criteria,
     evaluate_deal_assessment,
+    expense_entry,
     get_missing_fields_for_step,
     missing_fields_by_step,
     refresh_deal_calculations,
@@ -59,7 +60,7 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
 
     pg = inputs.property
     if pg is not None:
-        _set(prop, pg)
+        _set(prop, pg.model_copy(update={"unit_count": None}))
         if pg.address is not None:
             prop.address = pg.address.strip()
         if pg.market_phase is not None or pg.state is not None:
@@ -103,7 +104,19 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
                 chosen[name] = value
         p.other_details["criteria"] = chosen
 
-    _set(p.expense_line_items, inputs.expenses)
+    eg = inputs.expenses
+    if eg is not None:
+        entry = dict(p.other_details.get("expense_entry") or {})
+        if eg.mode is not None:
+            entry["mode"] = eg.mode
+        if eg.total_amount is not None:
+            entry["total_amount"] = eg.total_amount
+        if entry:
+            p.other_details["expense_entry"] = entry
+        # Itemized values are always kept; only the active mode feeds the engine.
+        _set(p.expense_line_items, eg.model_copy(update={"mode": None, "total_amount": None}))
+    if pg is not None and pg.unit_count is not None:
+        p.other_details["unit_count"] = pg.unit_count
     refresh_deal_calculations(p)
     return p
 
@@ -180,6 +193,11 @@ def compute_results(profile: DealProfile) -> dict:
     }
 
 
+def expense_view(profile: DealProfile) -> dict:
+    mode, total = expense_entry(profile)
+    return {"mode": mode, "total_amount": total}
+
+
 def editable_view(profile: DealProfile) -> dict:
     """User-editable input groups only (ADR-3). Excludes outputs, derived financing, and current_step."""
     prop, cap, vi, acq = (
@@ -190,7 +208,7 @@ def editable_view(profile: DealProfile) -> dict:
         "property": {f: getattr(prop, f) for f in (
             "address", "asset_type", "state", "sq_ft", "year_built", "market_phase",
             "vacancy_is_override", "vacancy_override_pct",
-        )},
+        )} | {"unit_count": profile.other_details.get("unit_count")},
         "purchase_price": acq.purchase_price,
         "income": {f: getattr(vi, f) for f in (
             "monthly_rent", "monthly_other_income", "vacancy_pct", "rent_ready_repairs",
@@ -199,7 +217,7 @@ def editable_view(profile: DealProfile) -> dict:
             "annual_property_taxes", "annual_insurance", "monthly_hoa",
             "monthly_property_management", "monthly_maintenance_reserve",
             "monthly_owner_paid_utilities", "monthly_other_expenses",
-        )},
+        )} | expense_view(profile),
         "financing": {f: getattr(cap, f) for f in (
             "ltv_pct", "down_payment", "closing_costs_pct", "interest_rate_pct",
             "term_years", "closing_costs_explicit", "interest_rate_explicit",
@@ -219,6 +237,7 @@ def inputs_view(profile: DealProfile) -> dict:
         "property": {
             "address": prop.address, "asset_type": prop.asset_type, "state": prop.state,
             "sq_ft": prop.sq_ft, "year_built": prop.year_built, "market_phase": prop.market_phase,
+            "unit_count": profile.other_details.get("unit_count"),
         },
         "purchase_price": acq.purchase_price,
         "financing": {
@@ -238,6 +257,6 @@ def inputs_view(profile: DealProfile) -> dict:
                 "monthly_property_management", "monthly_maintenance_reserve",
                 "monthly_owner_paid_utilities", "monthly_other_expenses",
             )
-        },
+        } | expense_view(profile),
         "rent_ready_repairs": vi.rent_ready_repairs,
     }

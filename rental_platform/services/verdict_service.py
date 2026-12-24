@@ -55,6 +55,8 @@ CANONICAL_FIELD_STEPS: Dict[str, str] = {
     "monthly_owner_paid_utilities": "expenses",
     "monthly_other_expenses": "expenses",
     "expense_items": "expenses",
+    "monthly_expenses": "expenses",
+    "annual_expenses": "expenses",
     "loan_amount": "financing",
     "monthly_payment": "financing",
     "annual_debt_service": "financing",
@@ -75,6 +77,25 @@ def _is_valid_expense_amount(value) -> bool:
     except OverflowError:
         return False
     return isfinite(amount) and amount >= 0
+
+
+def expense_entry(deal: DealProfile) -> Tuple[str, Optional[float]]:
+    """Active expense entry method and its total; itemized when none is stored (legacy)."""
+    entry = deal.other_details.get("expense_entry") or {}
+    return entry.get("mode", "itemized"), entry.get("total_amount")
+
+
+def deal_annual_operating_expenses(deal: DealProfile) -> float:
+    """Annual expenses from the active entry method only (FR-02: no double count)."""
+    mode, total = expense_entry(deal)
+    if mode == "itemized":
+        return calculate_annual_operating_expenses(deal.expense_line_items)
+    if not _is_valid_expense_amount(total):
+        raise ValueError("total_amount must be a finite non-negative number.")
+    annual = float(total) * (12 if mode == "monthly_total" else 1)
+    if not _is_valid_expense_amount(annual):
+        raise ValueError("Annual operating expenses must be a finite non-negative number.")
+    return annual
 
 
 def calculate_annual_operating_expenses(expenses: ExpenseLineItems) -> float:
@@ -406,6 +427,11 @@ def get_missing_fields_for_step(step: str, deal: DealProfile) -> List[str]:
         return missing
 
     if step == "expenses":
+        mode, total = expense_entry(deal)
+        if mode != "itemized":
+            if not _is_valid_expense_amount(total):
+                missing.append("monthly_expenses" if mode == "monthly_total" else "annual_expenses")
+            return missing
         for field in _EXPENSE_FIELDS:
             if not _is_valid_expense_amount(getattr(deal.expense_line_items, field)):
                 missing.append(field)
@@ -432,7 +458,7 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
     rent_known = verdict_inputs.monthly_rent is not None
     annual_gross_rent = (verdict_inputs.monthly_rent + verdict_inputs.monthly_other_income) * 12 if rent_known else None
     try:
-        annual_operating_expenses = calculate_annual_operating_expenses(expenses)
+        annual_operating_expenses = deal_annual_operating_expenses(deal)
     except ValueError:
         annual_operating_expenses = None
     effective_gross_income = (
@@ -506,6 +532,10 @@ def get_warnings(deal: DealProfile) -> List[dict]:
         warnings.append({"code": "VACANCY_ZERO", "message": "Vacancy is 0%.", "fields": ["vacancy_pct"]})
     if vi.rent_ready_repairs == 0:
         warnings.append({"code": "REPAIRS_ZERO", "message": "Rent-ready repairs are 0.", "fields": ["rent_ready_repairs"]})
+    if expense_entry(deal)[0] != "itemized":
+        if expense_entry(deal)[1] == 0:
+            warnings.append({"code": "REQUIRED_EXPENSE_ZERO", "message": "Total operating expenses are 0.", "fields": ["total_amount"]})
+        return warnings
     required = ["annual_property_taxes", "annual_insurance", "monthly_property_management", "monthly_maintenance_reserve"]
     if condo_like:
         required.append("monthly_hoa")
@@ -542,7 +572,9 @@ def build_assessment(deal: DealProfile) -> VersionedAssessment:
         monthly_rent=inputs.monthly_rent,
         monthly_other_income=inputs.monthly_other_income,
         vacancy_pct=inputs.vacancy_pct,
-        expense_mode="itemized",
+        expense_mode=expense_entry(deal)[0],
+        monthly_expenses=expense_entry(deal)[1],
+        annual_expenses=expense_entry(deal)[1],
         expense_items=deal.expense_line_items,
         down_payment=capital.down_payment,
         loan_amount=capital.loan_amount,
