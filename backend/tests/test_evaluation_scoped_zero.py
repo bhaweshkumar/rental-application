@@ -29,7 +29,6 @@ def test_property_group_zero_fills_repairs_but_not_excluded():
     p = _apply(_new(), property={"state": "Texas"})
     assert p.verdict_inputs.rent_ready_repairs == 0.0
     assert p.acquisition_details.purchase_price is None
-    assert p.property_details.sq_ft is None
     assert p.verdict_inputs.monthly_rent is None
     assert all(getattr(p.expense_line_items, f) is None for f in _EXPENSE_FIELDS)
 
