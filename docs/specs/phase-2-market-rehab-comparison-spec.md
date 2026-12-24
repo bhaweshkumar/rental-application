@@ -259,3 +259,53 @@ definition were owner-confirmed on 2026-12-24.
 
 **Open questions:** none. The owner confirmed D-A1-5, the cash total capital
 needed definition, and archived evaluations in comparison on 2026-12-24.
+
+## Amendment A2 (2026-12-24): scoped zero defaults and polish
+
+Owner request 2026-12-24: blank optional inputs should default to 0. The owner
+chose the scoped option: only optional dollar and percent fields default to 0;
+price, square footage and ARV stay unknown until entered. This narrows
+decision D-A1-1 ("unconfirmed until saved") for the fields listed in REQ-011
+only. Every other field keeps D-A1-1.
+
+### Requirements
+
+- REQ-011 (scoped zero): when a save touches a group, each optional dollar field
+  in that group that is still unset is stored as an explicit 0.
+  - Expenses group, itemized mode: all seven itemized fields (taxes, insurance,
+    HOA, management, maintenance reserve, owner-paid utilities, other).
+  - Property group: `rent_ready_repairs`.
+  - Income group: `monthly_other_income` (already 0 by default; stays 0).
+  - Never zero-filled: purchase price, square footage, ARV, rent, financing
+    figures (interest rate, term, closing costs, loan values), and every
+    value-add field.
+  - A zero-filled value is a real saved value: it counts as known, shows as 0 in
+    the form, and can be edited later. A user who never opens the group is not
+    affected.
+- REQ-012 (property defaults unconfirmed, new evaluations only): for an
+  evaluation created after this amendment, `sq_ft`, `year_built` and
+  `market_phase` count as missing until a save sets them explicitly. Existing
+  evaluations keep current completeness and revisions (no legacy change).
+- REQ-013 (compare hardening): a saved evaluation that cannot be read returns an
+  Unknown row (no metrics, no rank), never a 500. Compare no longer imports a
+  private constant.
+- REQ-014 (read safety): read-only calls never create the local user row.
+- REQ-015 (docs and tests): fix stale plan index lines; make the
+  `test_failed_start_reports_log_and_removes_pid` root test independent of port
+  5173.
+
+### Amendment A2 constraints
+
+- No schema migration. No formula, benchmark or verdict change. `ENGINE_VERSION`
+  stays `2026.12.4` because no calculation output changes for existing inputs.
+- Snapshots and legacy evaluations reopen unchanged.
+
+### Amendment A2 testing
+
+Zero-fill per group and per excluded field; explicit values never overwritten;
+legacy evaluation completeness unchanged; new evaluation property-default
+missing rules; malformed saved evaluation in Compare; read call does not create
+a user; root test passes with :5173 occupied.
+
+**Confidence:** Medium-high. The risk is REQ-012's marker for new evaluations.
+**Open questions:** none; owner chose scoped zero on 2026-12-24.

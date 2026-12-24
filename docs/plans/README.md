@@ -3,9 +3,9 @@
 ## Current direction
 
 - [Vue redesign slice 1](2026-12-21-vue-redesign-slice-1.md): approved plan for
-  the slice 1 specification; Tasks 1-15 implemented, uncommitted.
+  the slice 1 specification; Tasks 1-15 implemented and merged.
 - [Vue redesign slice 2](2026-12-22-vue-redesign-slice-2.md): approved 2026-12-22;
-  implementation not started.
+  implemented and merged.
 - [Phase 1 completion](2026-12-24-phase-1-completion.md): implemented on
   `agents/vue-redesign`, pending acceptance (e2e not yet run); closes the FR-01 to
   FR-06 gaps in the north-star spec.
