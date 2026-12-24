@@ -121,3 +121,53 @@ validation messages. No external data or network call is required.
 - DCF present-value and NPV examples.
 - Run `pytest tests/`.
 - Run `cd backend && pytest tests/` only if persistence/API contracts change.
+
+## Amendment A1 (2026-12-24): Vue and API delivery
+
+The original specification and its calculation layer (`proforma_service.py`,
+`dcf_service.py`) predate the Vue redesign and the FastAPI evaluation API. This
+amendment delivers the same calculations through the API and the Vue Analysis
+step. Formulas, defaults, and requirements REQ-001 to REQ-005 are unchanged.
+Owner decisions on 2026-12-24: the projection lives in the Analysis step;
+inputs are saved per evaluation; no selling costs are added.
+
+### Decisions
+
+| ID | Decision | Alternatives rejected |
+| --- | --- | --- |
+| D-A1-1 | A "Projection" section in the Analysis step, below the results. No new wizard step; completeness, step order, and the decision gate are unchanged. | New optional step; separate page |
+| D-A1-2 | Five inputs are saved per evaluation under `inputs.projection`: `holding_period_years`, `rent_growth_pct`, `expense_growth_pct`, `discount_rate_pct`, `exit_cap_rate_pct`. They are stored in the existing evaluation JSON, so there is no migration. | Page-only controls |
+| D-A1-2a | Defaults (5 years, 3% rent growth, 2% expense growth, 5% discount rate, 5% exit cap) are shown as suggestions. The projection is computed with them and labeled "default assumptions" until the user saves each value. Unsaved defaults are never reported as user-entered. | Hide the projection until all five are saved |
+| D-A1-3 | No selling costs. The page states that none are included. | Optional selling-cost percentage |
+| D-A1-4 | Results gain `results.projection`. Snapshots gain an additive `projection` key; `schema_version` stays 2. `ENGINE_VERSION` becomes `2026.12.5`. | Snapshot version bump |
+
+### Requirements
+
+- REQ-006 (inputs): `PATCH` accepts a `projection` group. Holding period is an
+  integer 1 to 10; growth rates are at least -100 and at most 100; discount rate
+  is 0 to 100; exit cap rate is greater than 0 and at most 100. Explicit null
+  removes a saved value and reverts it to the default suggestion.
+- REQ-007 (results): `results.projection` carries `status`
+  (`available`, `unavailable`, `invalid`), the assumptions used with a
+  `source` of `saved` or `default` per value, the annual rows (GPR, vacancy loss,
+  EGI, OpEx, NOI, debt service, CFBT, present value), and the DCF figures
+  (terminal sale value, outstanding loan principal, terminal proceeds, NPV, IRR
+  percent) plus `reasons` for every unavailable value. Unknown inputs are null,
+  never 0. Cash purchases have no debt service and no loan payoff.
+- REQ-008 (snapshot): a saved snapshot records the projection block and its
+  saved inputs. Existing snapshots reopen unchanged.
+- REQ-009 (Vue): the Analysis step shows the five inputs with their default
+  suggestion and source, the annual table, and the NPV, IRR, terminal value, and
+  loan payoff figures. Unavailable and invalid states show their reasons, never
+  0 or 0%. Copy states that figures are estimates with no selling costs.
+- REQ-010 (non-regression): existing proforma and DCF tests pass unchanged;
+  verdict, criteria, benchmarks, and completeness do not change.
+
+### Amendment A1 constraints
+
+- No migration; Alembic head stays `0001_initial_schema`.
+- Projection results never gate completeness or the decision.
+- Estimates only: not guarantees or advice.
+
+**Confidence:** High for formulas (already implemented and tested); Medium for
+the Vue presentation. **Open questions:** none.
