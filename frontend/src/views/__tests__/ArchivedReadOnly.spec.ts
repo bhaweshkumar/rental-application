@@ -73,6 +73,16 @@ describe('archived evaluation is read-only', () => {
     expect(w.text()).toContain('Next: Analysis')
   })
 
+  it('archived preset-mismatch note button is disabled and sends nothing', async () => {
+    get.mockResolvedValue({ ...detail(true), inputs: { value_add: { rehab_level: 'Heavy', rehab_rate_per_sqft: 20 } } })
+    const w = await mountAt('/evaluations/e1/value_add')
+    const btn = w.get('[data-testid=use-preset-rate]')
+    expect((btn.element as HTMLButtonElement).matches(':disabled')).toBe(true)
+    await btn.trigger('click')
+    await useEvaluationStore().flush()
+    expect(update).not.toHaveBeenCalled()
+  })
+
   it('an unarchived evaluation shows no banner and enabled inputs', async () => {
     get.mockResolvedValue(detail(false))
     const w = await mountAt('/evaluations/e1/income')

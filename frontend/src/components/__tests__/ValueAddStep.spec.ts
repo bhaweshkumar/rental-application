@@ -111,6 +111,11 @@ describe('ValueAddStep', () => {
       expect(sent()).toEqual([{ value_add: { rehab_rate_per_sqft: 65 } }])
       expect(note(w).exists()).toBe(false)
     })
+    it('no note when rate equals the level preset (Light/20, Medium/37.5); Medium with 20 shows it', async () => {
+      expect((await mountStep({ value_add: { rehab_level: 'Light', rehab_rate_per_sqft: 20 } })).w.find('[data-testid=rate-mismatch]').exists()).toBe(false)
+      expect((await mountStep({ value_add: { rehab_level: 'Medium', rehab_rate_per_sqft: 37.5 } })).w.find('[data-testid=rate-mismatch]').exists()).toBe(false)
+      expect((await mountStep({ value_add: { rehab_level: 'Medium', rehab_rate_per_sqft: 20 } })).w.find('[data-testid=rate-mismatch]').exists()).toBe(true)
+    })
     it('no note when level or rate unknown', async () => {
       expect((await mountStep({ value_add: { rehab_rate_per_sqft: 20 } })).w.find('[data-testid=rate-mismatch]').exists()).toBe(false)
       expect((await mountStep({ value_add: { rehab_level: 'Heavy', rehab_rate_per_sqft: null } })).w.find('[data-testid=rate-mismatch]').exists()).toBe(false)
