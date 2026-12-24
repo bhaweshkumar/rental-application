@@ -155,8 +155,11 @@ def test_invalid_pid_file_is_rejected_without_signalling(launcher):
 def test_failed_start_reports_log_and_removes_pid(launcher):
     module, root = launcher
     _write_fake_npm(root, "raise SystemExit('deliberate startup failure')\n")
+    with socket.socket() as probe:  # a free port, so an owner's server on 5173 cannot change the outcome
+        probe.bind(("127.0.0.1", 0))
+        free_port = probe.getsockname()[1]
     with pytest.raises(RuntimeError, match="frontend.log"):
-        module.start("frontend", 5173)
+        module.start("frontend", free_port)
     assert "deliberate startup failure" in (root / ".run/frontend.log").read_text()
     assert not (root / ".run/frontend.pid").exists()
 
