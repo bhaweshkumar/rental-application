@@ -7,7 +7,12 @@ import { useEvaluationStore } from '@/stores/evaluation'
 
 const store = useEvaluationStore()
 const [mode, ltv, down, rate, term, closing] = FIELDS.financing
-const byLtv = computed(() => ((store.draft.financing as { mode?: string } | undefined)?.mode ?? 'LTV %') !== 'Down Payment $')
+const fin = computed(() => (store.draft.financing ?? {}) as { mode?: string; purchase_mode?: string })
+const purchaseMode = computed(() => fin.value.purchase_mode ?? '')
+const byLtv = computed(() => (fin.value.mode ?? 'LTV %') !== 'Down Payment $')
+const OPTIONS = [{ value: 'cash', label: 'Cash' }, { value: 'financed', label: 'Financed' }]
+// Switching to cash only hides loan fields; their stored values are kept.
+const choose = (v: string) => store.setInput('financing', 'purchase_mode', v)
 </script>
 
 <template>
@@ -16,11 +21,28 @@ const byLtv = computed(() => ((store.draft.financing as { mode?: string } | unde
       Conventional mortgage financing only. Financing availability depends on the property and the borrower;
       this tool does not check eligibility.
     </p>
-    <FieldInput :field="mode!" />
-    <FieldInput v-if="byLtv" :field="ltv!" />
-    <FieldInput v-else :field="down!" />
-    <FieldInput :field="rate!" />
-    <FieldInput :field="term!" />
-    <FieldInput :field="closing!" />
+    <fieldset class="mode">
+      <legend>How will you buy this property?</legend>
+      <label v-for="o in OPTIONS" :key="o.value" class="radio">
+        <input type="radio" name="purchase_mode" :value="o.value" :checked="purchaseMode === o.value" @change="choose(o.value)" />
+        {{ o.label }}
+      </label>
+      <small v-if="!purchaseMode" class="hint">Required. Choose cash or financed.</small>
+    </fieldset>
+    <template v-if="purchaseMode === 'financed'">
+      <FieldInput :field="mode!" />
+      <FieldInput v-if="byLtv" :field="ltv!" />
+      <FieldInput v-else :field="down!" />
+      <FieldInput :field="rate!" />
+      <FieldInput :field="term!" />
+    </template>
+    <FieldInput v-if="purchaseMode" :field="closing!" />
   </section>
 </template>
+
+<style scoped>
+.mode { border: 0; padding: 0; margin: 0 0 1rem; }
+legend { font-weight: 600; }
+.radio { display: block; margin: 0.25rem 0; }
+.hint { color: #475569; }
+</style>

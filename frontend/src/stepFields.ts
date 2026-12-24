@@ -16,7 +16,7 @@ export const US_STATES = [
 ] as const
 export const FINANCING_MODES = ['LTV %', 'Down Payment $'] as const
 
-export type Unit = 'usd' | 'pct' | 'years' | 'sqft' | 'year'
+export type Unit = 'usd' | 'pct' | 'years' | 'sqft' | 'year' | 'units'
 export interface FieldDef {
   group: string | null // null = top-level key of inputs
   key: string
@@ -30,6 +30,7 @@ export interface FieldDef {
   maxLength?: number
   options?: readonly string[]
   clearable?: boolean // backend accepts an explicit null for this field
+  suggested?: number // domain default shown as a suggestion; never sent until the user confirms it
 }
 
 const money = (group: string | null, key: string, label: string, period?: string, clearable = false): FieldDef => ({
@@ -46,6 +47,7 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
     { group: 'property', key: 'state', label: 'State', kind: 'select', options: US_STATES },
     { group: 'property', key: 'sq_ft', label: 'Square feet', kind: 'number', unit: 'sqft', min: 0, max: () => 10_000_000, integer: true },
     { group: 'property', key: 'year_built', label: 'Year built', kind: 'number', unit: 'year', min: 1800, max: nextYear, integer: true },
+    { group: 'property', key: 'unit_count', label: 'Unit count (optional)', kind: 'number', min: 1, max: () => 10_000, integer: true, unit: 'units' },
     money(null, 'purchase_price', 'Purchase price', undefined, true),
     money(null, 'rent_ready_repairs', 'Rent-ready repairs', 'one time', true),
   ],
@@ -55,6 +57,7 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
     pct('income', 'vacancy_pct', 'Vacancy'),
   ],
   expenses: [
+    money('expenses', 'total_amount', 'Total operating expenses', undefined, false),
     money('expenses', 'annual_property_taxes', 'Property taxes', 'per year'),
     money('expenses', 'annual_insurance', 'Insurance', 'per year'),
     money('expenses', 'monthly_hoa', 'HOA dues', 'per month'),
@@ -67,14 +70,29 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
     { group: 'financing', key: 'mode', label: 'Down payment entry', kind: 'select', options: FINANCING_MODES },
     pct('financing', 'ltv_pct', 'Loan-to-value (LTV)', true, 1),
     money('financing', 'down_payment', 'Down payment'),
-    pct('financing', 'interest_rate_pct', 'Interest rate'),
-    { group: 'financing', key: 'term_years', label: 'Loan term', kind: 'number', unit: 'years', min: 1, max: () => 100, integer: true },
-    pct('financing', 'closing_costs_pct', 'Closing costs', true),
+    { ...pct('financing', 'interest_rate_pct', 'Interest rate'), suggested: 7.5 },
+    { group: 'financing', key: 'term_years', label: 'Loan term', kind: 'number', unit: 'years', min: 1, max: () => 100, integer: true, suggested: 30 },
+    { ...pct('financing', 'closing_costs_pct', 'Closing costs', true), suggested: 3 },
   ],
 }
 
+// Labels for server-reported missing-field names that have no input of their own (engine names, spec FR-01 to FR-04).
+export const MISSING_LABELS: Record<string, string> = {
+  purchase_mode: 'Cash or financed',
+  interest_rate_pct: 'Interest rate',
+  annual_interest_rate_pct: 'Interest rate',
+  term_years: 'Loan term',
+  closing_costs: 'Closing costs',
+  closing_costs_pct: 'Closing costs',
+  expense_mode: 'Expense method',
+  expense_items: 'Itemized expenses',
+  monthly_expenses: 'Monthly total expenses',
+  annual_expenses: 'Annual total expenses',
+  total_amount: 'Total operating expenses',
+}
+
 const nf = new Intl.NumberFormat('en-US')
-const UNIT_TEXT: Record<Unit, string> = { usd: 'US dollars', pct: 'percent', years: 'years', sqft: 'square feet', year: 'four-digit year' }
+const UNIT_TEXT: Record<Unit, string> = { usd: 'US dollars', pct: 'percent', years: 'years', sqft: 'square feet', year: 'four-digit year', units: 'whole units' }
 const num = (f: FieldDef, n: number) => (f.unit === 'year' ? String(n) : nf.format(n))
 
 export function helpText(f: FieldDef): string {

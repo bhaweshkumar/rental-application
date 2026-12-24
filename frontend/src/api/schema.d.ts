@@ -332,7 +332,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Evaluations */
+        /**
+         * List Evaluations
+         * @description List evaluations; `archived` selects the archived (true) or active (false, default) set.
+         *
+         *     `counts` always describes the returned set: total items and how many are incomplete.
+         */
         get: operations["list_evaluations_api_v1_evaluations_get"];
         put?: never;
         /** Create Evaluation */
@@ -406,6 +411,23 @@ export interface paths {
         get: operations["get_analysis_api_v1_evaluations__evaluation_id__analyses__snapshot_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/{evaluation_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Evaluation */
+        post: operations["archive_evaluation_api_v1_evaluations__evaluation_id__archive_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -500,6 +522,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/{evaluation_id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unarchive Evaluation */
+        post: operations["unarchive_evaluation_api_v1_evaluations__evaluation_id__unarchive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/crm-deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Crm Deals */
+        post: operations["import_crm_deals_api_v1_imports_crm_deals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -565,6 +621,14 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** Body_import_crm_deals_api_v1_imports_crm_deals_post */
+        Body_import_crm_deals_api_v1_imports_crm_deals_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** Body_login_api_v1_auth_login_post */
         Body_login_api_v1_auth_login_post: {
             /** Client Id */
@@ -582,6 +646,16 @@ export interface components {
             scope: string;
             /** Username */
             username: string;
+        };
+        /**
+         * CriteriaInputs
+         * @description Investor benchmarks. Explicit 0 is valid; explicit null reverts to the default.
+         */
+        CriteriaInputs: {
+            /** Dscr Target */
+            dscr_target?: number | null;
+            /** Monthly Cash Flow Target */
+            monthly_cash_flow_target?: number | null;
         };
         /** DealCreate */
         DealCreate: {
@@ -694,6 +768,7 @@ export interface components {
          *     rent_ready_repairs accept an explicit null to clear the value.
          */
         EvaluationInputs: {
+            criteria?: components["schemas"]["CriteriaInputs"] | null;
             expenses?: components["schemas"]["ExpenseInputs"] | null;
             financing?: components["schemas"]["FinancingInputs"] | null;
             income?: components["schemas"]["IncomeInputs"] | null;
@@ -717,6 +792,8 @@ export interface components {
             annual_insurance?: number | null;
             /** Annual Property Taxes */
             annual_property_taxes?: number | null;
+            /** Mode */
+            mode?: ("itemized" | "monthly_total" | "annual_total") | null;
             /** Monthly Hoa */
             monthly_hoa?: number | null;
             /** Monthly Maintenance Reserve */
@@ -727,6 +804,8 @@ export interface components {
             monthly_owner_paid_utilities?: number | null;
             /** Monthly Property Management */
             monthly_property_management?: number | null;
+            /** Total Amount */
+            total_amount?: number | null;
         };
         /** FinancingInputs */
         FinancingInputs: {
@@ -740,6 +819,8 @@ export interface components {
             ltv_pct?: number | null;
             /** Mode */
             mode?: ("LTV %" | "Down Payment $") | null;
+            /** Purchase Mode */
+            purchase_mode?: ("cash" | "financed") | null;
             /** Term Years */
             term_years?: number | null;
         };
@@ -771,6 +852,8 @@ export interface components {
             sq_ft?: number | null;
             /** State */
             state?: string | null;
+            /** Unit Count */
+            unit_count?: number | null;
             /** Year Built */
             year_built?: number | null;
         };
@@ -1586,7 +1669,9 @@ export interface operations {
     };
     list_evaluations_api_v1_evaluations_get: {
         parameters: {
-            query?: never;
+            query?: {
+                archived?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1602,6 +1687,15 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1818,6 +1912,39 @@ export interface operations {
             };
         };
     };
+    archive_evaluation_api_v1_evaluations__evaluation_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     decision_readiness_api_v1_evaluations__evaluation_id__decision_readiness_get: {
         parameters: {
             query?: never;
@@ -1968,6 +2095,74 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unarchive_evaluation_api_v1_evaluations__evaluation_id__unarchive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_crm_deals_api_v1_imports_crm_deals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_crm_deals_api_v1_imports_crm_deals_post"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

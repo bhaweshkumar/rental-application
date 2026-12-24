@@ -3,7 +3,7 @@ import { computed, onMounted } from 'vue'
 
 import MetricCard from '@/components/MetricCard.vue'
 import { assessmentLabel, formatCurrency, formatPercent, formatRatio } from '@/format'
-import { FIELDS } from '@/stepFields'
+import { FIELDS, MISSING_LABELS } from '@/stepFields'
 import { STEP_LABELS, type Step } from '@/steps'
 import { useAnalysisStore } from '@/stores/analysis'
 import { useEvaluationStore } from '@/stores/evaluation'
@@ -52,7 +52,7 @@ const verdictText = computed(() => assessmentLabel(verdict.value?.status))
 const engine = computed(() => r.value.engine_version as string | undefined)
 
 const FIELD_LABEL = new Map(Object.values(FIELDS).flat().map((f) => [f.key, f.label]))
-const humanize = (k: string) => FIELD_LABEL.get(k) ?? k.replace(/_/g, ' ')
+const humanize = (k: string) => MISSING_LABELS[k] ?? FIELD_LABEL.get(k) ?? k.replace(/_/g, ' ')
 
 const updating = computed(() => store.status === 'dirty' || store.status === 'saving')
 const unsaved = computed(() => store.status === 'failed' || store.status === 'conflict')

@@ -2,7 +2,7 @@
 import { computed, onMounted } from 'vue'
 
 import { assessmentLabel, DECISION_LABELS, formatTimestamp, WARNING_LABELS } from '@/format'
-import { FIELDS } from '@/stepFields'
+import { FIELDS, MISSING_LABELS } from '@/stepFields'
 import { STEP_LABELS, type Step } from '@/steps'
 import { useDecisionStore, NOTES_MAX, type DecisionType } from '@/stores/decision'
 import { useEvaluationStore } from '@/stores/evaluation'
@@ -11,7 +11,7 @@ const evaluation = useEvaluationStore()
 const decision = useDecisionStore()
 const TYPES: DecisionType[] = ['pursue', 'pass', 'investigate_further']
 const FIELD_LABEL = new Map(Object.values(FIELDS).flat().map((f) => [f.key, f.label]))
-const humanize = (k: string) => FIELD_LABEL.get(k) ?? k.replace(/_/g, ' ')
+const humanize = (k: string) => MISSING_LABELS[k] ?? FIELD_LABEL.get(k) ?? k.replace(/_/g, ' ')
 
 const readiness = computed(() => decision.readiness)
 const missingSteps = computed(() =>

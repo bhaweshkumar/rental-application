@@ -25,8 +25,9 @@ const detail = (over: Partial<EvaluationDetail> = {}): EvaluationDetail => ({
   inputs: {
     property: { address: '1 Oak St', asset_type: 'Condo', state: 'Texas', sq_ft: 900, year_built: 1990 },
     purchase_price: 250000,
+    expenses: { mode: 'itemized' },
     income: { monthly_rent: 2000, vacancy_pct: 5, vacancy_is_override: false },
-    financing: { mode: 'LTV %', ltv_pct: 80, interest_rate_pct: 6, term_years: 30, closing_costs_pct: 3 },
+    financing: { purchase_mode: 'financed', mode: 'LTV %', ltv_pct: 80, interest_rate_pct: 6, term_years: 30, closing_costs_pct: 3 },
   },
   results: {},
   ...over,
@@ -155,7 +156,7 @@ describe('EvaluationStepView', () => {
 
   it('expenses lists every Appendix A line with period in help text', async () => {
     const { w } = await mountAt('/evaluations/e1/expenses')
-    expect(w.findAll('input')).toHaveLength(7)
+    expect(w.findAll('input:not([type=radio])')).toHaveLength(7)
     expect(w.get('#f-expenses-annual_insurance-help').text()).toContain('per year')
     expect(w.get('#f-expenses-monthly_hoa-help').text()).toContain('per month')
   })

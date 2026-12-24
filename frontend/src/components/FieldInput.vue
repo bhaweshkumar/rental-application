@@ -57,6 +57,17 @@ function onInput() {
   commit(f.kind === 'number' ? parseNumber(text.value) : f.kind === 'text' ? text.value.trim() : text.value)
 }
 
+const suggestion = computed(() => {
+  const n = props.field.suggested
+  if (n === undefined) return ''
+  return `${n}${props.field.unit === 'pct' ? '%' : ` ${props.field.unit}`}`
+})
+const confirmed = computed(() => props.field.suggested !== undefined && stored.value !== null)
+function useSuggested() {
+  text.value = String(props.field.suggested)
+  commit(props.field.suggested)
+}
+
 function onBlur() {
   localError.value = check()
   if (store.status === 'dirty') void store.flush()
@@ -91,6 +102,11 @@ function onBlur() {
       @blur="onBlur"
     />
     <small v-if="help" :id="`${id}-help`" class="field-help">{{ help }}</small>
+    <small v-if="suggestion && !confirmed" class="field-help">
+      Suggested: {{ suggestion }} (not yet confirmed)
+      <button type="button" :data-testid="`use-suggested-${field.key}`" @click="useSuggested">Use suggested value</button>
+    </small>
+    <small v-else-if="confirmed" class="field-help">Confirmed</small>
     <small v-if="error" :id="`${id}-err`" class="field-error">{{ error }}</small>
   </div>
 </template>
