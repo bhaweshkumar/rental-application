@@ -840,6 +840,7 @@ export interface components {
             expenses?: components["schemas"]["ExpenseInputs"] | null;
             financing?: components["schemas"]["FinancingInputs"] | null;
             income?: components["schemas"]["IncomeInputs"] | null;
+            projection?: components["schemas"]["ProjectionInputs"] | null;
             property?: components["schemas"]["PropertyInputs"] | null;
             /** Purchase Price */
             purchase_price?: number | null;
@@ -908,6 +909,22 @@ export interface components {
             vacancy_is_override?: boolean | null;
             /** Vacancy Pct */
             vacancy_pct?: number | null;
+        };
+        /**
+         * ProjectionInputs
+         * @description Proforma/DCF assumptions. Only sent values are stored; explicit null reverts to the default.
+         */
+        ProjectionInputs: {
+            /** Discount Rate Pct */
+            discount_rate_pct?: number | null;
+            /** Exit Cap Rate Pct */
+            exit_cap_rate_pct?: number | null;
+            /** Expense Growth Pct */
+            expense_growth_pct?: number | null;
+            /** Holding Period Years */
+            holding_period_years?: number | null;
+            /** Rent Growth Pct */
+            rent_growth_pct?: number | null;
         };
         /** PropertyInputs */
         PropertyInputs: {

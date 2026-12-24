@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 
 import CriteriaPanel from '@/components/CriteriaPanel.vue'
 import RiskLabel from '@/components/RiskLabel.vue'
+import ProjectionSection from '@/components/steps/ProjectionSection.vue'
 import MetricCard from '@/components/MetricCard.vue'
 import { assessmentLabel, formatCurrency, formatPercent, formatRatio } from '@/format'
 import { FIELDS, MISSING_LABELS } from '@/stepFields'
@@ -149,6 +150,8 @@ onMounted(() => {
         ({{ market.vacancy_is_override ? 'Your override' : `Default for ${market.market_phase ?? 'the selected phase'}` }}).
       </p>
     </section>
+
+    <ProjectionSection />
 
     <p class="disclaimer" data-testid="disclaimer">
       Outputs are estimates for decision support. They are not guaranteed returns and are not legal, tax, or investment advice.

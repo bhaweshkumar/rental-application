@@ -85,6 +85,18 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
   ],
 }
 
+// Phase 3 projection inputs (spec A1 REQ-006). Defaults are suggestions only; never sent until the user confirms.
+// Exit cap rate must be > 0; 0.01 is the smallest value the form accepts (the API accepts any value above 0).
+const proj = (key: string, label: string, suggested: number, f: Partial<FieldDef> = {}): FieldDef =>
+  ({ ...pct('projection', key, label), suggested, clearable: true, ...f })
+export const PROJECTION_FIELDS: FieldDef[] = [
+  proj('holding_period_years', 'Holding period', 5, { unit: 'years', min: 1, max: () => 10, integer: true }),
+  proj('rent_growth_pct', 'Annual rent growth', 3),
+  proj('expense_growth_pct', 'Annual expense growth', 2),
+  proj('discount_rate_pct', 'Discount rate', 5),
+  proj('exit_cap_rate_pct', 'Exit cap rate', 5, { min: 0.01 }),
+]
+
 export const REHAB_LEVELS = ['None', 'Light', 'Medium', 'Heavy'] as const
 // Suggested rehab rates in USD per sq ft; never saved until the user confirms.
 export const REHAB_PRESETS: Record<(typeof REHAB_LEVELS)[number], number> = { None: 0, Light: 20, Medium: 37.5, Heavy: 65 }

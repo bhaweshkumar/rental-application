@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import PrimeVue from 'primevue/config'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -59,7 +60,7 @@ async function mountWith(results: Record<string, unknown>, prep?: (s: ReturnType
   const store = useEvaluationStore()
   store.load(detail(results))
   prep?.(store)
-  const w = mount(AnalysisStep, { global: { plugins: [router] } })
+  const w = mount(AnalysisStep, { global: { plugins: [PrimeVue, router] } })
   await flushPromises()
   return { w, store }
 }
@@ -143,5 +144,18 @@ describe('AnalysisStep', () => {
     expect(w.get('[data-testid="unsaved"]').text()).toContain('Calculation failed.')
     expect(w.get('[data-testid="unsaved"]').text()).toContain('out of date')
     expect(val(w, 'noi')).toBe('$19,536.00')
+  })
+})
+
+describe('AnalysisStep projection', () => {
+  it('still renders without a projection block (older saved results)', async () => {
+    const { w } = await mountWith(FILLED_RESULTS)
+    expect(w.find('[data-testid="projection"]').exists()).toBe(false)
+    expect(val(w, 'noi')).toBe('$19,536.00')
+  })
+
+  it('renders the projection section when present', async () => {
+    const { w } = await mountWith({ ...FILLED_RESULTS, projection: { status: 'unavailable', reasons: ['gross rent is unknown'], assumptions: {}, years: [], terminal_sale_value: null, outstanding_loan_principal: null, terminal_proceeds: null, net_present_value: null, irr_pct: null } })
+    expect(w.get('[data-testid="projection"]').text()).toContain('gross rent is unknown')
   })
 })
