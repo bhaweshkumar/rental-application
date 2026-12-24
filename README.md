@@ -174,6 +174,10 @@ API docs: `http://localhost:8000/docs`.
 
 ---
 
+### CRM import source files
+
+Imported CRM JSON source files are stored in `imports_dir` (default `./imports`, relative to the backend's working directory). They contain real financial data, are git-ignored, and the directory is configurable through the `IMPORTS_DIR` setting.
+
 ## Running Tests
 
 Run calculation-package tests:

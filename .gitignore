@@ -39,3 +39,7 @@ frontend/node_modules
 frontend/dist
 frontend/test-results
 frontend/playwright-report
+
+# Preserved CRM import source files (real financial data)
+imports/
+backend/imports/
