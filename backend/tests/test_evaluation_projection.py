@@ -62,20 +62,12 @@ def test_unknown_rent_is_unavailable_not_zero(client, h):
 
 @pytest.mark.parametrize("bad", [
     {"holding_period_years": 0}, {"holding_period_years": 11}, {"holding_period_years": 2.5},
-    {"rent_growth_pct": 101}, {"expense_growth_pct": -101}, {"discount_rate_pct": -1},
+    {"rent_growth_pct": 101}, {"expense_growth_pct": -1}, {"rent_growth_pct": -2}, {"discount_rate_pct": -1},
     {"discount_rate_pct": 101}, {"exit_cap_rate_pct": 0}, {"exit_cap_rate_pct": 101}, {"bogus": 1},
 ])
 def test_invalid_values_422(client, h, bad):
     eid, rev = _filled(client, h)
     assert _put(client, h, eid, rev, {"projection": bad}).status_code == 422
-
-
-def test_negative_growth_passes_schema_but_service_rejects_as_invalid(client, h):
-    eid, rev = _filled(client, h)
-    r = _put(client, h, eid, rev, {"projection": {"rent_growth_pct": -2}})
-    p = r.json()["data"]["results"]["projection"]
-    assert r.status_code == 200 and p["status"] == "invalid" and "rent_growth_pct" in p["reasons"][0]
-    assert p["years"] == []
 
 
 def test_corrupt_saved_value_does_not_500(client, h):

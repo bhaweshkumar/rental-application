@@ -144,7 +144,7 @@ inputs are saved per evaluation; no selling costs are added.
 ### Requirements
 
 - REQ-006 (inputs): `PATCH` accepts a `projection` group. Holding period is an
-  integer 1 to 10; growth rates are at least -100 and at most 100; discount rate
+  integer 1 to 10; growth rates are 0 to 100 (negative growth is rejected, per REQ-001); discount rate
   is 0 to 100; exit cap rate is greater than 0 and at most 100. Explicit null
   removes a saved value and reverts it to the default suggestion.
 - REQ-007 (results): `results.projection` carries `status`
