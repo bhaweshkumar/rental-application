@@ -78,8 +78,15 @@ describe('RefinanceSection', () => {
   })
 
   it('cash purchase payoff is explicit, not Unavailable', async () => {
-    const w = await mountWith(RefinanceSection, { refinance: refi({ original_loan_payoff: 0 }) })
+    const w = await mountWith(RefinanceSection, { refinance: refi({ original_loan_payoff: 0, purchase_mode: 'cash' }) })
     expect(t(w, 'refi-payoff')).toBe('No loan to pay off')
+  })
+
+  it('financed zero payoff reads Paid off; unknown mode shows the amount', async () => {
+    const w = await mountWith(RefinanceSection, { refinance: refi({ original_loan_payoff: 0, purchase_mode: 'financed' }) })
+    expect(t(w, 'refi-payoff')).toBe('Paid off')
+    const u = await mountWith(RefinanceSection, { refinance: refi({ original_loan_payoff: 0, purchase_mode: null }) })
+    expect(t(u, 'refi-payoff')).toBe('$0.00')
   })
 
   it('renders nothing without the block', async () => {

@@ -11,6 +11,7 @@ interface Refinance {
   reasons: string[]
   new_loan_amount: number | null
   original_loan_payoff: number | null
+  purchase_mode?: 'cash' | 'financed' | null
   closing_costs: number | null
   cash_pulled_out: number | null
   capital_remaining: number | null
@@ -31,7 +32,11 @@ const remaining = computed(() => {
   if (n === null || n === undefined) return 'Unavailable'
   return n <= 0 ? 'No capital remaining' : money(n)
 })
-const payoff = computed(() => (r.value?.original_loan_payoff === 0 ? 'No loan to pay off' : money(r.value?.original_loan_payoff)))
+const payoff = computed(() => {
+  if (r.value?.original_loan_payoff !== 0) return money(r.value?.original_loan_payoff)
+  if (r.value.purchase_mode === 'cash') return 'No loan to pay off'
+  return r.value.purchase_mode === 'financed' ? 'Paid off' : '$0.00'
+})
 </script>
 
 <template>

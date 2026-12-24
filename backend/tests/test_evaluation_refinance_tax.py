@@ -243,3 +243,16 @@ def test_snapshot_blocks_are_deterministic(client, h):
     a = _save(client, h, eid, rev).json()["data"]["payload"]["results"]
     b = _save(client, h, eid, rev).json()["data"]["payload"]["results"]
     assert a["refinance"] == b["refinance"] and a["depreciation"] == b["depreciation"]
+
+
+def test_purchase_mode_in_refinance_block(client, h):
+    eid, rev = _filled(client, h)
+    d = _res(client, h, eid, rev, value_add=VA, refinance=REFI | {"stabilization_months": 12})
+    r = d["results"]["refinance"]
+    assert r["purchase_mode"] == "financed"
+    d = _res(client, h, eid, d["revision"], financing={"term_years": 1})
+    r = d["results"]["refinance"]
+    assert r["purchase_mode"] == "financed" and r["original_loan_payoff"] == 0
+    d = _res(client, h, eid, d["revision"], financing={"purchase_mode": "cash"})
+    assert d["results"]["refinance"]["purchase_mode"] == "cash"
+    assert _get(client, h, _create(client, h)["id"])["results"]["refinance"]["purchase_mode"] is None

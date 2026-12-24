@@ -125,6 +125,7 @@ def build_refinance_block(deal) -> dict:
     months = saved.get("stabilization_months")
     block = {
         "status": "unavailable", "new_loan_amount": None, "original_loan_payoff": None,
+        "purchase_mode": mode if (mode := deal.other_details.get("wizard_purchase_mode")) in ("cash", "financed") else None,
         "closing_costs": saved.get("closing_costs"), "cash_pulled_out": None, "capital_remaining": None,
         "capital_remaining_status": None, "states": {}, "cash_floored": False,
         "cash_floored_explanation": None, "reasons": [],
