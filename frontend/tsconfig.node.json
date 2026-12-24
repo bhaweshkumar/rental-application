@@ -3,6 +3,7 @@
   "extends": "@tsconfig/node26/tsconfig.json",
   "include": [
     "vite.config.*",
+    "vite.credential.*",
     "vitest.config.*",
     "cypress.config.*",
     "playwright.config.*",

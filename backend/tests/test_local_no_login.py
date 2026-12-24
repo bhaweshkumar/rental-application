@@ -1,4 +1,6 @@
 """Local mode without login (ADR-4): flag on, off, and refused in hosted mode."""
+import os
+
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -59,3 +61,42 @@ def test_flag_defaults_to_off():
 def test_settings_refuse_no_login_in_hosted_mode():
     with pytest.raises(ValidationError, match="local_auth_disabled"):
         Settings(deployment_mode="hosted", local_auth_disabled=True)
+
+
+def _credential_settings(tmp_path, mode=0o600, secret="s3cret"):
+    path = tmp_path / "cred"
+    path.write_text(secret)
+    os.chmod(path, mode)
+    return Settings(
+        deployment_mode="local", local_auth_disabled=False, local_credential_path=str(path)
+    )
+
+
+def test_missing_credential_header_rejected_even_without_origin(tmp_path):
+    with pytest.raises(HTTPException) as exc:
+        validate_local_request(_request(), _credential_settings(tmp_path))
+    assert exc.value.status_code == 401
+
+
+def test_wrong_credential_rejected(tmp_path):
+    with pytest.raises(HTTPException) as exc:
+        validate_local_request(
+            _request({"X-Rental-Local-Credential": "nope"}), _credential_settings(tmp_path)
+        )
+    assert exc.value.status_code == 401
+
+
+def test_correct_credential_accepted(tmp_path):
+    validate_local_request(
+        _request({"X-Rental-Local-Credential": "s3cret"}), _credential_settings(tmp_path)
+    )
+
+
+def test_unsafe_permissions_rejected(tmp_path):
+    with pytest.raises(HTTPException) as exc:
+        validate_local_request(
+            _request({"X-Rental-Local-Credential": "s3cret"}),
+            _credential_settings(tmp_path, mode=0o644),
+        )
+    assert exc.value.status_code == 401
+    assert "permissions" in exc.value.detail

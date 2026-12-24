@@ -3,6 +3,8 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
+import { proxyHeaders } from './vite.credential'
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [vue()],
@@ -16,6 +18,12 @@ export default defineConfig({
     port: Number(process.env.VITE_PORT ?? 5173), // e2e restart project uses 5174
 
     strictPort: true,
-    proxy: { '/api': process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8000' }, // preview inherits this
+    // Secret is injected here (server side) only; never exposed to browser code. Preview inherits this.
+    proxy: {
+      '/api': {
+        target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8000',
+        headers: proxyHeaders(),
+      },
+    },
   },
 })

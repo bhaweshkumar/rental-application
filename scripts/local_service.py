@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import signal
 import socket
+import secrets
 import shutil
 import subprocess
 import sys
@@ -60,12 +61,35 @@ def matches_process(service, state):
     return result.returncode == 0 and marker in result.stdout
 
 
+def credential_path(env):
+    """Per-user credential location; LOCAL_CREDENTIAL_PATH overrides, then XDG_CONFIG_HOME."""
+    if env.get("LOCAL_CREDENTIAL_PATH"):
+        return Path(env["LOCAL_CREDENTIAL_PATH"])
+    config = env.get("XDG_CONFIG_HOME") or str(Path(env.get("HOME") or Path.home()) / ".config")
+    return Path(config) / "rental-application" / "local-credential"
+
+
+def ensure_credential(path):
+    """Create the secret file atomically with mode 0600 if absent; never overwrite or print it."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return
+    with os.fdopen(fd, "w") as handle:
+        handle.write(secrets.token_urlsafe(32) + "\n")
+
+
 def local_environment():
     env = os.environ.copy()
     env.setdefault("DEPLOYMENT_MODE", "local")
     if env["DEPLOYMENT_MODE"].lower() != "local":
         raise RuntimeError("These scripts require DEPLOYMENT_MODE=local.")
-    env.setdefault("LOCAL_AUTH_DISABLED", "true")
+    env.setdefault("LOCAL_AUTH_DISABLED", "false")  # no-login is an explicit, dev-only opt-in
+    if env["LOCAL_AUTH_DISABLED"].lower() != "true":
+        path = credential_path(env)
+        ensure_credential(path)
+        env["LOCAL_CREDENTIAL_PATH"] = str(path)
     return env
 
 

@@ -123,7 +123,7 @@ One-time setup: backend per [Setup](#setup) above, and frontend dependencies
 behind a TLS-inspecting proxy, see `frontend/README.md`).
 
 ```bash
-./scripts/start_backend.sh     # http://127.0.0.1:8000, DEPLOYMENT_MODE=local, LOCAL_AUTH_DISABLED=true
+./scripts/start_backend.sh     # http://127.0.0.1:8000, DEPLOYMENT_MODE=local, per-installation credential required
 ./scripts/start_frontend.sh    # Vite dev server, http://127.0.0.1:5173, proxies /api to the backend
 
 ./scripts/stop_frontend.sh
@@ -131,16 +131,36 @@ behind a TLS-inspecting proxy, see `frontend/README.md`).
 ```
 
 The scripts are local-only and reject `DEPLOYMENT_MODE` values other than
-`local`; an `LOCAL_AUTH_DISABLED` already set in the environment is kept. Each
+`local`; a `LOCAL_AUTH_DISABLED` already set in the environment is kept. Each
 start waits for its health check (backend `/health`, frontend `/`), and repeated
 starts or stops are harmless. PID files and logs live in the ignored `.run/`
 directory. The scripts do not install dependencies or run migrations.
 
-To run the backend in the foreground:
+### Local credential (required by default)
+
+Breaking change: the launcher no longer defaults to no-login. On first start it
+creates a random secret in `${XDG_CONFIG_HOME:-~/.config}/rental-application/local-credential`
+(file mode `0600`, directory `0700`; override the location with
+`LOCAL_CREDENTIAL_PATH`). An existing file is never overwritten and the secret
+is never printed or logged. The backend requires it in the
+`X-Rental-Local-Credential` header; the Vite dev server reads the file at start
+and adds the header to proxied `/api` requests, so the browser never sees it.
+Direct API clients (curl) must send the header themselves.
+
+- Rotate: stop both services, delete the file, start both again (a new secret is created).
+- Recover: if the UI shows 401 "Local credential ..." errors, check the file exists
+  with mode `0600` (`chmod 600 <file>`), then restart the frontend (it reads the file only at start).
+  Starting the frontend before the file exists also yields 401s until it is restarted.
+- No-login (development only): set `LOCAL_AUTH_DISABLED=true` explicitly. Existing
+  setups that relied on the old default must now set it or adopt the credential.
+  The backend refuses it outside `DEPLOYMENT_MODE=local`.
+
+To run the backend in the foreground (create the credential first by starting once
+via `./scripts/start_backend.sh`, or use `LOCAL_AUTH_DISABLED=true` for dev only):
 
 ```bash
 cd backend && source .venv/bin/activate
-DEPLOYMENT_MODE=local LOCAL_AUTH_DISABLED=true uvicorn app.main:create_app --factory --reload --host 127.0.0.1 --port 8000
+DEPLOYMENT_MODE=local LOCAL_CREDENTIAL_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/rental-application/local-credential" uvicorn app.main:create_app --factory --reload --host 127.0.0.1 --port 8000
 ```
 
 To run the frontend in the foreground:

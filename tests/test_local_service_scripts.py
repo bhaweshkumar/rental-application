@@ -62,6 +62,7 @@ def launcher(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.delenv("DEPLOYMENT_MODE", raising=False)
     monkeypatch.delenv("LOCAL_AUTH_DISABLED", raising=False)
+    monkeypatch.setenv("LOCAL_CREDENTIAL_PATH", str(tmp_path / "cfg/local-credential"))
     spec = importlib.util.spec_from_file_location("local_service_launcher", root / "scripts/local_service.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -88,7 +89,7 @@ def test_start_ready_duplicate_and_stop_from_another_directory(launcher, service
         "cwd": str(base),
         "host": "127.0.0.1",
         "mode": "local",
-        "auth_disabled": "true",
+        "auth_disabled": "false",
     }
     assert (root / ".run" / f"{service}.log").exists()
     result = subprocess.run(
@@ -168,3 +169,34 @@ def test_occupied_port_is_not_adopted_as_our_service(launcher):
         with pytest.raises(RuntimeError, match="port"):
             module.start("backend", listener.getsockname()[1])
     assert not (root / ".run/backend.pid").exists()
+
+
+def test_credential_created_0600_not_overwritten_and_passed_to_env(launcher, tmp_path):
+    module, _ = launcher
+    path = tmp_path / "cfg/local-credential"
+    env = module.local_environment()
+    assert env["LOCAL_AUTH_DISABLED"] == "false"
+    assert env["LOCAL_CREDENTIAL_PATH"] == str(path)
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert path.parent.stat().st_mode & 0o777 == 0o700
+    secret = path.read_text().strip()
+    assert len(secret) >= 43  # token_urlsafe(32)
+    module.local_environment()
+    assert path.read_text().strip() == secret
+
+
+def test_default_credential_path_honors_xdg_then_home(launcher, monkeypatch, tmp_path):
+    module, _ = launcher
+    monkeypatch.delenv("LOCAL_CREDENTIAL_PATH")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    assert module.credential_path(dict(os.environ)) == tmp_path / "xdg/rental-application/local-credential"
+    monkeypatch.delenv("XDG_CONFIG_HOME")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    assert module.credential_path(dict(os.environ)) == tmp_path / "home/.config/rental-application/local-credential"
+
+
+def test_no_login_opt_in_creates_no_credential(launcher, monkeypatch, tmp_path):
+    module, _ = launcher
+    monkeypatch.setenv("LOCAL_AUTH_DISABLED", "true")
+    module.local_environment()
+    assert not (tmp_path / "cfg").exists()
