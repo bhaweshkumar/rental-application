@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 
-import { STEPS, STEP_LABELS, type Step } from '@/steps'
+import { OPTIONAL_STEPS, STEPS, STEP_LABELS, type Step } from '@/steps'
 import { useEvaluationStore } from '@/stores/evaluation'
 
 const props = defineProps<{ step: Step }>()
@@ -28,7 +28,7 @@ async function go(step: Step) {
     <ol class="progress">
       <li v-for="(s, i) in STEPS" :key="s">
         <button type="button" :aria-current="s === step ? 'step' : undefined" :class="{ current: s === step, done: i < index }" @click="go(s)">
-          <span class="num">{{ i + 1 }}</span> {{ STEP_LABELS[s] }}<span v-if="i < index" class="sr-only"> (completed)</span>
+          <span class="num">{{ i + 1 }}</span> {{ STEP_LABELS[s] }}<span v-if="OPTIONAL_STEPS.includes(s)" class="optional"> (Optional)</span><span v-if="i < index" class="sr-only"> (completed)</span>
         </button>
       </li>
     </ol>
@@ -45,6 +45,7 @@ async function go(step: Step) {
 .progress button { font: inherit; padding: 0.4rem 0.75rem; border: 1px solid #94a3b8; background: #fff; border-radius: 6px; cursor: pointer; }
 .progress button.current { border-width: 2px; border-color: var(--p-primary-color, #0f766e); font-weight: 700; }
 .progress button:focus-visible { outline: 3px solid var(--p-primary-color, #0f766e); outline-offset: 2px; }
+.optional { font-weight: 400; color: #475569; }
 .num { font-weight: 700; }
 .count { margin: 0 0 1rem; color: #475569; }
 .actions { display: flex; gap: 0.5rem; margin: 1.5rem 0; }

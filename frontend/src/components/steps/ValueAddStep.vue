@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+
+import FieldInput from '@/components/FieldInput.vue'
+import { formatCurrency } from '@/format'
+import { FIELDS, MISSING_LABELS, REHAB_LEVELS, REHAB_PRESETS } from '@/stepFields'
+import { STEP_LABELS, type Step } from '@/steps'
+import { useEvaluationStore } from '@/stores/evaluation'
+
+const store = useEvaluationStore()
+const [rate, contingency, arv, refiLtv] = FIELDS.value_add
+const va = computed(() => (store.draft.value_add ?? {}) as { rehab_level?: (typeof REHAB_LEVELS)[number] | null })
+const level = computed(() => va.value.rehab_level ?? '')
+// Choosing a level only suggests its rate; the rate is saved when the user confirms or types it.
+const rateField = computed(() => {
+  const l = level.value || null
+  if (!l) return rate!
+  const n = REHAB_PRESETS[l]
+  return { ...rate!, suggested: n, suggestedText: `Suggested for ${l}: $${n} per sq ft` }
+})
+const choose = (v: string) => store.setInput('value_add', 'rehab_level', v)
+
+type Obj = Record<string, unknown>
+const res = computed(() => ((store.results as Obj).value_add ?? {}) as Obj)
+const missing = computed(() => (res.value.missing as string[] | undefined) ?? [])
+const warnings = computed(() => (res.value.warnings as string[] | undefined) ?? [])
+const STEP_OF: Record<string, Step> = { sq_ft: 'property', purchase_price: 'property', down_payment: 'financing', closing_costs: 'financing' }
+const label = (k: string) => MISSING_LABELS[k] ?? (k === 'purchase_price' ? 'Purchase price' : k === 'down_payment' ? 'Down payment' : k.replace(/_/g, ' '))
+const missingItems = computed(() => missing.value.map((k) => ({ k, text: label(k), step: STEP_OF[k] })))
+const updating = computed(() => store.status === 'dirty' || store.status === 'saving')
+
+const OUTPUTS = [
+  { key: 'base_rehab', label: 'Base rehab', formula: 'Base rehab = sq ft x rehab rate per sq ft' },
+  { key: 'contingency', label: 'Contingency', formula: 'Contingency = base rehab x contingency %' },
+  { key: 'total_rehab', label: 'Total rehab', formula: 'Total rehab = base rehab + contingency' },
+  { key: 'all_in_cost', label: 'All-in cost', formula: 'All-in cost = purchase price + total rehab' },
+  { key: 'equity_capture', label: 'Equity capture', formula: 'Equity capture = ARV - all-in cost' },
+  { key: 'refi_loan', label: 'Refinance loan', formula: 'Refinance loan = ARV x refinance LTV %' },
+  { key: 'cash_out', label: 'Cash out', formula: 'Cash out = refinance loan - all-in cost' },
+  { key: 'total_capital_needed', label: 'Total capital needed', formula: 'Total capital needed = down payment (or price if cash) + closing costs + total rehab' },
+].map((o) => ({ ...o, value: computed(() => (res.value[o.key] as number | null | undefined) ?? null) }))
+</script>
+
+<template>
+  <section aria-labelledby="step-title">
+    <p data-testid="optional-note"><strong>Optional step.</strong> Skip it if you are not planning a rehab or refinance. It never blocks Analysis or Decision.</p>
+    <fieldset class="mode">
+      <legend>Rehab level</legend>
+      <label v-for="l in REHAB_LEVELS" :key="l" class="radio">
+        <input type="radio" name="rehab_level" :value="l" :checked="level === l" @change="choose(l)" />
+        {{ l }}
+      </label>
+    </fieldset>
+    <FieldInput :field="rateField" />
+    <FieldInput :field="contingency!" />
+    <FieldInput :field="arv!" />
+    <FieldInput :field="refiLtv!" />
+
+    <h2>Value-add results (estimates, USD)</h2>
+    <p v-if="updating" role="status">Updating…</p>
+    <ul v-if="missingItems.length" data-testid="va-missing">
+      <li v-for="m in missingItems" :key="m.k">
+        Missing: {{ m.text }}
+        <template v-if="m.step">
+          (set on the
+          <RouterLink :to="{ name: 'evaluation', params: { id: String(store.id), step: m.step } }">{{ STEP_LABELS[m.step] }} step</RouterLink>)
+        </template>
+      </li>
+    </ul>
+    <ul v-if="warnings.length" data-testid="va-warnings">
+      <li v-for="w in warnings" :key="w"><strong>Warning:</strong> {{ w }}</li>
+    </ul>
+    <dl>
+      <div v-for="o in OUTPUTS" :key="o.key" class="row">
+        <dt>{{ o.label }}</dt>
+        <dd :data-testid="`va-${o.key}`">{{ o.value.value === null ? 'Unavailable' : formatCurrency(o.value.value) }}</dd>
+        <dd class="formula">{{ o.formula }}</dd>
+      </div>
+    </dl>
+  </section>
+</template>
+
+<style scoped>
+.mode { border: 0; padding: 0; margin: 0 0 1rem; }
+legend { font-weight: 600; }
+.radio { display: block; margin: 0.25rem 0; }
+.row { margin-bottom: 0.75rem; }
+dt { font-weight: 600; }
+dd { margin: 0; }
+.formula { color: #475569; }
+</style>

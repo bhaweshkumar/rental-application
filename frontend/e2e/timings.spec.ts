@@ -129,7 +129,7 @@ test('calc round trip: PUT to results shown', async ({ page }, info) => {
         obs.observe(document.body, { subtree: true, childList: true, characterData: true })
       })
     }, expected)
-    await page.getByRole('button', { name: /^5 Analysis/ }).click()
+    await page.getByRole('button', { name: /^6 Analysis/ }).click()
     const total = await page.evaluate(async () => {
       const w = window as unknown as { __t0: number; __done: Promise<number> }
       return (await w.__done) - w.__t0

@@ -58,7 +58,7 @@ describe('EvaluationStepView', () => {
     expect((w.get('#f-property-asset_type').element as HTMLSelectElement).value).toBe('Condo')
     expect((w.get('#f-top-purchase_price').element as HTMLInputElement).value).toBe('250000')
     expect(w.get('label[for="f-property-sq_ft"]').text()).toBe('Square feet')
-    expect(w.text()).toContain('Step 1 of 6')
+    expect(w.text()).toContain('Step 1 of 7')
   })
 
   it('reloads when the id changes', async () => {

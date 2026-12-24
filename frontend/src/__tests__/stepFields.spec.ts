@@ -10,7 +10,7 @@ const constants = read('rental_platform/constants/real_estate.py')
 
 const num = (s: string) => Number(s.replaceAll('_', ''))
 const CLASS_OF: Record<string, string> = {
-  property: 'PropertyInputs', income: 'IncomeInputs', expenses: 'ExpenseInputs', financing: 'FinancingInputs', top: 'EvaluationInputs',
+  property: 'PropertyInputs', income: 'IncomeInputs', expenses: 'ExpenseInputs', financing: 'FinancingInputs', value_add: 'ValueAddInputs', top: 'EvaluationInputs',
 }
 const group1 = (re: RegExp, s: string) => re.exec(s)?.[1] ?? ''
 const opt = (v: string) => (v === '' ? undefined : num(v))

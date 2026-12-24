@@ -98,7 +98,7 @@ test('financed: rate, term, and closing costs never sent keep the evaluation inc
   await page.getByLabel('Closing costs').fill('2')
   await page.getByLabel('Closing costs').blur()
   await expect(page.getByRole('status').filter({ hasText: /Saved/ })).toBeVisible()
-  await page.getByRole('button', { name: /^5 Analysis/ }).click()
+  await page.getByRole('button', { name: /^6 Analysis/ }).click()
   await expect(page.getByTestId('incomplete')).toHaveCount(0)
   // $150,000 loan at 7% for 25 years; closing 2% = $4,000 (hardcoded oracle).
   await expect(value(page, 'monthly_payment')).toHaveText('$1,060.17')

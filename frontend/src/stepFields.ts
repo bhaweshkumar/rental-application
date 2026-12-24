@@ -75,7 +75,17 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
     { group: 'financing', key: 'term_years', label: 'Loan term', kind: 'number', unit: 'years', min: 1, max: () => 100, integer: true, suggested: 30 },
     { ...pct('financing', 'closing_costs_pct', 'Closing costs', true), suggested: 3 },
   ],
+  value_add: [
+    { group: 'value_add', key: 'rehab_rate_per_sqft', label: 'Rehab rate per square foot', kind: 'number', unit: 'usd', period: 'per sq ft', min: 0, max: () => MONEY_MAX, clearable: true },
+    { ...pct('value_add', 'contingency_pct', 'Contingency'), suggested: 15, clearable: true },
+    money('value_add', 'arv', 'After-repair value (ARV)', undefined, true),
+    { ...pct('value_add', 'refinance_ltv_pct', 'Refinance loan-to-value (LTV)'), clearable: true },
+  ],
 }
+
+export const REHAB_LEVELS = ['None', 'Light', 'Medium', 'Heavy'] as const
+// Suggested rehab rates in USD per sq ft; never saved until the user confirms.
+export const REHAB_PRESETS: Record<(typeof REHAB_LEVELS)[number], number> = { None: 0, Light: 20, Medium: 37.5, Heavy: 65 }
 
 // Labels for server-reported missing-field names that have no input of their own (engine names, spec FR-01 to FR-04).
 export const MISSING_LABELS: Record<string, string> = {
@@ -90,6 +100,12 @@ export const MISSING_LABELS: Record<string, string> = {
   monthly_expenses: 'Monthly total expenses',
   annual_expenses: 'Annual total expenses',
   total_amount: 'Total operating expenses',
+  sq_ft: 'Square feet',
+  rehab_level: 'Rehab level',
+  rehab_rate_per_sqft: 'Rehab rate per square foot',
+  contingency_pct: 'Contingency',
+  arv: 'After-repair value (ARV)',
+  refinance_ltv_pct: 'Refinance loan-to-value (LTV)',
 }
 
 const nf = new Intl.NumberFormat('en-US')

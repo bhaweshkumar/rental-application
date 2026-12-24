@@ -63,6 +63,16 @@ describe('archived evaluation is read-only', () => {
     expect(w.findAll('a').some((a) => a.attributes('href') === '/evaluations/e1/history')).toBe(true)
   })
 
+  it('value-add step is read-only when archived and Next reaches Analysis without any value-add data', async () => {
+    get.mockResolvedValue(detail(true))
+    const w = await mountAt('/evaluations/e1/value_add')
+    const controls = w.findAll('fieldset.steps input, fieldset.steps button')
+    expect(controls.length).toBeGreaterThan(0)
+    expect(controls.every((c) => (c.element as HTMLInputElement).matches(':disabled'))).toBe(true)
+    expect(w.text()).toContain('Optional')
+    expect(w.text()).toContain('Next: Analysis')
+  })
+
   it('an unarchived evaluation shows no banner and enabled inputs', async () => {
     get.mockResolvedValue(detail(false))
     const w = await mountAt('/evaluations/e1/income')

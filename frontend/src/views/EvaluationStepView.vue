@@ -14,6 +14,7 @@ import EvaluationTabs from '@/components/EvaluationTabs.vue'
 import ExpensesStep from '@/components/steps/ExpensesStep.vue'
 import FinancingStep from '@/components/steps/FinancingStep.vue'
 import IncomeStep from '@/components/steps/IncomeStep.vue'
+import ValueAddStep from '@/components/steps/ValueAddStep.vue'
 import PropertyStep from '@/components/steps/PropertyStep.vue'
 import { isStep, STEP_LABELS } from '@/steps'
 import { useEvaluationStore } from '@/stores/evaluation'
@@ -83,6 +84,7 @@ onBeforeRouteLeave(async () => {
     <IncomeStep v-else-if="step === 'income'" />
     <ExpensesStep v-else-if="step === 'expenses'" />
     <FinancingStep v-else-if="step === 'financing'" />
+    <ValueAddStep v-else-if="step === 'value_add'" />
     <AnalysisStep v-else-if="step === 'analysis'" />
     <DecisionStep v-else />
     </fieldset>

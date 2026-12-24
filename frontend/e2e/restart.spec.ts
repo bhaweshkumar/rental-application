@@ -71,6 +71,7 @@ test('create, fill, reach Analysis, restart backend, resume: identical values', 
   await page.getByLabel('Interest rate').fill('7')
   await page.getByLabel('Loan term').fill('30')
   await page.getByLabel('Closing costs').fill('3')
+  await page.getByRole('button', { name: 'Next: Value-add' }).click()
   await page.getByRole('button', { name: 'Next: Analysis' }).click()
   await expect(page).toHaveURL(/\/analysis$/)
   await expect(page.getByTestId('value-noi')).not.toHaveText('Not available yet')

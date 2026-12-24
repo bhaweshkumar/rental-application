@@ -348,6 +348,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Evaluations
+         * @description Read-only ranking of saved evaluations (incl. archived) by one metric (REQ-005, REQ-010).
+         */
+        get: operations["compare_evaluations_api_v1_evaluations_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/{evaluation_id}": {
         parameters: {
             query?: never;
@@ -777,11 +797,12 @@ export interface components {
             purchase_price?: number | null;
             /** Rent Ready Repairs */
             rent_ready_repairs?: number | null;
+            value_add?: components["schemas"]["ValueAddInputs"] | null;
         };
         /** EvaluationUpdate */
         EvaluationUpdate: {
             /** Current Step */
-            current_step?: ("property" | "income" | "expenses" | "financing" | "analysis" | "decision") | null;
+            current_step?: ("property" | "income" | "expenses" | "financing" | "analysis" | "decision" | "value_add") | null;
             /** Expected Revision */
             expected_revision: number;
             inputs: components["schemas"]["EvaluationInputs"];
@@ -968,6 +989,22 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * ValueAddInputs
+         * @description Optional value-add group. Only sent values are stored; explicit null removes a value.
+         */
+        ValueAddInputs: {
+            /** Arv */
+            arv?: number | null;
+            /** Contingency Pct */
+            contingency_pct?: number | null;
+            /** Refinance Ltv Pct */
+            refinance_ltv_pct?: number | null;
+            /** Rehab Level */
+            rehab_level?: ("None" | "Light" | "Medium" | "Heavy") | null;
+            /** Rehab Rate Per Sqft */
+            rehab_rate_per_sqft?: number | null;
         };
     };
     responses: never;
@@ -1712,6 +1749,40 @@ export interface operations {
                 "application/json": components["schemas"]["EvaluationCreate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_evaluations_api_v1_evaluations_compare_get: {
+        parameters: {
+            query?: {
+                ids?: string[];
+                metric?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
