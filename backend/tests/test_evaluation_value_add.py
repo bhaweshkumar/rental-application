@@ -1,0 +1,71 @@
+"""Value-add inputs: optional, stored only when sent, null clears, no-op never bumps revision (REQ-008, D-A1-1, D-A1-5)."""
+import pytest
+
+from tests.test_evaluation_decisions_api import URL, _create, _filled, _put, h_fixture  # noqa: F401
+
+h = h_fixture
+FIELDS = ["rehab_level", "rehab_rate_per_sqft", "contingency_pct", "arv", "refinance_ltv_pct"]
+SENT = {"rehab_level": "Medium", "rehab_rate_per_sqft": 30, "contingency_pct": 10, "arv": 300000, "refinance_ltv_pct": 70}
+
+
+def _get(client, h, eid):
+    return client.get(f"{URL}/{eid}", headers=h).json()["data"]
+
+
+def test_round_trip_and_defaults_not_echoed(client, h):
+    d = _create(client, h)
+    assert d["inputs"]["value_add"] == dict.fromkeys(FIELDS)
+    r = _put(client, h, d["id"], 1, {"value_add": {"arv": 250000}}).json()["data"]
+    assert r["revision"] == 2
+    assert r["inputs"]["value_add"] == dict.fromkeys(FIELDS) | {"arv": 250000}
+    r = _put(client, h, d["id"], 2, {"value_add": SENT}).json()["data"]
+    assert _get(client, h, d["id"])["inputs"]["value_add"] == SENT
+
+
+def test_clear_with_null(client, h):
+    d = _create(client, h)
+    _put(client, h, d["id"], 1, {"value_add": SENT})
+    r = _put(client, h, d["id"], 2, {"value_add": {"arv": None}}).json()["data"]
+    assert r["revision"] == 3 and r["inputs"]["value_add"]["arv"] is None
+    assert r["inputs"]["value_add"]["rehab_level"] == "Medium"
+    r = _put(client, h, d["id"], 3, {"value_add": dict.fromkeys(FIELDS)}).json()["data"]
+    assert r["inputs"]["value_add"] == dict.fromkeys(FIELDS)
+
+
+@pytest.mark.parametrize("va", [{"arv": 250000}, {}, {"arv": None}])
+def test_noop_keeps_revision(client, h, va):
+    d = _create(client, h)
+    rev = _put(client, h, d["id"], 1, {"value_add": {"arv": 250000}}).json()["data"]["revision"]
+    if va == {"arv": None}:  # null on a field that is not stored
+        va = {"refinance_ltv_pct": None}
+    r = _put(client, h, d["id"], rev, {"value_add": va}).json()["data"]
+    assert r["revision"] == rev
+
+
+def test_archived_rejects_write(client, h):
+    d = _create(client, h)
+    client.post(f"{URL}/{d['id']}/archive", headers=h)
+    assert _put(client, h, d["id"], 1, {"value_add": {"arv": 1}}).status_code == 409
+
+
+def test_legacy_and_optional_completeness(client, h):
+    eid, rev = _filled(client, h)
+    before = _get(client, h, eid)
+    assert before["results"]["complete"] is True
+    r = _put(client, h, eid, rev, {"value_add": {"arv": 400000}}).json()["data"]
+    assert r["results"]["complete"] is True
+    assert r["results"]["missing_fields"] == before["results"]["missing_fields"]
+    assert "value_add" not in r["results"]["missing_fields_by_step"]
+    assert _put(client, h, eid, r["revision"], {}, current_step="value_add").json()["data"]["current_step"] == "value_add"
+
+
+def test_legacy_evaluation_unchanged(client, h):
+    d = _create(client, h)
+    r = _put(client, h, d["id"], 1, {"purchase_price": 1})
+    assert r.json()["data"]["revision"] == 2
+
+
+@pytest.mark.parametrize("bad", [{"contingency_pct": 101}, {"refinance_ltv_pct": -1}, {"rehab_level": "Gut"}, {"arv": -5}])
+def test_invalid_422(client, h, bad):
+    d = _create(client, h)
+    assert _put(client, h, d["id"], 1, {"value_add": bad}).status_code == 422

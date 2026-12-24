@@ -20,7 +20,7 @@ from rental_platform.services.verdict_service import (
     user_criteria,
 )
 
-from app.models.schemas.evaluations import EvaluationInputs
+from app.models.schemas.evaluations import EvaluationInputs, ValueAddInputs
 
 ENGINE_VERSION = "2026.12.4"
 # API step name -> verdict_service step name
@@ -107,6 +107,19 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
             p.other_details["criteria"] = chosen
         else:
             p.other_details.pop("criteria", None)
+
+    if inputs.value_add is not None:
+        stored = dict(p.other_details.get("value_add") or {})
+        for name in inputs.value_add.model_fields_set:
+            value = getattr(inputs.value_add, name)
+            if value is None:
+                stored.pop(name, None)
+            else:
+                stored[name] = value
+        if stored:
+            p.other_details["value_add"] = stored
+        else:
+            p.other_details.pop("value_add", None)
 
     eg = inputs.expenses
     if eg is not None:
@@ -274,6 +287,8 @@ def inputs_view(profile: DealProfile) -> dict:
 def detail_inputs_view(profile: DealProfile) -> dict:
     """API echo: inputs_view with unconfirmed financing defaults as None (Q-1). Snapshots keep inputs_view."""
     view = inputs_view(profile)
+    saved = profile.other_details.get("value_add") or {}
+    view["value_add"] = {f: saved.get(f) for f in ValueAddInputs.model_fields}
     cap = profile.capital_markets_details
     for field, flag in (
         ("interest_rate_pct", cap.interest_rate_explicit),

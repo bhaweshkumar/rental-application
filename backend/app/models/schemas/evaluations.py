@@ -10,8 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from rental_platform.constants import ASSET_TYPE_OPTIONS, MARKET_PHASE_OPTIONS, US_STATES
 
-STEPS = ("property", "income", "expenses", "financing", "analysis", "decision")
-Step = Literal["property", "income", "expenses", "financing", "analysis", "decision"]
+STEPS = ("property", "income", "expenses", "financing", "analysis", "decision", "value_add")
+Step = Literal["property", "income", "expenses", "financing", "analysis", "decision", "value_add"]
 
 # Finite only; 1e12 cap keeps sums finite and JSON-storable.
 Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
@@ -104,6 +104,16 @@ class CriteriaInputs(_Strict):
     dscr_target: Optional[Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]] = None
 
 
+class ValueAddInputs(_Strict):
+    """Optional value-add group. Only sent values are stored; explicit null removes a value."""
+
+    rehab_level: Optional[Literal["None", "Light", "Medium", "Heavy"]] = None
+    rehab_rate_per_sqft: Optional[Money] = None
+    contingency_pct: Optional[Pct] = None
+    arv: Optional[Money] = None
+    refinance_ltv_pct: Optional[Pct] = None
+
+
 class EvaluationInputs(_Strict):
     """Partial update; omitted fields are left unchanged. purchase_price and
     rent_ready_repairs accept an explicit null to clear the value."""
@@ -115,6 +125,7 @@ class EvaluationInputs(_Strict):
     expenses: Optional[ExpenseInputs] = None
     rent_ready_repairs: Optional[Money] = None
     criteria: Optional[CriteriaInputs] = None
+    value_add: Optional[ValueAddInputs] = None
 
 
 class EvaluationUpdate(_Strict):
