@@ -6,6 +6,9 @@
   the slice 1 specification; Tasks 1-15 implemented, uncommitted.
 - [Vue redesign slice 2](2026-12-22-vue-redesign-slice-2.md): approved 2026-12-22;
   implementation not started.
+- [Phase 1 completion](2026-12-24-phase-1-completion.md): draft 2026-12-24;
+  closes the FR-01 to FR-06 gaps in the north-star spec; owner answers recorded,
+  execution method pending.
 - [UI/UX redesign](2026-12-20-ui-ux-redesign.md): superseded by the Vue redesign
   slice 1 plan.
 - [Phase 3 Profit First](2026-12-20-phase-3-profit-first.md):
