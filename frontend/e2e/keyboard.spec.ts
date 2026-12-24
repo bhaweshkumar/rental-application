@@ -81,6 +81,11 @@ test('keyboard only: create, fill every step, reach Analysis, with visible focus
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/financing$/)
 
+  // Tab lands on the first radio (Cash) of the unchecked group; ArrowDown moves to Financed and selects it.
+  await expect(page.getByRole('radio', { name: 'Cash' })).toBeVisible()
+  await tabTo(page, page.getByRole('radio', { name: 'Cash' }))
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('radio', { name: 'Financed' })).toBeChecked()
   await enter(page, label('Down payment entry'), 'LTV')
   await enter(page, label('Loan-to-value (LTV)'), '75')
   await enter(page, label('Interest rate'), '7')

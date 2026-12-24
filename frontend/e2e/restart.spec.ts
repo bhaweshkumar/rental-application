@@ -65,6 +65,7 @@ test('create, fill, reach Analysis, restart backend, resume: identical values', 
   await page.getByLabel('Owner-paid utilities').fill('0')
   await page.getByLabel('Other expenses').fill('25')
   await page.getByRole('button', { name: 'Next: Financing' }).click()
+  await page.getByRole('radio', { name: 'Financed' }).check()
   await page.getByLabel('Down payment entry').selectOption('LTV %')
   await page.getByLabel('Loan-to-value (LTV)').fill('75')
   await page.getByLabel('Interest rate').fill('7')

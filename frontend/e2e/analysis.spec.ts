@@ -5,7 +5,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 const FILLED = {
   property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995 },
   purchase_price: 200000,
-  financing: { mode: 'LTV %', ltv_pct: 75, interest_rate_pct: 7.0, term_years: 30, closing_costs_pct: 3 },
+  financing: { purchase_mode: 'financed', mode: 'LTV %', ltv_pct: 75, interest_rate_pct: 7.0, term_years: 30, closing_costs_pct: 3 },
   income: { monthly_rent: 2400, monthly_other_income: 50, vacancy_pct: 6 },
   expenses: {
     annual_property_taxes: 3000, annual_insurance: 1200, monthly_hoa: 0, monthly_property_management: 200,

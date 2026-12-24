@@ -33,6 +33,7 @@ test('fill steps 1-4, leave, return: data persists', async ({ page, request }) =
   await page.getByRole('button', { name: 'Next: Financing' }).click()
 
   await expect(page).toHaveURL(/\/financing$/)
+  await page.getByRole('radio', { name: 'Financed' }).check() // loan fields appear only after the purchase mode is chosen
   await page.getByLabel('Loan-to-value (LTV)').fill('75')
   await page.getByLabel('Interest rate').fill('6.5')
   await page.getByLabel('Loan term').fill('30')
@@ -60,6 +61,7 @@ test('fill steps 1-4, leave, return: data persists', async ({ page, request }) =
 test('out-of-bounds value shows a linked error and is not saved', async ({ page, request }) => {
   const id = await seed(request)
   await page.goto(`/evaluations/${id}/financing`)
+  await page.getByRole('radio', { name: 'Financed' }).check()
   const ltv = page.getByLabel('Loan-to-value (LTV)')
   await ltv.fill('0')
   await ltv.blur()
