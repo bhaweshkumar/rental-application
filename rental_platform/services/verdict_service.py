@@ -82,7 +82,17 @@ def _is_valid_expense_amount(value) -> bool:
 def expense_entry(deal: DealProfile) -> Tuple[str, Optional[float]]:
     """Active expense entry method and its total; itemized when none is stored (legacy)."""
     entry = deal.other_details.get("expense_entry") or {}
-    return entry.get("mode", "itemized"), entry.get("total_amount")
+    mode = entry.get("mode", "itemized")
+    return mode, expense_totals(deal).get(mode)
+
+
+def expense_totals(deal: DealProfile) -> dict:
+    """Per-method totals {monthly_total, annual_total}; a legacy single total belongs to its stored mode."""
+    entry = deal.other_details.get("expense_entry") or {}
+    if "totals" in entry:
+        return dict(entry["totals"])
+    mode, legacy = entry.get("mode"), entry.get("total_amount")
+    return {mode: legacy} if mode in ("monthly_total", "annual_total") and legacy is not None else {}
 
 
 def deal_annual_operating_expenses(deal: DealProfile) -> float:

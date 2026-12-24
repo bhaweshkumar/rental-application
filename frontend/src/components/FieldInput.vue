@@ -103,7 +103,7 @@ function onBlur() {
     />
     <small v-if="help" :id="`${id}-help`" class="field-help">{{ help }}</small>
     <small v-if="suggestion && !confirmed" class="field-help">
-      Suggested: {{ suggestion }} (not yet confirmed)
+      {{ field.suggestedText ?? `Suggested: ${suggestion}` }} (not yet confirmed)
       <button type="button" :data-testid="`use-suggested-${field.key}`" @click="useSuggested">Use suggested value</button>
     </small>
     <small v-else-if="confirmed" class="field-help">Confirmed</small>

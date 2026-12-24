@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 
 import FieldInput from '@/components/FieldInput.vue'
 import { FIELDS, type FieldDef } from '@/stepFields'
@@ -13,30 +13,19 @@ const METHODS: { value: Method; label: string }[] = [
   { value: 'monthly_total', label: 'Monthly total' },
   { value: 'annual_total', label: 'Annual total' },
 ]
-const exp = computed(() => (store.draft.expenses ?? {}) as { mode?: Method; total_amount?: number })
+const exp = computed(() => (store.draft.expenses ?? {}) as { mode?: Method; total_amount?: number | null; totals?: Partial<Record<Method, number>> })
 const method = computed(() => exp.value.mode ?? '')
-const totalField = computed<FieldDef>(() => ({
-  ...total,
-  label: method.value === 'annual_total' ? 'Annual total' : 'Monthly total',
-  period: method.value === 'annual_total' ? 'per year' : 'per month',
-}))
-
-// The API keeps one total_amount for both total methods; remember each method's own figure locally
-// so switching never reinterprets $/month as $/year (it can only be replaced, not cleared, server-side).
-const stash = ref<Partial<Record<Method, number>>>({})
-function choose(next: Method) {
-  const prev = method.value as Method | ''
-  const amount = exp.value.total_amount
-  if (prev && prev !== 'itemized' && amount !== undefined && amount !== null) stash.value[prev] = amount
-  const patch: Record<string, unknown> = { mode: next }
-  if (next !== 'itemized') {
-    const convertible = prev === 'monthly_total' || prev === 'annual_total'
-    const conv = !convertible || amount === undefined || amount === null ? undefined : prev === 'monthly_total' ? amount * 12 : Math.round((amount / 12) * 100) / 100
-    const value = stash.value[next] ?? conv
-    if (value !== undefined && value !== amount) patch.total_amount = value
-  }
-  store.patchInputs({ expenses: patch })
-}
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+// The server keeps one figure per method. The other method's figure is only a suggestion (never sent unprompted).
+const totalField = computed<FieldDef>(() => {
+  const annual = method.value === 'annual_total'
+  const base = { ...total, label: annual ? 'Annual total' : 'Monthly total', period: annual ? 'per year' : 'per month' }
+  const from = exp.value.totals?.[annual ? 'monthly_total' : 'annual_total']
+  if (from === undefined || from === null) return base
+  const suggested = annual ? from * 12 : Math.round((from / 12) * 100) / 100
+  return { ...base, suggested, suggestedText: `Suggested from ${annual ? 'monthly' : 'annual'} total: ${usd.format(suggested)} ${base.period}` }
+})
+const choose = (next: Method) => store.setInput('expenses', 'mode', next)
 </script>
 
 <template>
@@ -54,9 +43,6 @@ function choose(next: Method) {
       <FieldInput v-for="f in items" :key="f.key" :field="f" />
     </template>
     <template v-else-if="method">
-      <p v-if="stash.monthly_total !== undefined || stash.annual_total !== undefined" class="hint">
-        The amount was converted between monthly and annual when you switched; edit it if needed.
-      </p>
       <FieldInput :key="method" :field="totalField" />
     </template>
   </section>

@@ -30,6 +30,7 @@ export interface FieldDef {
   maxLength?: number
   options?: readonly string[]
   clearable?: boolean // backend accepts an explicit null for this field
+  suggestedText?: string // overrides the default suggestion wording
   suggested?: number // domain default shown as a suggestion; never sent until the user confirms it
 }
 

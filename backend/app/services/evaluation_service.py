@@ -13,6 +13,7 @@ from rental_platform.services.verdict_service import (
     evaluate_criteria,
     evaluate_deal_assessment,
     expense_entry,
+    expense_totals,
     get_missing_fields_for_step,
     missing_fields_by_step,
     refresh_deal_calculations,
@@ -109,8 +110,13 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
         entry = dict(p.other_details.get("expense_entry") or {})
         if eg.mode is not None:
             entry["mode"] = eg.mode
-        if eg.total_amount is not None:
-            entry["total_amount"] = eg.total_amount
+        # Totals are stored per method; switching mode never moves or reinterprets a figure.
+        totals = expense_totals(p)
+        entry.pop("total_amount", None)
+        if eg.total_amount is not None and entry.get("mode") in ("monthly_total", "annual_total"):
+            totals[entry["mode"]] = eg.total_amount
+        if totals:
+            entry["totals"] = totals
         if entry:
             p.other_details["expense_entry"] = entry
         # Itemized values are always kept; only the active mode feeds the engine.
@@ -195,7 +201,7 @@ def compute_results(profile: DealProfile) -> dict:
 
 def expense_view(profile: DealProfile) -> dict:
     mode, total = expense_entry(profile)
-    return {"mode": mode, "total_amount": total}
+    return {"mode": mode, "total_amount": total, "totals": expense_totals(profile)}
 
 
 def editable_view(profile: DealProfile) -> dict:

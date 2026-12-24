@@ -110,6 +110,28 @@ describe('ExpensesStep', () => {
     expect(sent().at(-1)).toEqual({ expenses: { mode: 'itemized' } })
   })
 
+  it('monthly -> itemized -> annual: empty field, suggestion from the other slot, nothing sent; same after reload', async () => {
+    const seeded = { expenses: { mode: 'itemized', total_amount: null, totals: { monthly_total: 900 } } }
+    const { w, store } = await mountStep(ExpensesStep, seeded)
+    await w.get('input[value=annual_total]').setValue()
+    await flushPromises(); await store.flush()
+    // Server answer for the mode switch: annual slot unset, monthly slot untouched.
+    store.load(detail({ expenses: { mode: 'annual_total', total_amount: null, totals: { monthly_total: 900 } } }))
+    await flushPromises()
+    expect((w.get('#f-expenses-total_amount').element as HTMLInputElement).value).toBe('')
+    expect(w.text()).toContain('Suggested from monthly total: $10,800.00 per year (not yet confirmed)')
+    await store.flush()
+    expect(sent()).toEqual([{ expenses: { mode: 'annual_total' } }]) // only the mode; no amount
+    update.mockClear()
+    const reloaded = await mountStep(ExpensesStep, { expenses: { mode: 'annual_total', total_amount: null, totals: { monthly_total: 900 } } })
+    expect(reloaded.w.text()).toContain('Suggested from monthly total: $10,800.00 per year')
+    await reloaded.store.flush()
+    expect(sent()).toEqual([])
+    await reloaded.w.get('[data-testid=use-suggested-total_amount]').trigger('click')
+    await flushPromises(); await reloaded.store.flush()
+    expect(sent().at(-1)).toEqual({ expenses: { total_amount: 10800 } })
+  })
+
   it('annual total is labeled per year', async () => {
     const { w } = await mountStep(ExpensesStep, { expenses: { mode: 'annual_total' } })
     expect(w.find('label[for=f-expenses-total_amount]').text()).toContain('Annual total')

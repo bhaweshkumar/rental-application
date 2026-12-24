@@ -24,7 +24,7 @@ def test_switching_method_does_not_double_count(client, h):
     assert d["results"]["outputs"]["annual_operating_expenses"] == 9000
     d = _put(client, h, eid, d["revision"], {"expenses": {"mode": "itemized"}}).json()["data"]
     assert d["results"]["outputs"]["annual_operating_expenses"] == itemized
-    assert d["inputs"]["expenses"]["total_amount"] == 9000  # other method's value preserved
+    assert d["inputs"]["expenses"]["totals"] == {"annual_total": 9000}  # other method's value preserved
     assert d["inputs"]["expenses"]["annual_property_taxes"] == 3000
 
 
@@ -61,3 +61,38 @@ def test_unit_count_roundtrip_and_bounds(client, h):
     # unknown unit count never blocks completion
     e2, _ = _filled(client, h)
     assert _res(client, h, e2)["results"]["complete"]
+
+
+def test_totals_are_per_method_and_never_reinterpreted(client, h):
+    eid, rev = _filled(client, h)
+    d = _put(client, h, eid, rev, {"expenses": {"mode": "monthly_total", "total_amount": 900}}).json()["data"]
+    assert d["inputs"]["expenses"]["total_amount"] == 900
+    r1 = d["revision"]
+    d = _put(client, h, eid, r1, {"expenses": {"mode": "annual_total"}}).json()["data"]
+    assert d["revision"] > r1  # the switch is a recorded change
+    assert d["inputs"]["expenses"]["total_amount"] is None
+    assert d["inputs"]["expenses"]["totals"] == {"monthly_total": 900}
+    assert not d["results"]["complete"]
+    assert "annual_expenses" in d["results"]["missing_fields_by_step"]["expenses"]
+    d = _put(client, h, eid, d["revision"], {"expenses": {"mode": "itemized"}}).json()["data"]
+    d = _put(client, h, eid, d["revision"], {"expenses": {"mode": "annual_total"}}).json()["data"]
+    assert d["inputs"]["expenses"]["total_amount"] is None
+    d = _put(client, h, eid, d["revision"], {"expenses": {"total_amount": 0}}).json()["data"]
+    assert d["inputs"]["expenses"]["total_amount"] == 0 and d["results"]["complete"]
+    assert d["results"]["outputs"]["annual_operating_expenses"] == 0  # engine uses only the active slot
+    d = _put(client, h, eid, d["revision"], {"expenses": {"mode": "monthly_total"}}).json()["data"]
+    assert d["inputs"]["expenses"]["total_amount"] == 900
+    assert d["results"]["outputs"]["annual_operating_expenses"] == 10800
+
+
+def test_legacy_single_total_reads_into_its_mode_slot(client, h):
+    from sqlmodel import Session  # noqa: F401
+    from rental_platform.models.domain import DealProfile
+    from rental_platform.services.verdict_service import expense_entry, expense_totals
+
+    deal = DealProfile()
+    deal.other_details["expense_entry"] = {"mode": "annual_total", "total_amount": 7000}
+    assert expense_totals(deal) == {"annual_total": 7000}
+    assert expense_entry(deal) == ("annual_total", 7000)
+    deal.other_details["expense_entry"] = {"mode": "itemized"}
+    assert expense_totals(deal) == {} and expense_entry(deal) == ("itemized", None)
