@@ -111,3 +111,49 @@ def test_noop_keeps_revision(client, h):
     rev = _put(client, h, eid, rev, {"projection": {"holding_period_years": 6}}).json()["data"]["revision"]
     r = _put(client, h, eid, rev, {"projection": {"holding_period_years": 6}}).json()["data"]
     assert r["revision"] == rev
+
+
+def _save(client, h, eid, rev):
+    import uuid
+    return client.post(f"{URL}/{eid}/analyses", headers=h, json={"expected_revision": rev, "operation_id": str(uuid.uuid4())})
+
+
+def test_snapshot_carries_projection_and_saved_inputs_only_when_saved(client, h):
+    eid, rev = _filled(client, h)
+    plain = _save(client, h, eid, rev).json()["data"]["payload"]
+    assert plain["schema_version"] == 2 and plain["results"]["projection"]["status"] == "available"
+    assert "projection" not in plain["inputs"]["evaluation"]
+    rev = _get(client, h, eid)["revision"]
+    _put(client, h, eid, rev, {"projection": {"holding_period_years": 7, "discount_rate_pct": 8}})
+    rev = _get(client, h, eid)["revision"]
+    snap = _save(client, h, eid, rev).json()["data"]
+    p = snap["payload"]
+    assert p["inputs"]["evaluation"]["projection"] == {"holding_period_years": 7, "discount_rate_pct": 8}
+    assert len(p["results"]["projection"]["years"]) == 7
+    assert client.get(f"{URL}/{eid}/analyses/{snap['id']}", headers=h).json()["data"]["payload"] == p
+
+
+def test_legacy_snapshot_without_projection_reopens_unchanged(client, h):
+    import copy
+
+    from sqlalchemy import update
+    from sqlmodel import Session
+
+    from app.models.db.analysis_snapshot import AnalysisSnapshot
+    from tests.conftest import test_engine
+
+    eid, rev = _filled(client, h)
+    snap = _save(client, h, eid, rev).json()["data"]
+    old = copy.deepcopy(snap["payload"])
+    del old["results"]["projection"]
+    with Session(test_engine) as sess:
+        sess.execute(update(AnalysisSnapshot).where(AnalysisSnapshot.id == snap["id"]).values(payload=old))
+        sess.commit()
+    assert client.get(f"{URL}/{eid}/analyses/{snap['id']}", headers=h).json()["data"]["payload"] == old
+
+
+def test_snapshot_projection_is_deterministic(client, h):
+    eid, rev = _filled(client, h)
+    a = _save(client, h, eid, rev).json()["data"]["payload"]["results"]["projection"]
+    b = _save(client, h, eid, rev).json()["data"]["payload"]["results"]["projection"]
+    assert a == b

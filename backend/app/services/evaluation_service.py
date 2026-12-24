@@ -306,7 +306,7 @@ def inputs_view(profile: DealProfile) -> dict:
             )
         } | expense_view(profile),
         "rent_ready_repairs": vi.rent_ready_repairs,
-    } | _saved_value_add(profile)
+    } | _saved_value_add(profile) | _saved_projection(profile)
 
 
 def _saved_value_add(profile: DealProfile) -> dict:
