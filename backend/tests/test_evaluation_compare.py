@@ -102,3 +102,52 @@ def test_read_only_revisions_unchanged_and_archived_included(client, h):
 def test_unauthenticated_rejected(client, h):
     a, b = _mk(client, h), _mk(client, h)
     assert client.get(f"{URL}/compare?ids={a}&ids={b}&metric=dscr").status_code in (401, 403)
+
+
+def test_metric_directions_is_public():
+    from rental_platform.services.comparison_service import METRIC_DIRECTIONS, METRIC_LABELS
+    assert set(METRIC_DIRECTIONS) == set(METRIC_LABELS)
+
+
+def test_malformed_saved_evaluation_is_unknown_row(client, h, engine):
+    """REQ-013: unreadable saved data gives an Unknown row, never a 500."""
+    from sqlmodel import Session
+    from app.models.db import Deal
+
+    good, bad = _mk(client, h), _mk(client, h)
+    with Session(engine) as s:
+        deal = s.get(Deal, bad)
+        data = dict(deal.deal_data)
+        data["property_details"] = {"not_a_field": 1}
+        deal.deal_data = data
+        s.add(deal)
+        s.commit()
+    rows = _rows(_cmp(client, h, [bad, good]))
+    assert [r["id"] for r in rows] == [good, bad]
+    assert (rows[1]["rank"], rows[1]["status"]) == (None, "unknown")
+    assert set(rows[1]["metrics"].values()) == {None}
+
+
+def test_read_routes_do_not_create_local_user(client, engine):
+    """REQ-014: GET routes never create the local user row."""
+    from sqlmodel import Session, select
+    from app.auth.dependencies import LocalPrincipal, get_current_user
+    from app.models.db import User
+
+    client.app.dependency_overrides[get_current_user] = lambda: LocalPrincipal()
+    try:
+        def users():
+            with Session(engine) as s:
+                return s.exec(select(User).where(User.email == "local@rental-platform.local")).all()
+        with Session(engine) as s:
+            for u in users():
+                s.delete(u)
+            s.commit()
+        for path in (URL, f"{URL}/archived", "/api/v1/deals", "/api/v1/deals/portfolio", "/api/v1/deals/metrics/local"):
+            client.get(path)
+        client.get(f"{URL}/compare?ids=a&ids=b&metric=cap_rate")
+        assert users() == []
+        assert client.post(URL, json={"name": "x", "address": "y"}).status_code == 200
+        assert len(users()) == 1
+    finally:
+        client.app.dependency_overrides.pop(get_current_user, None)

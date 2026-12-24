@@ -14,6 +14,7 @@ from app.models.db.deal_verdict import DealVerdict
 from app.models.db.analysis_snapshot import AnalysisSnapshot
 from app.models.schemas.decisions import DecisionRequest, SaveAnalysisRequest
 from app.models.schemas.evaluations import CompareResponse, EvaluationCreate, EvaluationUpdate
+from app.models.schemas.envelope import ResponseEnvelope
 from app.repositories.deal_repo import (
     IdempotencyConflictError,
     RevisionConflictError,
@@ -30,7 +31,7 @@ from app.services.decision_service import (
 from rental_platform.models.serialization import deal_from_record
 from rental_platform.services.comparison_service import (
     METRIC_LABELS,
-    _METRIC_DIRECTIONS,
+    METRIC_DIRECTIONS,
     rank_metric_values,
 )
 from rental_platform.services.analysis_history import build_snapshot_payload
@@ -109,7 +110,7 @@ def list_evaluations(
 
     `counts` always describes the returned set: total items and how many are incomplete.
     """
-    owner_id = _deal_owner_id(db, current_user)
+    owner_id = _deal_owner_id(db, current_user, create=False)
     # shortcut: loads up to 10000 rows and sorts in Python; paginate when lists grow.
     deals = [
         d for d in deal_repo.list_by_user_id(db, user_id=owner_id, limit=10000)
@@ -147,7 +148,7 @@ def _compare_metrics(results: dict) -> dict:
     }
 
 
-@router.get("/compare")
+@router.get("/compare", response_model=ResponseEnvelope[CompareResponse])
 def compare_evaluations(
     ids: list[str] = Query(default=[]),
     metric: str = "",
@@ -160,7 +161,7 @@ def compare_evaluations(
     unique = list(dict.fromkeys(ids))
     if not 2 <= len(unique) <= 6:
         raise HTTPException(status_code=422, detail="Select 2 to 6 distinct evaluations")
-    owner_id = _deal_owner_id(db, current_user)
+    owner_id = _deal_owner_id(db, current_user, create=False)
     loaded, excluded = [], []
     for eid in unique:
         try:
@@ -169,11 +170,14 @@ def compare_evaluations(
             excluded.append({"id": eid, "reason": "not_found"})
     rows = []
     for deal, meta in loaded:
-        results = svc.compute_results(deal_from_record(deal.deal_data))
+        try:
+            results = svc.compute_results(deal_from_record(deal.deal_data))
+            complete, metrics = results["complete"], _compare_metrics(results)
+        except Exception:  # REQ-013: unreadable saved data is an Unknown row, never a 500
+            complete, metrics = False, dict.fromkeys(METRIC_LABELS)
         rows.append({
             "id": deal.id, "name": meta["name"], "address": deal.address,
-            "archived": bool(deal.archived), "complete": results["complete"],
-            "metrics": _compare_metrics(results),
+            "archived": bool(deal.archived), "complete": complete, "metrics": metrics,
         })
     order = rank_metric_values([r["metrics"][metric] for r in rows], metric)
     ranked = [
@@ -181,7 +185,7 @@ def compare_evaluations(
         for i, rank in order
     ]
     return _envelope(CompareResponse(
-        metric=metric, direction=_METRIC_DIRECTIONS[metric], rows=ranked, excluded=excluded,
+        metric=metric, direction=METRIC_DIRECTIONS[metric], rows=ranked, excluded=excluded,
     ).model_dump())
 
 
@@ -191,12 +195,12 @@ def get_evaluation(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user))
+    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user, create=False))
     return _envelope(_detail(deal))
 
 
 def _set_archived(db: Session, evaluation_id: str, current_user, value: bool) -> dict:
-    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user))
+    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user, create=False))
     # Idempotent; archiving never touches revision, snapshots, or decisions.
     if bool(deal.archived) != value:
         deal = deal_repo.update(db, db_obj=deal, updates={"archived": value})
@@ -387,7 +391,7 @@ def decision_readiness(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user))
+    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user, create=False))
     profile = deal_from_record(deal.deal_data)
     results = svc.compute_results(profile)
     missing = results["missing_fields"]
@@ -495,7 +499,7 @@ def list_history(
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
     """Saved analyses (origin save) and all decisions, newest first. Decision snapshots appear inside decisions."""
-    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user))
+    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user, create=False))
     limit = max(1, min(limit, 100))
     offset = max(0, offset)
     snapshots = db.exec(
@@ -538,7 +542,7 @@ def get_analysis(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user))
+    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user, create=False))
     snapshot = db.get(AnalysisSnapshot, snapshot_id)
     if snapshot is None or snapshot.deal_id != evaluation_id or snapshot.payload.get("origin") != "save":
         raise _not_found()
@@ -555,7 +559,7 @@ def get_decision(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user))
+    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user, create=False))
     decision = db.get(DealVerdict, decision_id)
     if decision is None or decision.deal_id != evaluation_id or decision.decision_type is None:
         raise _not_found()
@@ -574,7 +578,7 @@ def list_activity(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    owner_id = _deal_owner_id(db, current_user)
+    owner_id = _deal_owner_id(db, current_user, create=False)
     _load(db, evaluation_id, owner_id)
     limit = max(1, min(limit, 100))
     events = deal_repo.list_activity_events(

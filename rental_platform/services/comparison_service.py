@@ -15,7 +15,7 @@ METRIC_LABELS = {
     "dscr": "DSCR",
 }
 
-_METRIC_DIRECTIONS = {
+METRIC_DIRECTIONS = {
     "all_in_cost": "ascending",
     "equity_capture": "descending",
     "monthly_cash_flow": "descending",
@@ -225,12 +225,12 @@ def rank_comparisons(
     rows: Sequence[ComparisonRow], metric: str
 ) -> tuple[ComparisonRow, ...]:
     """Rank known values only; rows with an unknown metric remain unranked."""
-    if metric not in _METRIC_DIRECTIONS:
+    if metric not in METRIC_DIRECTIONS:
         raise ValueError(f"Unknown comparison metric: {metric}")
 
     known = [row for row in rows if row.metrics.get(metric) is not None]
     unknown = [row for row in rows if row.metrics.get(metric) is None]
-    reverse = _METRIC_DIRECTIONS[metric] == "descending"
+    reverse = METRIC_DIRECTIONS[metric] == "descending"
     ordered = sorted(known, key=lambda row: row.metrics[metric], reverse=reverse)
 
     ranked: list[ComparisonRow] = []
@@ -255,11 +255,11 @@ def rank_metric_values(
     competition ranking: 1,1,3). Unknown (None) values follow in input order with rank None.
     A known 0 is ranked, never treated as unknown.
     """
-    if metric not in _METRIC_DIRECTIONS:
+    if metric not in METRIC_DIRECTIONS:
         raise ValueError(f"Unknown comparison metric: {metric}")
     known = [i for i, v in enumerate(values) if v is not None]
     # sorted() is stable, so equal values keep input order (also under reverse=True)
-    known.sort(key=lambda i: values[i], reverse=_METRIC_DIRECTIONS[metric] == "descending")
+    known.sort(key=lambda i: values[i], reverse=METRIC_DIRECTIONS[metric] == "descending")
     out: list[tuple[int, Optional[int]]] = []
     rank = 0
     for pos, i in enumerate(known, start=1):

@@ -667,6 +667,54 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** CompareExcluded */
+        CompareExcluded: {
+            /** Id */
+            id: string;
+            /**
+             * Reason
+             * @constant
+             */
+            reason: "not_found";
+        };
+        /** CompareResponse */
+        CompareResponse: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "ascending" | "descending";
+            /** Excluded */
+            excluded: components["schemas"]["CompareExcluded"][];
+            /** Metric */
+            metric: string;
+            /** Rows */
+            rows: components["schemas"]["CompareRow"][];
+        };
+        /** CompareRow */
+        CompareRow: {
+            /** Address */
+            address: string | null;
+            /** Archived */
+            archived: boolean;
+            /** Complete */
+            complete: boolean;
+            /** Id */
+            id: string;
+            /** Metrics */
+            metrics: {
+                [key: string]: number | null;
+            };
+            /** Name */
+            name: string;
+            /** Rank */
+            rank: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ranked" | "unknown";
+        };
         /**
          * CriteriaInputs
          * @description Investor benchmarks. Explicit 0 is valid; explicit null reverts to the default.
@@ -882,6 +930,16 @@ export interface components {
         RefreshTokenRequest: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /** ResponseEnvelope[CompareResponse] */
+        ResponseEnvelope_CompareResponse_: {
+            data: components["schemas"]["CompareResponse"] | null;
+            /** Error */
+            error: {
+                [key: string]: unknown;
+            } | null;
+            /** Success */
+            success: boolean;
         };
         /** ResponseEnvelope[Token] */
         ResponseEnvelope_Token_: {
@@ -1790,9 +1848,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ResponseEnvelope_CompareResponse_"];
                 };
             };
             /** @description Validation Error */

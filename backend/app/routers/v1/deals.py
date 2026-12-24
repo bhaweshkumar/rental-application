@@ -77,9 +77,12 @@ def _envelope(data: object) -> dict:
     return {"success": True, "data": data, "error": None}
 
 
-def _deal_owner_id(db: Session, current_user: User | LocalPrincipal) -> str:
+def _deal_owner_id(db: Session, current_user: User | LocalPrincipal, *, create: bool = True) -> str:
+    """Owner id for the caller; read-only routes pass create=False so a GET never inserts the local user (REQ-014)."""
     if isinstance(current_user, LocalPrincipal):
         local = user_repo.get_by_email(db, email="local@rental-platform.local")
+        if local is None and not create:
+            return ""  # no local user yet, so no deals: reads return empty/not found
         if local is None:
             local = user_repo.create(
                 db,
@@ -361,7 +364,7 @@ def list_deals(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    owner_id = _deal_owner_id(db, current_user)
+    owner_id = _deal_owner_id(db, current_user, create=False)
     deals = deal_repo.list_by_user_id(db, user_id=owner_id)
     return _envelope([_deal_dict(deal) for deal in deals])
 
@@ -375,7 +378,7 @@ def list_portfolio(
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
     """List a consistent owner-scoped portfolio, including deleted deals."""
-    owner_id = _deal_owner_id(db, current_user)
+    owner_id = _deal_owner_id(db, current_user, create=False)
     rows = db.exec(
         select(Deal)
         .where(Deal.user_id == owner_id)
@@ -415,7 +418,7 @@ def get_deal(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    owner_id = _deal_owner_id(db, current_user)
+    owner_id = _deal_owner_id(db, current_user, create=False)
     deal = deal_repo.get_by_id_for_user(db, deal_id=deal_id, user_id=owner_id)
     if deal is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
@@ -466,7 +469,7 @@ def local_metrics(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    _deal_owner_id(db, current_user)
+    _deal_owner_id(db, current_user, create=False)
     return _envelope(deal_repo.local_metrics(db))
 
 
@@ -563,7 +566,7 @@ def list_decisions(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    owner_id = _deal_owner_id(db, current_user)
+    owner_id = _deal_owner_id(db, current_user, create=False)
     deal, verdicts = deal_repo.get_with_verdicts(db, deal_id=deal_id)
     if deal is None or deal.user_id != owner_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
@@ -694,7 +697,7 @@ def list_analyses(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    owner_id = _deal_owner_id(db, current_user)
+    owner_id = _deal_owner_id(db, current_user, create=False)
     if deal_repo.get_by_id_for_user(
         db, deal_id=deal_id, user_id=owner_id
     ) is None:
@@ -726,7 +729,7 @@ def get_analysis(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    owner_id = _deal_owner_id(db, current_user)
+    owner_id = _deal_owner_id(db, current_user, create=False)
     snapshot = deal_repo.get_analysis_snapshot(
         db,
         deal_id=deal_id,
