@@ -7,6 +7,7 @@ from rental_platform.models import DealProfile, VersionedAssessment
 from rental_platform.models.serialization import deal_from_record as _deal_from_record
 from rental_platform.services.verdict_service import (
     build_assessment,
+    evaluate_criteria,
     evaluate_assessment,
     evaluate_deal_assessment,
     get_missing_fields_for_step,
@@ -63,6 +64,7 @@ def build_snapshot_payload(
                 "reasons": list(evaluation.reasons),
                 "missing_fields": list(evaluation.missing_fields),
                 "metrics": metrics,
+                "criteria_results": evaluate_criteria(assessment, evaluation),
             },
         },
         "availability": {name: metric["state"] for name, metric in metrics.items()},

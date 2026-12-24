@@ -94,6 +94,13 @@ class ExpenseInputs(_Strict):
     monthly_other_expenses: Optional[Money] = None
 
 
+class CriteriaInputs(_Strict):
+    """Investor benchmarks. Explicit 0 is valid; explicit null reverts to the default."""
+
+    monthly_cash_flow_target: Optional[Money] = None
+    dscr_target: Optional[Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]] = None
+
+
 class EvaluationInputs(_Strict):
     """Partial update; omitted fields are left unchanged. purchase_price and
     rent_ready_repairs accept an explicit null to clear the value."""
@@ -104,6 +111,7 @@ class EvaluationInputs(_Strict):
     income: Optional[IncomeInputs] = None
     expenses: Optional[ExpenseInputs] = None
     rent_ready_repairs: Optional[Money] = None
+    criteria: Optional[CriteriaInputs] = None
 
 
 class EvaluationUpdate(_Strict):

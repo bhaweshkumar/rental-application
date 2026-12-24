@@ -101,7 +101,12 @@ def calculate_annual_operating_expenses(expenses: ExpenseLineItems) -> float:
 
 
 def classify_verdict(
-    monthly_cash_flow: Optional[float], dscr: Optional[float], *, has_missing_inputs: bool = False
+    monthly_cash_flow: Optional[float],
+    dscr: Optional[float],
+    *,
+    has_missing_inputs: bool = False,
+    monthly_cash_flow_target: float = 300.0,
+    dscr_target: float = 1.20,
 ) -> Tuple[str, List[str]]:
     """Classifies a deal according to the cash-flow-first passive rental rules."""
     reasons: List[str] = []
@@ -116,16 +121,16 @@ def classify_verdict(
     if reasons:
         return "Fail", reasons
 
-    if monthly_cash_flow >= 300 and dscr >= 1.20:
+    if monthly_cash_flow >= monthly_cash_flow_target and dscr >= dscr_target:
         return "Pass", [
-            "Monthly cash flow meets or exceeds the $300 passive-income target.",
-            "DSCR meets or exceeds the 1.20 lender safety threshold.",
+            f"Monthly cash flow meets or exceeds the ${monthly_cash_flow_target:,.0f} passive-income target.",
+            f"DSCR meets or exceeds the {dscr_target:.2f} lender safety threshold.",
         ]
 
-    if monthly_cash_flow < 300:
-        reasons.append("Monthly cash flow is positive but below the $300 target.")
-    if 1.0 <= dscr < 1.20:
-        reasons.append("DSCR is positive but below the 1.20 comfort threshold.")
+    if monthly_cash_flow < monthly_cash_flow_target:
+        reasons.append(f"Monthly cash flow is positive but below the ${monthly_cash_flow_target:,.0f} target.")
+    if 1.0 <= dscr < dscr_target:
+        reasons.append(f"DSCR is positive but below the {dscr_target:.2f} comfort threshold.")
 
     return "Caution", reasons or ["The deal is workable, but it does not clear the preferred passive-income buffer."]
 
@@ -527,7 +532,11 @@ def build_assessment(deal: DealProfile) -> VersionedAssessment:
     """Maps a refreshed DealProfile to the assessment the single engine evaluates (ADR-2)."""
     capital = deal.capital_markets_details
     inputs = deal.verdict_inputs
+    chosen = user_criteria(deal)
+    defaults = VersionedAssessment()
     return VersionedAssessment(
+        monthly_cash_flow_target=chosen.get("monthly_cash_flow_target", defaults.monthly_cash_flow_target),
+        dscr_target=chosen.get("dscr_target", defaults.dscr_target),
         purchase_mode=deal.other_details.get("wizard_purchase_mode"),
         purchase_price=deal.acquisition_details.purchase_price,
         monthly_rent=inputs.monthly_rent,
@@ -569,6 +578,38 @@ def evaluate_deal_assessment(deal: DealProfile) -> VersionedEvaluation:
             reasons=["Missing or invalid inputs: " + ", ".join(missing)],
         )
     return replace(evaluation, missing_fields=[])
+
+
+def user_criteria(deal: DealProfile) -> dict:
+    """Targets the investor explicitly chose; absent keys mean the defaults apply."""
+    return dict(deal.other_details.get("criteria") or {})
+
+
+def evaluate_criteria(assessment: VersionedAssessment, evaluation: VersionedEvaluation) -> List[dict]:
+    """Per-criterion result against the evaluated targets (FR-04)."""
+    cash_flow = evaluation.monthly_cash_flow
+    target = assessment.monthly_cash_flow_target
+    if cash_flow.state != "available" or cash_flow.value is None:
+        cf = ("cannot_evaluate", "Monthly cash flow is unavailable, so the target cannot be checked.")
+    elif cash_flow.value >= target:
+        cf = ("met", f"Monthly cash flow meets the ${target:,.0f} target.")
+    else:
+        cf = ("not_met", f"Monthly cash flow is below the ${target:,.0f} target.")
+
+    dscr = evaluation.dscr
+    dscr_target = assessment.dscr_target
+    if dscr.state == "not_applicable":
+        ds = ("not_applicable", "DSCR does not apply to cash purchases.")
+    elif dscr.state != "available" or dscr.value is None:
+        ds = ("cannot_evaluate", "DSCR is unavailable (missing inputs or no debt service), so the target cannot be checked.")
+    elif dscr.value >= dscr_target:
+        ds = ("met", f"DSCR meets the {dscr_target:.2f} target.")
+    else:
+        ds = ("not_met", f"DSCR is below the {dscr_target:.2f} target.")
+    return [
+        {"criterion": "monthly_cash_flow", "target": target, "status": cf[0], "reason": cf[1]},
+        {"criterion": "dscr", "target": dscr_target, "status": ds[0], "reason": ds[1]},
+    ]
 
 
 def refresh_deal_calculations(deal: DealProfile) -> None:

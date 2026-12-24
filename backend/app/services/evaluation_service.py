@@ -9,10 +9,13 @@ from typing import Optional
 from rental_platform.models.domain import DealProfile
 from rental_platform.services.market_service import apply_market_assumptions, set_vacancy_override
 from rental_platform.services.verdict_service import (
+    build_assessment,
+    evaluate_criteria,
     evaluate_deal_assessment,
     get_missing_fields_for_step,
     missing_fields_by_step,
     refresh_deal_calculations,
+    user_criteria,
 )
 
 from app.models.schemas.evaluations import EvaluationInputs
@@ -90,6 +93,16 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
             vi.vacancy_pct = ig.vacancy_pct
             set_vacancy_override(p, ig.vacancy_pct)
 
+    if inputs.criteria is not None:
+        chosen = user_criteria(p)
+        for name in inputs.criteria.model_fields_set:
+            value = getattr(inputs.criteria, name)
+            if value is None:
+                chosen.pop(name, None)  # null reverts to the default suggestion
+            else:
+                chosen[name] = value
+        p.other_details["criteria"] = chosen
+
     _set(p.expense_line_items, inputs.expenses)
     refresh_deal_calculations(p)
     return p
@@ -129,11 +142,20 @@ def compute_results(profile: DealProfile) -> dict:
     has_price = (p.acquisition_details.purchase_price or 0) > 0
     evaluation = evaluate_deal_assessment(p)
     missing = evaluation.missing_fields
+    assessment = build_assessment(p)
+    chosen = user_criteria(p)
     return {
         "engine_version": ENGINE_VERSION,
         "complete": not missing,
         "missing_fields": missing,
         "missing_fields_by_step": missing_fields_by_step(missing),
+        "criteria": {
+            "monthly_cash_flow_target": assessment.monthly_cash_flow_target,
+            "dscr_target": assessment.dscr_target,
+            "monthly_cash_flow_target_is_default": "monthly_cash_flow_target" not in chosen,
+            "dscr_target_is_default": "dscr_target" not in chosen,
+        },
+        "criteria_results": evaluate_criteria(assessment, evaluation),
         "verdict": {"status": evaluation.status, "reasons": list(evaluation.reasons)},
         # Null unless the state is available (REQ-DEC-02); no 0.0 for unknowns.
         "outputs": {
