@@ -95,4 +95,31 @@ describe('ValueAddStep', () => {
     expect(w.get('[data-testid=va-cash_out]').text()).toBe('Unavailable')
     expect(w.findAll('[data-testid=va-warnings] li')).toHaveLength(2)
   })
+
+  describe('rate vs level preset note', () => {
+    const note = (w: Awaited<ReturnType<typeof mountStep>>['w']) => w.find('[data-testid=rate-mismatch]')
+    it('appears after level changes from Light/20 to Heavy; button sends only the rate', async () => {
+      const { w, store } = await mountStep({ value_add: { rehab_level: 'Light', rehab_rate_per_sqft: 20 } })
+      expect(note(w).exists()).toBe(false)
+      await w.get('input[value=Heavy]').setValue()
+      await store.flush()
+      expect(note(w).text()).toContain('Saved rate $20 per sq ft differs from Heavy preset $65')
+      expect(note(w).text()).toContain('used in the calculation')
+      update.mockClear()
+      await w.get('[data-testid=use-preset-rate]').trigger('click')
+      await store.flush()
+      expect(sent()).toEqual([{ value_add: { rehab_rate_per_sqft: 65 } }])
+      expect(note(w).exists()).toBe(false)
+    })
+    it('no note when level or rate unknown', async () => {
+      expect((await mountStep({ value_add: { rehab_rate_per_sqft: 20 } })).w.find('[data-testid=rate-mismatch]').exists()).toBe(false)
+      expect((await mountStep({ value_add: { rehab_level: 'Heavy', rehab_rate_per_sqft: null } })).w.find('[data-testid=rate-mismatch]').exists()).toBe(false)
+    })
+    it('custom rate shows informational note only; nothing is sent', async () => {
+      const { w, store } = await mountStep({ value_add: { rehab_level: 'Light', rehab_rate_per_sqft: 22 } })
+      expect(note(w).exists()).toBe(true)
+      await store.flush()
+      expect(sent()).toEqual([])
+    })
+  })
 })

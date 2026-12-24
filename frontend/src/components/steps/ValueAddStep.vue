@@ -19,6 +19,13 @@ const rateField = computed(() => {
   const n = REHAB_PRESETS[l]
   return { ...rate!, suggested: n, suggestedText: `Suggested for ${l}: $${n} per sq ft` }
 })
+const savedRate = computed(() => (store.draft.value_add as { rehab_rate_per_sqft?: number | null } | undefined)?.rehab_rate_per_sqft ?? null)
+// Informational only: the saved rate is never changed on a level change; the user clicks to adopt the preset.
+const mismatch = computed(() => {
+  const l = level.value
+  return l && savedRate.value !== null && savedRate.value !== REHAB_PRESETS[l] ? { level: l, preset: REHAB_PRESETS[l] } : null
+})
+const usePreset = () => mismatch.value && store.setInput('value_add', 'rehab_rate_per_sqft', mismatch.value.preset)
 const choose = (v: string) => store.setInput('value_add', 'rehab_level', v)
 
 type Obj = Record<string, unknown>
@@ -53,6 +60,10 @@ const OUTPUTS = [
       </label>
     </fieldset>
     <FieldInput :field="rateField" />
+    <p v-if="mismatch" role="status" data-testid="rate-mismatch">
+      Saved rate ${{ savedRate }} per sq ft differs from {{ mismatch.level }} preset ${{ mismatch.preset }}. The saved rate is what is used in the calculation.
+      <button type="button" data-testid="use-preset-rate" @click="usePreset">Use ${{ mismatch.preset }}</button>
+    </p>
     <FieldInput :field="contingency!" />
     <FieldInput :field="arv!" />
     <FieldInput :field="refiLtv!" />
