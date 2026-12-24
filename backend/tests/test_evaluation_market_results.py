@@ -155,3 +155,35 @@ def test_old_shape_snapshot_reopens_unchanged(client, h):
         sess.commit()
     again = client.get(f"{URL}/{eid}/analyses/{snap['id']}", headers=h)
     assert again.status_code == 200 and again.json()["data"]["payload"] == old
+
+
+VA = {"rehab_rate_per_sqft": 20, "contingency_pct": 10, "arv": 250000, "refinance_ltv_pct": 75}
+
+
+def _no_sqft_eval(client, h):
+    d = _create(client, h)
+    f = {k: v for k, v in FILLED.items() if k != "property"}
+    r = _put(client, h, d["id"], 1, f | {"value_add": VA}).json()["data"]
+    return d["id"], r
+
+
+def test_unset_sq_ft_is_unknown_for_value_add(client, h):
+    eid, r = _no_sqft_eval(client, h)
+    v = r["results"]["value_add"]
+    assert v["status"] != "available" and v["base_rehab"] is None and v["total_rehab"] is None
+    assert "sq_ft" in v["missing"]
+    assert r["inputs"]["property"]["sq_ft"] == 1000  # stored number still shown
+    # setting sq_ft confirms it; clearing makes it unknown again
+    r = _prop(client, h, eid, r["revision"], sq_ft=1500)
+    v = r["results"]["value_add"]
+    assert v["total_rehab"] == 33000 and "sq_ft" not in v["missing"]
+    r = _prop(client, h, eid, r["revision"], sq_ft=None)
+    assert "sq_ft" in r["results"]["value_add"]["missing"] and r["results"]["value_add"]["total_rehab"] is None
+
+
+def test_sq_ft_resend_noop_and_first_confirmation_bumps_once(client, h):
+    eid, r = _no_sqft_eval(client, h)
+    r1 = _prop(client, h, eid, r["revision"], sq_ft=1000)  # first confirmation of a legacy value
+    assert r1["revision"] == r["revision"] + 1
+    r2 = _prop(client, h, eid, r1["revision"], sq_ft=1000)
+    assert r2["revision"] == r1["revision"]

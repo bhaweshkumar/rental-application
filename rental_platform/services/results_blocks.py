@@ -33,7 +33,9 @@ def build_value_add_block(deal) -> dict:
     a = build_assessment(deal)
     try:
         r = calculate_value_add(
-            deal.property_details.sq_ft, a.purchase_price,
+            # the domain default sq_ft (1000) is not an entry; only a confirmed value counts
+            deal.property_details.sq_ft if deal.other_details.get("sq_ft_explicit") else None,
+            a.purchase_price,
             *(saved.get(k) for k in _VA_KEYS),
             a.purchase_mode, a.down_payment, a.closing_costs, a.rent_ready_repairs,
         )

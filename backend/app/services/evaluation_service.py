@@ -63,6 +63,11 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
     pg = inputs.property
     if pg is not None:
         _set(prop, pg.model_copy(update={"unit_count": None}))
+        if "sq_ft" in pg.model_fields_set:  # confirmation marker used only by value-add
+            if pg.sq_ft is None:
+                p.other_details.pop("sq_ft_explicit", None)
+            else:
+                p.other_details["sq_ft_explicit"] = True
         if pg.address is not None:
             prop.address = pg.address.strip()
         if pg.market_phase is not None or pg.state is not None:
