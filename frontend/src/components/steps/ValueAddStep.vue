@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import ValueAddChart from '@/components/steps/ValueAddChart.vue'
 import FieldInput from '@/components/FieldInput.vue'
 import { formatCurrency } from '@/format'
 import { FIELDS, MISSING_LABELS, REHAB_LEVELS, REHAB_PRESETS } from '@/stepFields'
@@ -37,6 +38,8 @@ const label = (k: string) => MISSING_LABELS[k] ?? (k === 'purchase_price' ? 'Pur
 const missingItems = computed(() => missing.value.map((k) => ({ k, text: label(k), step: STEP_OF[k] })))
 const updating = computed(() => store.status === 'dirty' || store.status === 'saving')
 
+const num = (v: unknown) => (typeof v === 'number' ? v : null)
+const savedArv = computed(() => num((store.draft.value_add as { arv?: unknown } | undefined)?.arv))
 const OUTPUTS = [
   { key: 'base_rehab', label: 'Base rehab', formula: 'Base rehab = sq ft x rehab rate per sq ft' },
   { key: 'contingency', label: 'Contingency', formula: 'Contingency = base rehab x contingency %' },
@@ -82,6 +85,7 @@ const OUTPUTS = [
     <ul v-if="warnings.length" data-testid="va-warnings">
       <li v-for="w in warnings" :key="w"><strong>Warning:</strong> {{ w }}</li>
     </ul>
+    <ValueAddChart v-if="!updating" :all-in="num(res.all_in_cost)" :arv="savedArv" :equity="num(res.equity_capture)" />
     <dl>
       <div v-for="o in OUTPUTS" :key="o.key" class="row">
         <dt>{{ o.label }}</dt>

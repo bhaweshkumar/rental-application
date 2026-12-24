@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 
 import CriteriaPanel from '@/components/CriteriaPanel.vue'
+import RiskLabel from '@/components/RiskLabel.vue'
 import MetricCard from '@/components/MetricCard.vue'
 import { assessmentLabel, formatCurrency, formatPercent, formatRatio } from '@/format'
 import { FIELDS, MISSING_LABELS } from '@/stepFields'
@@ -50,6 +51,7 @@ const states = computed(() => (r.value.output_states ?? {}) as Record<string, st
 const incomplete = computed(() => ((r.value.missing_fields as string[] | undefined) ?? []).length > 0)
 const verdict = computed(() => r.value.verdict as { status?: string; reasons?: string[] } | undefined)
 const verdictText = computed(() => assessmentLabel(verdict.value?.status))
+const market = computed(() => r.value.market as { market_phase?: string | null; state?: string | null; risk_label?: string; risk_as_of?: string; risk_source?: string; vacancy_pct?: number | null; vacancy_is_override?: boolean } | undefined)
 const engine = computed(() => r.value.engine_version as string | undefined)
 
 const FIELD_LABEL = new Map(Object.values(FIELDS).flat().map((f) => [f.key, f.label]))
@@ -136,6 +138,16 @@ onMounted(() => {
           <MetricCard :id="m.key" :label="m.label" :unit="m.unit" :value="m.value" :explanation="m.explanation" :inputs="m.inputs" :missing="m.missing" :updating="updating" />
         </li>
       </ul>
+    </section>
+
+    <section v-if="market" aria-labelledby="market-h" data-testid="market-block">
+      <h2 id="market-h">Market assumptions</h2>
+      <p>Market phase: {{ market.market_phase ?? 'Not set' }}. State: {{ market.state ?? 'Not set' }}.</p>
+      <RiskLabel :market="market" />
+      <p v-if="market.vacancy_pct != null" data-testid="market-vacancy">
+        Vacancy: {{ formatPercent(market.vacancy_pct) }}
+        ({{ market.vacancy_is_override ? 'Your override' : `Default for ${market.market_phase ?? 'the selected phase'}` }}).
+      </p>
     </section>
 
     <p class="disclaimer" data-testid="disclaimer">
