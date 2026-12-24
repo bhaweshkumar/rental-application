@@ -13,6 +13,7 @@ export interface EvaluationSummary {
   complete: boolean
   updated_at: string | null
   revision: number
+  archived?: boolean
 }
 export interface EvaluationList {
   items: EvaluationSummary[]
@@ -59,8 +60,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     response = await fetch(`${BASE}${path}`, {
       method,
-      headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      // FormData: the browser sets the multipart Content-Type (with boundary) itself.
+      headers: body === undefined || body instanceof FormData ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, 'NETWORK', 'Could not reach the server.')
@@ -88,7 +90,37 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return payload.data as T
 }
 
-export const listEvaluations = () => request<EvaluationList>('GET', '/evaluations')
+// The server default is archived=false, so the query is sent only for the archived view.
+export const listEvaluations = (archived = false) =>
+  request<EvaluationList>('GET', archived ? '/evaluations?archived=true' : '/evaluations')
+export const archiveEvaluation = (id: string) =>
+  request<EvaluationDetail>('POST', `/evaluations/${encodeURIComponent(id)}/archive`)
+export const unarchiveEvaluation = (id: string) =>
+  request<EvaluationDetail>('POST', `/evaluations/${encodeURIComponent(id)}/unarchive`)
+
+// GET /deals/metrics/local returns an untyped dict keyed by UTC month ("YYYY-MM"); see
+// DealRepository.local_metrics. "investors" is a per-installation flag, not a person count.
+export interface LocalMonthMetrics {
+  investors: number
+  pursue: number
+  pass: number
+  investigate_further: number
+  complete_decisions: number
+  decisions_with_gaps: number
+}
+export const getLocalMetrics = () => request<Record<string, LocalMonthMetrics>>('GET', '/deals/metrics/local')
+
+// POST /imports/crm-deals (multipart field "file"); report shape from crm_import_service.import_records.
+export interface CrmImportReport {
+  imported: { index: number; id: string; name: string }[]
+  skipped: { index: number; reason: string; existing_id?: string }[]
+  failed: { index: number; error: string }[]
+}
+export const importCrmDeals = (file: File) => {
+  const form = new FormData()
+  form.append('file', file)
+  return request<CrmImportReport>('POST', '/imports/crm-deals', form)
+}
 export const createEvaluation = (body: EvaluationCreate) => request<EvaluationDetail>('POST', '/evaluations', body)
 export const getEvaluation = (id: string) => request<EvaluationDetail>('GET', `/evaluations/${encodeURIComponent(id)}`)
 export const updateEvaluation = (id: string, body: EvaluationUpdate) =>

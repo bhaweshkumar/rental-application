@@ -14,8 +14,9 @@ vi.mock('@/api/client', async (orig) => ({
   listEvaluations: vi.fn<typeof import('@/api/client').listEvaluations>(),
   createEvaluation: vi.fn<typeof import('@/api/client').createEvaluation>(),
   duplicateEvaluation: vi.fn<typeof import('@/api/client').duplicateEvaluation>(),
+  getLocalMetrics: vi.fn<typeof import('@/api/client').getLocalMetrics>(),
 }))
-import { createEvaluation, duplicateEvaluation, listEvaluations } from '@/api/client'
+import { createEvaluation, duplicateEvaluation, getLocalMetrics, listEvaluations } from '@/api/client'
 
 const item = (id: string, complete: boolean, step = 'income'): EvaluationSummary => ({
   id, name: `N-${id}`, address: `Addr ${id}`, current_step: step, complete, updated_at: null, revision: 1,
@@ -43,6 +44,7 @@ beforeEach(() => {
   vi.mocked(listEvaluations).mockReset()
   vi.mocked(createEvaluation).mockReset()
   vi.mocked(duplicateEvaluation).mockReset()
+  vi.mocked(getLocalMetrics).mockReset().mockResolvedValue({})
 })
 
 describe('HomeView', () => {

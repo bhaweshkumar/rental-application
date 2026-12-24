@@ -3,9 +3,11 @@ import { defineStore } from 'pinia'
 
 import {
   ApiError,
+  archiveEvaluation,
   createEvaluation,
   duplicateEvaluation,
   listEvaluations,
+  unarchiveEvaluation,
   type EvaluationCreate,
   type EvaluationDetail,
   type EvaluationSummary,
@@ -19,16 +21,19 @@ export const useEvaluationsStore = defineStore('evaluations', () => {
   const loading = ref(false)
   const loaded = ref(false)
   const error = ref<string | null>(null)
+  const archived = ref(false) // which set the list currently shows
 
   // Items arrive sorted by most recently updated.
   const complete = computed(() => counts.value.total - counts.value.incomplete)
   const resumable = computed(() => items.value.find((i) => !i.complete) ?? null)
 
-  async function load() {
+  // Other callers (Home) call load() and so always get the active set.
+  async function load(showArchived = false) {
     loading.value = true
     error.value = null
+    archived.value = showArchived
     try {
-      const data = await listEvaluations()
+      const data = await listEvaluations(showArchived)
       items.value = data.items
       counts.value = data.counts
       loaded.value = true
@@ -45,9 +50,15 @@ export const useEvaluationsStore = defineStore('evaluations', () => {
   }
   async function duplicate(id: string): Promise<EvaluationDetail> {
     const copy = await duplicateEvaluation(id)
-    await load()
+    await load(archived.value)
     return copy
   }
 
-  return { items, counts, complete, resumable, loading, loaded, error, load, create, duplicate }
+  // Both throw so the calling view can announce the failure; success reloads the current view.
+  async function setArchived(id: string, value: boolean) {
+    await (value ? archiveEvaluation(id) : unarchiveEvaluation(id))
+    await load(archived.value)
+  }
+
+  return { archived, setArchived, items, counts, complete, resumable, loading, loaded, error, load, create, duplicate }
 })

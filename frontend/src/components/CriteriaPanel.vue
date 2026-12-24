@@ -1,0 +1,117 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+
+import { formatCurrency, formatRatio } from '@/format'
+import { parseNumber } from '@/stepFields'
+import { useEvaluationStore } from '@/stores/evaluation'
+
+type Key = 'monthly_cash_flow' | 'dscr'
+interface Def { key: Key; field: 'monthly_cash_flow_target' | 'dscr_target'; label: string; suggested: number; max: number; fmt: (n: number) => string }
+const DEFS: Def[] = [
+  { key: 'monthly_cash_flow', field: 'monthly_cash_flow_target', label: 'Monthly cash flow target (US dollars per month)', suggested: 300, max: 1e12, fmt: (n) => formatCurrency(n) ?? '' },
+  { key: 'dscr', field: 'dscr_target', label: 'DSCR target (ratio)', suggested: 1.2, max: 100, fmt: (n) => formatRatio(n) ?? '' },
+]
+const STATUS: Record<string, { icon: string; text: string }> = {
+  met: { icon: '✓', text: 'Met' },
+  not_met: { icon: '✗', text: 'Not met' },
+  not_applicable: { icon: '–', text: 'Not applicable' },
+  cannot_evaluate: { icon: '?', text: 'Cannot evaluate' },
+}
+
+interface Result { criterion: string; status: string; reason: string }
+const store = useEvaluationStore()
+const criteria = computed(() => (store.results.criteria ?? {}) as Record<string, number | boolean>)
+const results = computed(() => (store.results.criteria_results ?? []) as Result[])
+const isDefault = (d: Def) => criteria.value[`${d.field}_is_default`] !== false
+const stored = (d: Def) => (isDefault(d) ? '' : String(criteria.value[d.field] ?? ''))
+
+const text = ref<Record<Key, string>>({ monthly_cash_flow: '', dscr: '' })
+const errors = ref<Record<Key, string>>({ monthly_cash_flow: '', dscr: '' })
+for (const d of DEFS) text.value[d.key] = stored(d)
+// A server echo or reload replaces the text only when it differs from what is typed.
+watch(() => DEFS.map(stored), (vals) => {
+  DEFS.forEach((d, i) => {
+    if (parseNumber(text.value[d.key]) !== parseNumber(vals[i] ?? '')) text.value[d.key] = vals[i] ?? ''
+  })
+})
+
+function commit(d: Def, value: number | null) {
+  store.patchInputs({ criteria: { [d.field]: value } })
+}
+function onInput(d: Def, v: string) {
+  text.value[d.key] = v
+  const n = parseNumber(v)
+  if (n === null) { errors.value[d.key] = ''; return } // clearing never sends; use "Reset to default"
+  if (!Number.isFinite(n) || n < 0 || n > d.max) { errors.value[d.key] = `Enter a value from 0 to ${d.max.toLocaleString('en-US')}.`; return }
+  errors.value[d.key] = ''
+  commit(d, n)
+}
+const onBlur = () => { if (store.status === 'dirty') void store.flush() }
+function useSuggested(d: Def) {
+  text.value[d.key] = String(d.suggested)
+  errors.value[d.key] = ''
+  commit(d, d.suggested)
+  void store.flush()
+}
+function reset(d: Def) {
+  text.value[d.key] = ''
+  errors.value[d.key] = ''
+  commit(d, null)
+  void store.flush()
+}
+const resultFor = (d: Def) => results.value.find((r) => r.criterion === d.key)
+const statusOf = (d: Def) => STATUS[resultFor(d)?.status ?? ''] ?? { icon: '', text: 'Not available yet' }
+</script>
+
+<template>
+  <section aria-labelledby="criteria-h" data-testid="criteria">
+    <h2 id="criteria-h">Your criteria</h2>
+    <p>Targets the verdict is checked against. Changing a target updates the results below.</p>
+    <ul class="criteria-list" aria-live="polite">
+      <li v-for="d in DEFS" :key="d.key" :data-testid="`criterion-${d.key}`">
+        <div class="field">
+          <label :for="`crit-${d.key}`">{{ d.label }}</label>
+          <input
+            :id="`crit-${d.key}`"
+            :value="text[d.key]"
+            inputmode="decimal"
+            autocomplete="off"
+            :placeholder="isDefault(d) ? String(d.suggested) : undefined"
+            :aria-describedby="`crit-${d.key}-help`"
+            :aria-invalid="errors[d.key] ? 'true' : undefined"
+            @input="(e) => onInput(d, (e.target as HTMLInputElement).value)"
+            @blur="onBlur"
+          />
+          <small :id="`crit-${d.key}-help`" class="field-help">
+            <template v-if="isDefault(d)">
+              Suggested default: {{ d.fmt(d.suggested) }} (not yet confirmed; in use until you set a value).
+              <button type="button" :data-testid="`use-suggested-${d.key}`" @click="useSuggested(d)">Use suggested value</button>
+            </template>
+            <template v-else>
+              Your value: {{ d.fmt(Number(criteria[d.field])) }}.
+              <button type="button" :data-testid="`reset-${d.key}`" @click="reset(d)">Reset to default ({{ d.fmt(d.suggested) }})</button>
+            </template>
+          </small>
+          <small v-if="errors[d.key]" class="field-error">{{ errors[d.key] }}</small>
+        </div>
+        <p :data-testid="`status-${d.key}`" class="status">
+          <strong><span aria-hidden="true">{{ statusOf(d).icon }}</span> {{ statusOf(d).text }}</strong>
+          <span v-if="resultFor(d)"> — {{ resultFor(d)!.reason }}</span>
+        </p>
+      </li>
+    </ul>
+  </section>
+</template>
+
+<style scoped>
+.criteria-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.field { display: grid; gap: 0.25rem; max-width: 32rem; }
+label { font-weight: 600; }
+input { font: inherit; padding: 0.5rem; }
+input:focus-visible { outline: 3px solid var(--p-primary-color, #0f766e); outline-offset: 2px; }
+.field-help { color: #475569; }
+.field-error { color: #b91c1c; font-weight: 600; }
+.field-error::before { content: 'Error: '; }
+[aria-invalid='true'] { border: 2px solid #b91c1c; }
+.status { margin: 0.25rem 0 0; }
+</style>

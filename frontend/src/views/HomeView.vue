@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 
+import LocalMetricsPanel from '@/components/LocalMetricsPanel.vue'
 import { useEvaluationsStore } from '@/stores/evaluations'
 
 const store = useEvaluationsStore()
@@ -56,4 +57,6 @@ const stepPath = (id: string, step: string) => `/evaluations/${id}/${step}`
       </ul>
     </section>
   </template>
+
+  <LocalMetricsPanel />
 </template>

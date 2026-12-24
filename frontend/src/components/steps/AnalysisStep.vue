@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 
+import CriteriaPanel from '@/components/CriteriaPanel.vue'
 import MetricCard from '@/components/MetricCard.vue'
 import { assessmentLabel, formatCurrency, formatPercent, formatRatio } from '@/format'
 import { FIELDS, MISSING_LABELS } from '@/stepFields'
@@ -104,6 +105,8 @@ onMounted(() => {
       </template>
       <p v-else>Not available yet</p>
     </section>
+
+    <CriteriaPanel />
 
     <p v-if="incomplete" data-testid="incomplete" role="status"><strong>Incomplete:</strong> fill in the missing fields before you record a decision.</p>
 
