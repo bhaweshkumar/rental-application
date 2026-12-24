@@ -58,7 +58,7 @@ def test_is_complete_false_for_new_profile_true_when_filled():
         p,
         _inputs(
             property={"state": "Texas"},
-            purchase_price=250000,
+            property={"state": "Texas", "sq_ft": 1500, "year_built": 1995, "market_phase": "Expansion"},
             financing={
                 "purchase_mode": "financed", "closing_costs_pct": 3,
                 "interest_rate_pct": 7.5, "term_years": 30,
