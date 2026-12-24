@@ -121,3 +121,62 @@ land percentage, or cost-segregation percentages produce actionable validation.
 - Existing DCF and underwriting regression suites.
 - Run `pytest tests/`.
 - Run `cd backend && pytest tests/` only if persistence/API contracts change.
+
+## Amendment A1 (2026-12-24): Vue and API delivery
+
+The calculation layer (`refinance_service.py`, `tax_service.py`,
+`estimate_outstanding_principal`) predates the Vue redesign and the FastAPI
+evaluation API. This amendment delivers the same calculations through the API
+and the Analysis step. REQ-001 to REQ-005 and the formulas are unchanged except
+where stated. Owner decisions on 2026-12-24: extend the value-add inputs; two
+Analysis sections; land value unavailable until entered; payoff by exact
+months.
+
+### Decisions
+
+| ID | Decision | Alternatives rejected |
+| --- | --- | --- |
+| D-A1-1 | Refinance reuses the saved Value-add `arv` and `refinance_ltv_pct`. It adds three saved inputs: `refinance_interest_rate_pct`, `stabilization_months`, `closing_costs`. One refinance answer: `results.refinance` is authoritative. | Independent ARV and LTV inputs; keep two parallel refinance numbers |
+| D-A1-1a | `results.value_add.refi_loan` and `cash_out` keep their keys and formulas for compatibility. The UI labels the value-add cash-out figure "before payoff and closing costs" and points to the Refinance section for the full result. `[Ruling]` this keeps Phase 2 contracts and snapshots intact. | Remove or redefine the Phase 2 keys |
+| D-A1-2 | Two sections in the Analysis step, below Projection: Refinance and Depreciation. Inputs are saved per evaluation in the existing evaluation JSON (`inputs.refinance`, `inputs.depreciation`). No migration. Completeness and the decision gate are unchanged. | Refinance inside the Value-add step |
+| D-A1-3 | Land percentage has no default. Depreciation is `unavailable` with a reason until a land percentage is entered. | Suggest 20% |
+| D-A1-4 | Original-loan payoff is the remaining amortized principal after `stabilization_months` exact months. A month-based calculation is added next to the year-based `estimate_outstanding_principal`; existing outputs are unchanged. | Round months up to whole years |
+| D-A1-5 | Refinance closing costs are never zero-filled: unknown until the user enters an amount (explicit 0 stays known). This is excluded from the scoped-zero rule of Phase 2 A2 because REQ-001 requires it. | Zero-fill |
+| D-A1-6 | Cost segregation is off by default. Its 5-year and 15-year percentages show 15 and 10 as suggestions, saved only when the user sets them. | Enabled by default |
+| D-A1-7 | Snapshots gain additive `refinance` and `depreciation` keys; `schema_version` stays 2. `ENGINE_VERSION` becomes `2026.12.6`. | Snapshot version bump |
+
+### Requirements
+
+- REQ-006 (inputs): the PATCH accepts `refinance` (`refinance_interest_rate_pct`
+  0 to 100, `stabilization_months` integer 0 to 120, `closing_costs` money) and
+  `depreciation` (`land_value_pct` 0 to 100, `enable_cost_segregation` boolean,
+  `cost_seg_5_year_pct` and `cost_seg_15_year_pct` each 0 to 100). A cost
+  segregation sum above 100 is reported as `invalid` with a reason, not a 500.
+  Explicit null removes a saved value.
+- REQ-007 (results): `results.refinance` carries `status`, `new_loan_amount`,
+  `original_loan_payoff`, `closing_costs`, `cash_pulled_out`, `capital_remaining`,
+  per-output states, a `cash_floored` flag with an explanation when the
+  computed cash pulled was negative, and `reasons`. `results.depreciation`
+  carries `status`, improvement basis, year-1 standard and bonus depreciation,
+  total year 1, remaining basis, annual after year 1, and `reasons`. Unknown
+  values are null, never 0. Cash purchases have no original loan, so payoff is 0.
+- REQ-008 (snapshot): a saved snapshot records both blocks and the saved
+  inputs. Existing snapshots reopen unchanged.
+- REQ-009 (Vue): the Analysis step shows both sections with the saved inputs,
+  default suggestions where D-A1-6 applies, per-value states, and the reasons.
+  "No capital remaining" appears when capital left is zero or below. No
+  "infinite", "tax-free", "guaranteed", or tax-savings wording. Copy states the
+  figures are estimates, not lender, tax or legal advice.
+- REQ-010 (non-regression): existing refinance, tax, DCF and underwriting tests
+  pass unchanged; verdict, criteria, completeness and the decision gate do not
+  change.
+
+### Amendment A1 constraints
+
+- No migration; Alembic head stays `0001_initial_schema`.
+- Refinance and depreciation never gate completeness or the decision.
+- Estimates only: not guarantees, tax filing advice, or lender approval.
+
+**Confidence:** High for formulas (implemented and tested); Medium for the
+month-based payoff and the Value-add compatibility ruling D-A1-1a.
+**Open questions:** none.
