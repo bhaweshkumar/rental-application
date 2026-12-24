@@ -8,6 +8,7 @@ from typing import Optional
 
 from rental_platform.models.domain import DealProfile
 from rental_platform.services.market_service import apply_market_assumptions, set_vacancy_override
+from rental_platform.services.results_blocks import build_market_block, build_value_add_block
 from rental_platform.services.verdict_service import (
     build_assessment,
     evaluate_criteria,
@@ -205,6 +206,8 @@ def compute_results(profile: DealProfile) -> dict:
             output: getattr(evaluation, metric).state for output, metric in _OUTPUT_METRICS.items()
         },
         # Financing values are unavailable (null) without a purchase price.
+        "market": build_market_block(p),
+        "value_add": build_value_add_block(p),
         "financing": {
             "loan_amount": _num(cap.loan_amount, has_price),
             "down_payment": _num(cap.down_payment, has_price),

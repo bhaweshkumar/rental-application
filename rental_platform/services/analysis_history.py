@@ -5,6 +5,7 @@ from typing import Optional
 
 from rental_platform.models import DealProfile, VersionedAssessment
 from rental_platform.models.serialization import deal_from_record as _deal_from_record
+from rental_platform.services.results_blocks import build_market_block, build_value_add_block
 from rental_platform.services.verdict_service import (
     build_assessment,
     evaluate_criteria,
@@ -66,6 +67,8 @@ def build_snapshot_payload(
                 "metrics": metrics,
                 "criteria_results": evaluate_criteria(assessment, evaluation),
             },
+            "market": build_market_block(working),
+            "value_add": build_value_add_block(working),
         },
         "availability": {name: metric["state"] for name, metric in metrics.items()},
         "warnings": get_warnings(working),
