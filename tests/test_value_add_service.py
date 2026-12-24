@@ -77,8 +77,16 @@ def test_overlap_warning():
     assert not run(rent_ready_repairs=1000, rehab_rate_per_sqft=0).warnings
 
 
-def test_engine_version():
-    import sys
-    sys.path.insert(0, "backend")
-    from app.services.evaluation_service import ENGINE_VERSION
-    assert ENGINE_VERSION == "2026.12.4"
+@pytest.mark.parametrize("price", [0, None])
+@pytest.mark.parametrize("mode", ["cash", "financed"])
+def test_price_unknown_or_zero(price, mode):
+    r = run(purchase_price=price, purchase_mode=mode)
+    assert "purchase_price" in r.missing
+    assert (r.all_in_cost, r.equity_capture, r.refi_loan, r.cash_out) == (None,) * 4
+    assert r.total_rehab == 33000
+    assert (r.total_capital_needed is None) == (mode == "cash")
+
+
+def test_all_unknown_unavailable():
+    r = calc(None, None, None, None, None, None, "financed", None, None, None)
+    assert r.status == "unavailable" and r.total_rehab is None

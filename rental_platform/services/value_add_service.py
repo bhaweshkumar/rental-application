@@ -34,10 +34,13 @@ def calculate_value_add(
 
     r = ValueAddResult()
     cash = purchase_mode == "cash"
-    inputs = {"sq_ft": sq_ft, "purchase_price": purchase_price,
+    # zero or negative price is an unknown required input (brrrr rejects zero)
+    price = purchase_price if purchase_price is not None and purchase_price > 0 else None
+    inputs = {"sq_ft": sq_ft, "purchase_price": price,
               "rehab_rate_per_sqft": rehab_rate_per_sqft, "contingency_pct": contingency_pct,
-              "arv": arv, "refinance_ltv_pct": refinance_ltv_pct, "closing_costs": closing_costs,
-              ("purchase_price" if cash else "down_payment"): down_payment if not cash else purchase_price}
+              "arv": arv, "refinance_ltv_pct": refinance_ltv_pct, "closing_costs": closing_costs}
+    if not cash:
+        inputs["down_payment"] = down_payment
     r.missing = [k for k, v in inputs.items() if v is None]
 
     if sq_ft is not None and rehab_rate_per_sqft is not None and contingency_pct is not None:
@@ -45,15 +48,12 @@ def calculate_value_add(
         r.contingency = r.base_rehab * contingency_pct / 100.0
         r.total_rehab = r.base_rehab + r.contingency
 
-    # brrrr rejects a zero price; zero price is treated as unavailable
-    m = calculate_brrrr_metrics(purchase_price or None, r.total_rehab, arv, refinance_ltv_pct)
-    r.all_in_cost, r.equity_capture, r.refi_loan, r.cash_out = (
-        m.all_in_cost, m.equity_capture, m.refi_loan_amount, m.cash_out_proceeds)
-    if purchase_price is None or purchase_price == 0:
-        # refi loan needs no purchase price
-        r.refi_loan = arv * refinance_ltv_pct / 100.0 if arv is not None and refinance_ltv_pct is not None else None
+    if price is not None:
+        m = calculate_brrrr_metrics(price, r.total_rehab, arv, refinance_ltv_pct)
+        r.all_in_cost, r.equity_capture, r.refi_loan, r.cash_out = (
+            m.all_in_cost, m.equity_capture, m.refi_loan_amount, m.cash_out_proceeds)
 
-    upfront = purchase_price if cash else down_payment
+    upfront = price if cash else down_payment
     if upfront is not None and closing_costs is not None and r.total_rehab is not None:
         r.total_capital_needed = upfront + closing_costs + r.total_rehab
 
