@@ -71,6 +71,10 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
         _set(cap, fg.model_copy(update={"mode": None, "purchase_mode": None}))
         if fg.closing_costs_pct is not None:
             cap.closing_costs_explicit = True
+        if fg.interest_rate_pct is not None:
+            cap.interest_rate_explicit = True
+        if fg.term_years is not None:
+            cap.term_years_explicit = True
 
     ig = inputs.income
     if ig is not None:
@@ -176,7 +180,8 @@ def editable_view(profile: DealProfile) -> dict:
         )},
         "financing": {f: getattr(cap, f) for f in (
             "ltv_pct", "down_payment", "closing_costs_pct", "interest_rate_pct",
-            "term_years", "closing_costs_explicit",
+            "term_years", "closing_costs_explicit", "interest_rate_explicit",
+            "term_years_explicit",
         )},
         "other": {k: v for k, v in profile.other_details.items() if k != "evaluation"},
     }

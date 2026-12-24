@@ -237,6 +237,9 @@ def _build_capital_details(purchase_price: float, ltv_pct: int, rate_pct: float,
         closing_costs=closing_costs,
         monthly_payment=monthly_payment,
         annual_debt_service=monthly_payment * 12,
+        closing_costs_explicit=True,
+        interest_rate_explicit=True,
+        term_years_explicit=True,
     )
 
 
@@ -303,6 +306,7 @@ def test_itemized_expense_overflow_is_unavailable_in_all_evaluation_paths(overri
     deal.acquisition_details.purchase_price = 250000
     deal.verdict_inputs.monthly_rent = 2500
     deal.verdict_inputs.rent_ready_repairs = 0
+    deal.capital_markets_details.closing_costs_explicit = True
     assert "expense_items" in get_missing_fields_for_step("expenses", deal)
     refresh_deal_calculations(deal)
     outputs = deal.verdict_outputs
@@ -380,6 +384,7 @@ def test_invalid_expenses_clear_verdict_and_refreshed_underwriting(value):
     deal.acquisition_details.purchase_price = 250000
     deal.verdict_inputs.monthly_rent = 2500
     deal.verdict_inputs.rent_ready_repairs = 0
+    deal.capital_markets_details.closing_costs_explicit = True
     refresh_deal_calculations(deal)
     assert deal.verdict_outputs.noi is not None
     deal.expense_line_items.monthly_hoa = value
@@ -559,6 +564,7 @@ def test_get_missing_fields_for_step_blocks_progression_until_required_inputs_pr
     deal.acquisition_details.purchase_price = 200000
 
     deal.verdict_inputs.rent_ready_repairs = 0
+    deal.capital_markets_details.closing_costs_explicit = True
     assert get_missing_fields_for_step("property", deal) == []
     deal.verdict_inputs.monthly_rent = None
     assert "monthly_rent" in get_missing_fields_for_step("rent", deal)
@@ -738,6 +744,9 @@ def test_refresh_deal_calculations_recomputes_financing_verdict_and_underwriting
     deal.capital_markets_details.interest_rate_pct = 7.5
     deal.capital_markets_details.term_years = 30
     deal.capital_markets_details.closing_costs_pct = 3
+    deal.capital_markets_details.closing_costs_explicit = True
+    deal.capital_markets_details.interest_rate_explicit = True
+    deal.capital_markets_details.term_years_explicit = True
     deal.other_details["wizard_financing_mode"] = "LTV %"
     deal.other_details["wizard_purchase_mode"] = "financed"
 
@@ -761,6 +770,7 @@ def test_refresh_unknown_purchase_price_clears_purchase_dependent_outputs(financ
     deal.capital_markets_details.down_payment = 50000
     deal.verdict_inputs.monthly_rent = 2500
     deal.verdict_inputs.rent_ready_repairs = 5000
+    deal.capital_markets_details.closing_costs_explicit = True
     refresh_deal_calculations(deal)
     assert deal.capital_markets_details.down_payment > 0
     assert deal.verdict_outputs.total_cash_required > 0
@@ -793,6 +803,7 @@ def test_refresh_restores_investor_down_payment_after_unknown_purchase(purchase_
     deal.acquisition_details.purchase_price = 250000
     deal.capital_markets_details.down_payment = 50000
     deal.verdict_inputs.rent_ready_repairs = 0
+    deal.capital_markets_details.closing_costs_explicit = True
     refresh_deal_calculations(deal)
 
     deal.acquisition_details.purchase_price = purchase_price
@@ -849,6 +860,7 @@ def test_no_debt_cash_flow_is_noi_over_twelve_not_zero():
     deal.acquisition_details.purchase_price = 300000
     deal.verdict_inputs.monthly_rent = 3000
     deal.verdict_inputs.rent_ready_repairs = 0
+    deal.capital_markets_details.closing_costs_explicit = True
     deal.expense_line_items.annual_property_taxes = 3000
     deal.expense_line_items.annual_insurance = 1200
     deal.expense_line_items.monthly_property_management = 200

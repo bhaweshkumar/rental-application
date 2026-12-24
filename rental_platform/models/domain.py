@@ -73,6 +73,8 @@ class CapitalMarketsDetails:
     monthly_payment: float = 0.0
     annual_debt_service: float = 0.0
     closing_costs_explicit: bool = False
+    interest_rate_explicit: bool = False
+    term_years_explicit: bool = False
 
 
 @dataclass

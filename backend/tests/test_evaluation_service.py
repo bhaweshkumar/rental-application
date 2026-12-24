@@ -59,7 +59,10 @@ def test_is_complete_false_for_new_profile_true_when_filled():
         _inputs(
             property={"state": "Texas"},
             purchase_price=250000,
-            financing={"purchase_mode": "financed"},
+            financing={
+                "purchase_mode": "financed", "closing_costs_pct": 3,
+                "interest_rate_pct": 7.5, "term_years": 30,
+            },
             rent_ready_repairs=0,
             income={"monthly_rent": 2500},
             expenses={
@@ -108,3 +111,25 @@ def test_compute_results_does_not_mutate_profile():
     before = p.verdict_outputs.noi
     svc.compute_results(p)
     assert p.verdict_outputs.noi == before
+
+
+def test_financing_fields_mark_explicit_only_when_sent():
+    p = svc.apply_inputs(svc.build_new_profile("a", "b"), _inputs(financing={"interest_rate_pct": 0}))
+    cap = p.capital_markets_details
+    assert (cap.interest_rate_explicit, cap.term_years_explicit) == (True, False)
+    p = svc.apply_inputs(p, _inputs(financing={"term_years": 25}))
+    assert p.capital_markets_details.term_years_explicit is True
+
+
+def test_legacy_evaluation_reopens_with_financing_fields_missing():
+    from rental_platform.models.serialization import deal_from_record
+    legacy = {"capital_markets_details": {
+        "ltv_pct": 75, "interest_rate_pct": 7.5, "term_years": 30,
+        "closing_costs_pct": 3, "closing_costs_explicit": True,
+    }}  # stored before the explicit rate/term flags existed
+    p = deal_from_record(legacy)
+    p.acquisition_details.purchase_price = 250000
+    p.other_details["wizard_purchase_mode"] = "financed"
+    missing = svc.compute_results(p)["missing_fields"]
+    assert {"annual_interest_rate_pct", "term_years"} <= set(missing)
+    assert "closing_costs" not in missing

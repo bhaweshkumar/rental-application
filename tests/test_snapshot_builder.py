@@ -24,6 +24,9 @@ def _deal() -> DealProfile:
     deal.expense_line_items.annual_insurance = 1200
     deal.expense_line_items.monthly_property_management = 200
     deal.expense_line_items.monthly_maintenance_reserve = 150
+    deal.capital_markets_details.closing_costs_explicit = True
+    deal.capital_markets_details.interest_rate_explicit = True
+    deal.capital_markets_details.term_years_explicit = True
     deal.other_details["wizard_purchase_mode"] = "financed"
     refresh_deal_calculations(deal)
     return deal

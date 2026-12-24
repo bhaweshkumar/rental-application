@@ -32,6 +32,8 @@ def base_deal(**overrides) -> DealProfile:
     deal.capital_markets_details.closing_costs_pct = 3
     deal.capital_markets_details.interest_rate_pct = 7.5
     deal.capital_markets_details.term_years = 30
+    for flag in ("closing_costs", "interest_rate", "term_years"):
+        setattr(deal.capital_markets_details, f"{flag}_explicit", True)
     deal.other_details["wizard_financing_mode"] = "LTV %"
     deal.other_details["wizard_purchase_mode"] = "financed"
     for key, value in overrides.items():
@@ -192,3 +194,43 @@ def test_parity_metrics_match_legacy_engine(overrides):
             assert value.value is None
         else:
             assert value.value == pytest.approx(legacy_value, abs=1e-9)
+
+
+# FR-03: financing values are explicit, never implied by domain defaults.
+def _unset(deal, *flags):
+    for flag in flags:
+        setattr(deal.capital_markets_details, f"{flag}_explicit", False)
+    refresh_deal_calculations(deal)
+    return deal
+
+
+def test_zero_interest_rate_valid_payment_and_not_missing():
+    deal = base_deal(capital_markets_details__interest_rate_pct=0.0)
+    missing = evaluate_deal_assessment(deal).missing_fields
+    assert "annual_interest_rate_pct" not in missing
+    assert deal.capital_markets_details.monthly_payment == pytest.approx(
+        deal.capital_markets_details.loan_amount / 360
+    )
+
+
+def test_unsaved_rate_term_closing_are_missing_in_financed_mode():
+    deal = _unset(base_deal(), "interest_rate", "term_years", "closing_costs")
+    missing = evaluate_deal_assessment(deal).missing_fields
+    assert {"annual_interest_rate_pct", "term_years", "closing_costs"} <= set(missing)
+
+
+def test_closing_costs_unset_blocks_cash_on_cash():
+    deal = _unset(base_deal(), "closing_costs")
+    ev = evaluate_deal_assessment(deal)
+    assert "closing_costs" in ev.missing_fields
+    assert ev.total_cash_required.state != "available"
+    assert ev.cash_on_cash.state != "available"
+    assert deal.verdict_outputs.total_cash_required is None
+
+
+def test_closing_costs_explicit_zero_allows_cash_on_cash():
+    deal = base_deal(capital_markets_details__closing_costs_pct=0)
+    ev = evaluate_deal_assessment(deal)
+    assert "closing_costs" not in ev.missing_fields
+    assert ev.total_cash_required.state == "available"
+    assert ev.cash_on_cash.state == "available"

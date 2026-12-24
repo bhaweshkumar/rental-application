@@ -384,8 +384,14 @@ def get_missing_fields_for_step(step: str, deal: DealProfile) -> List[str]:
         mode = deal.other_details.get("wizard_purchase_mode")
         if mode not in {"cash", "financed"}:
             missing.append("purchase_mode")
+        if not deal.capital_markets_details.closing_costs_explicit:
+            missing.append("closing_costs")
         if mode != "financed":
             return missing
+        if not deal.capital_markets_details.interest_rate_explicit:
+            missing.append("annual_interest_rate_pct")
+        if not deal.capital_markets_details.term_years_explicit:
+            missing.append("term_years")
         if deal.capital_markets_details.loan_amount <= 0:
             missing.append("loan_amount")
         if deal.capital_markets_details.monthly_payment <= 0:
@@ -436,7 +442,11 @@ def evaluate_deal_verdict(deal: DealProfile) -> VerdictOutputs:
         cap_rate = cash_on_cash_return = total_cash_required = None
     else:
         # D-6: an unknown repairs or closing-costs value makes total cash unknown, not zero.
-        if verdict_inputs.rent_ready_repairs is None or capital.closing_costs is None:
+        if (
+            verdict_inputs.rent_ready_repairs is None
+            or capital.closing_costs is None
+            or not capital.closing_costs_explicit
+        ):
             total_cash_required = None
         else:
             total_cash_required = calculate_total_cash_invested(
@@ -527,9 +537,10 @@ def build_assessment(deal: DealProfile) -> VersionedAssessment:
         expense_items=deal.expense_line_items,
         down_payment=capital.down_payment,
         loan_amount=capital.loan_amount,
-        annual_interest_rate_pct=capital.interest_rate_pct,
-        term_years=capital.term_years,
-        closing_costs=capital.closing_costs,
+        # FR-03: defaults are UI suggestions only; unsaved values are unknown, not implied.
+        annual_interest_rate_pct=capital.interest_rate_pct if capital.interest_rate_explicit else None,
+        term_years=capital.term_years if capital.term_years_explicit else None,
+        closing_costs=capital.closing_costs if capital.closing_costs_explicit else None,
         rent_ready_repairs=inputs.rent_ready_repairs,
     )
 
