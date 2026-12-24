@@ -85,7 +85,7 @@ are in Appendix B of `docs/specs/2026-12-21-vue-redesign-slice-1-spec.md`.
   Unknown.
 - No database migration: Alembic head stays `0001_initial_schema`; value-add inputs
   live in the existing evaluation JSON. Snapshots gain additive `market` and
-  `value_add` keys, and older snapshots reopen unchanged. Engine version 2026.12.4.
+  `value_add` keys, and older snapshots reopen unchanged. Engine version 2026.12.5.
 - `e2e/phase2-journeys.spec.ts` covers value-add (light, heavy, optional), market and
   compare. It writes evaluations through the API, so run it only against a throwaway
   database with no other server on ports 8000 and 5173.

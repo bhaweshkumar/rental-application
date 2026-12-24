@@ -8,7 +8,9 @@ from typing import Optional
 
 from rental_platform.models.domain import DealProfile
 from rental_platform.services.market_service import apply_market_assumptions, set_vacancy_override
-from rental_platform.services.results_blocks import build_market_block, build_value_add_block
+from rental_platform.services.results_blocks import (
+    build_market_block, build_projection_block, build_value_add_block,
+)
 from rental_platform.services.verdict_service import (
     build_assessment,
     evaluate_criteria,
@@ -21,9 +23,9 @@ from rental_platform.services.verdict_service import (
     user_criteria,
 )
 
-from app.models.schemas.evaluations import EvaluationInputs, ValueAddInputs
+from app.models.schemas.evaluations import EvaluationInputs, ProjectionInputs, ValueAddInputs
 
-ENGINE_VERSION = "2026.12.4"
+ENGINE_VERSION = "2026.12.5"
 # API step name -> verdict_service step name
 _MISSING_STEPS = {"property": "property", "income": "rent", "financing": "financing", "expenses": "expenses"}
 
@@ -119,18 +121,21 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
         else:
             p.other_details.pop("criteria", None)
 
-    if inputs.value_add is not None:
-        stored = dict(p.other_details.get("value_add") or {})
-        for name in inputs.value_add.model_fields_set:
-            value = getattr(inputs.value_add, name)
+    for group in ("value_add", "projection"):
+        group_in = getattr(inputs, group)
+        if group_in is None:
+            continue
+        stored = dict(p.other_details.get(group) or {})
+        for name in group_in.model_fields_set:
+            value = getattr(group_in, name)
             if value is None:
                 stored.pop(name, None)
             else:
                 stored[name] = value
         if stored:
-            p.other_details["value_add"] = stored
+            p.other_details[group] = stored
         else:
-            p.other_details.pop("value_add", None)
+            p.other_details.pop(group, None)
 
     eg = inputs.expenses
     if eg is not None:
@@ -224,6 +229,7 @@ def compute_results(profile: DealProfile) -> dict:
         # Financing values are unavailable (null) without a purchase price.
         "market": build_market_block(p),
         "value_add": build_value_add_block(p),
+        "projection": build_projection_block(p),
         "financing": {
             "loan_amount": _num(cap.loan_amount, has_price),
             "down_payment": _num(cap.down_payment, has_price),
@@ -310,11 +316,20 @@ def _saved_value_add(profile: DealProfile) -> dict:
     return {"value_add": keys} if keys else {}
 
 
+def _saved_projection(profile: DealProfile) -> dict:
+    """Saved projection keys only, so snapshots without them keep their shape."""
+    saved = profile.other_details.get("projection") or {}
+    keys = {f: saved[f] for f in ProjectionInputs.model_fields if f in saved}
+    return {"projection": keys} if keys else {}
+
+
 def detail_inputs_view(profile: DealProfile) -> dict:
     """API echo: inputs_view with unconfirmed financing defaults as None (Q-1). Snapshots keep inputs_view."""
     view = inputs_view(profile)
     saved = profile.other_details.get("value_add") or {}
     view["value_add"] = {f: saved.get(f) for f in ValueAddInputs.model_fields}
+    saved_p = profile.other_details.get("projection") or {}
+    view["projection"] = {f: saved_p.get(f) for f in ProjectionInputs.model_fields}
     cap = profile.capital_markets_details
     for field, flag in (
         ("interest_rate_pct", cap.interest_rate_explicit),

@@ -6,8 +6,11 @@ from rental_platform.constants.real_estate import (
     STATE_RISK_ASSUMPTION_AS_OF,
     STATE_RISK_ASSUMPTION_SOURCE,
 )
+from rental_platform.models import DcfAssumptions, ProformaAssumptions
+from rental_platform.services.dcf_service import calculate_dcf
+from rental_platform.services.proforma_service import generate_proforma
 from rental_platform.services.value_add_service import ValueAddResult, calculate_value_add
-from rental_platform.services.verdict_service import build_assessment
+from rental_platform.services.verdict_service import build_assessment, evaluate_assessment
 
 _VA_KEYS = ("rehab_rate_per_sqft", "contingency_pct", "arv", "refinance_ltv_pct")
 
@@ -42,3 +45,59 @@ def build_value_add_block(deal) -> dict:
     except ValueError as exc:
         r = ValueAddResult(warnings=[f"Saved value-add inputs are invalid: {exc}"])
     return asdict(r)
+
+
+PROJECTION_DEFAULTS = {
+    "holding_period_years": 5, "rent_growth_pct": 3.0, "expense_growth_pct": 2.0,
+    "discount_rate_pct": 5.0, "exit_cap_rate_pct": 5.0,
+}
+
+
+def build_projection_block(deal) -> dict:
+    """Proforma + DCF estimate (no selling costs). `deal` must be refreshed.
+
+    Saved other_details["projection"] values override defaults; each assumption reports its source.
+    Unknown rent, expenses, debt service or initial cash give status "unavailable", never zeros.
+    Never feeds completeness or the verdict.
+    """
+    saved = deal.other_details.get("projection") or {}
+    used = {k: saved.get(k, d) for k, d in PROJECTION_DEFAULTS.items()}
+    block = {
+        "status": "unavailable", "reasons": [],
+        "assumptions": {k: {"value": used[k], "source": "saved" if k in saved else "default"} for k in used},
+        "years": [], "initial_cash_required": None, "terminal_sale_value": None,
+        "outstanding_loan_principal": None, "terminal_proceeds": None,
+        "net_present_value": None, "irr_pct": None, "selling_costs_included": False,
+    }
+    a = build_assessment(deal)
+    ev = evaluate_assessment(a)
+    available = lambda m: m.value if m.state == "available" else None  # noqa: E731
+    egi, noi, cash = (available(ev.effective_gross_income), available(ev.noi), available(ev.total_cash_required))
+    gpr = None if a.monthly_rent is None else (a.monthly_rent + a.monthly_other_income) * 12
+    opex = None if egi is None or noi is None else egi - noi
+    # the verdict engine derives debt service the same way; it is unknown until the cash-flow metric is known
+    debt = 0.0 if a.purchase_mode == "cash" else (
+        deal.capital_markets_details.annual_debt_service if available(ev.monthly_cash_flow) is not None else None)
+    loan = 0.0 if a.purchase_mode == "cash" else a.loan_amount
+    for label, value in (("gross rent", gpr), ("operating expenses", opex),
+                         ("vacancy", a.vacancy_pct), ("debt service", debt), ("total initial cash", cash)):
+        if value is None:
+            block["reasons"].append(f"{label} is unknown")
+    block["initial_cash_required"] = cash
+    try:
+        rows = generate_proforma(gpr, opex, a.vacancy_pct, debt, ProformaAssumptions(
+            used["holding_period_years"], used["rent_growth_pct"], used["expense_growth_pct"]))
+        if not rows:
+            return block
+        dcf = calculate_dcf(
+            rows, DcfAssumptions(used["holding_period_years"], used["discount_rate_pct"], used["exit_cap_rate_pct"]),
+            cash, loan, a.annual_interest_rate_pct, a.term_years)
+    except ValueError as exc:
+        return block | {"status": "invalid", "reasons": [str(exc)]}
+    pv = {y.year: y.present_value for y in dcf.years}
+    block["years"] = [asdict(r) | {"present_value": pv.get(r.year)} for r in rows]
+    for k in ("terminal_sale_value", "outstanding_loan_principal", "terminal_proceeds", "net_present_value", "irr_pct"):
+        block[k] = getattr(dcf, k)
+    block["status"] = dcf.status
+    block["reasons"] = list(dcf.reasons)
+    return block

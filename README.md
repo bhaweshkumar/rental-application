@@ -251,7 +251,7 @@ a `0700` directory. They contain real financial data and are git-ignored.
 
 Phase 2 (market assumptions, Value-add, Compare) also needs no database migration:
 the Alembic head stays `0001_initial_schema`, and value-add inputs live in the
-existing evaluation JSON. `ENGINE_VERSION` is `2026.12.4`.
+existing evaluation JSON. `ENGINE_VERSION` is `2026.12.5`.
 
 Phase 1 completion introduced no schema change: the Alembic head stays
 `0001_initial_schema`, and `ENGINE_VERSION` was `2026.12.3`. New inputs (purchase mode,

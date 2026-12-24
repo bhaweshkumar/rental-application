@@ -114,6 +114,16 @@ class ValueAddInputs(_Strict):
     refinance_ltv_pct: Optional[Pct] = None
 
 
+class ProjectionInputs(_Strict):
+    """Proforma/DCF assumptions. Only sent values are stored; explicit null reverts to the default."""
+
+    holding_period_years: Optional[Annotated[int, Field(ge=1, le=10)]] = None
+    rent_growth_pct: Optional[Annotated[float, Field(ge=-100, le=100, allow_inf_nan=False)]] = None
+    expense_growth_pct: Optional[Annotated[float, Field(ge=-100, le=100, allow_inf_nan=False)]] = None
+    discount_rate_pct: Optional[Pct] = None
+    exit_cap_rate_pct: Optional[Annotated[float, Field(gt=0, le=100, allow_inf_nan=False)]] = None
+
+
 class EvaluationInputs(_Strict):
     """Partial update; omitted fields are left unchanged. purchase_price and
     rent_ready_repairs accept an explicit null to clear the value."""
@@ -126,6 +136,7 @@ class EvaluationInputs(_Strict):
     rent_ready_repairs: Optional[Money] = None
     criteria: Optional[CriteriaInputs] = None
     value_add: Optional[ValueAddInputs] = None
+    projection: Optional[ProjectionInputs] = None
 
 
 class EvaluationUpdate(_Strict):
