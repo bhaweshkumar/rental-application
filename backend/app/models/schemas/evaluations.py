@@ -124,6 +124,23 @@ class ProjectionInputs(_Strict):
     exit_cap_rate_pct: Optional[Annotated[float, Field(gt=0, le=100, allow_inf_nan=False)]] = None
 
 
+class RefinanceInputs(_Strict):
+    """Refinance assumptions. Only sent values are stored; explicit null removes a value (never zero-filled)."""
+
+    refinance_interest_rate_pct: Optional[Pct] = None
+    stabilization_months: Optional[Annotated[int, Field(ge=0, le=120)]] = None
+    closing_costs: Optional[Money] = None
+
+
+class DepreciationInputs(_Strict):
+    """Depreciation assumptions. No land percentage default; cost segregation is off unless enabled."""
+
+    land_value_pct: Optional[Pct] = None
+    enable_cost_segregation: Optional[bool] = None
+    cost_seg_5_year_pct: Optional[Pct] = None
+    cost_seg_15_year_pct: Optional[Pct] = None
+
+
 class EvaluationInputs(_Strict):
     """Partial update; omitted fields are left unchanged. purchase_price and
     rent_ready_repairs accept an explicit null to clear the value."""
@@ -137,6 +154,8 @@ class EvaluationInputs(_Strict):
     criteria: Optional[CriteriaInputs] = None
     value_add: Optional[ValueAddInputs] = None
     projection: Optional[ProjectionInputs] = None
+    refinance: Optional[RefinanceInputs] = None
+    depreciation: Optional[DepreciationInputs] = None
 
 
 class EvaluationUpdate(_Strict):

@@ -9,7 +9,8 @@ from typing import Optional
 from rental_platform.models.domain import DealProfile
 from rental_platform.services.market_service import apply_market_assumptions, set_vacancy_override
 from rental_platform.services.results_blocks import (
-    build_market_block, build_projection_block, build_value_add_block,
+    build_depreciation_block, build_market_block, build_projection_block, build_refinance_block,
+    build_value_add_block,
 )
 from rental_platform.services.verdict_service import (
     build_assessment,
@@ -23,9 +24,11 @@ from rental_platform.services.verdict_service import (
     user_criteria,
 )
 
-from app.models.schemas.evaluations import EvaluationInputs, ProjectionInputs, ValueAddInputs
+from app.models.schemas.evaluations import (
+    DepreciationInputs, EvaluationInputs, ProjectionInputs, RefinanceInputs, ValueAddInputs,
+)
 
-ENGINE_VERSION = "2026.12.5"
+ENGINE_VERSION = "2026.12.6"
 # API step name -> verdict_service step name
 _MISSING_STEPS = {"property": "property", "income": "rent", "financing": "financing", "expenses": "expenses"}
 
@@ -121,7 +124,7 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
         else:
             p.other_details.pop("criteria", None)
 
-    for group in ("value_add", "projection"):
+    for group in ("value_add", "projection", "refinance", "depreciation"):
         group_in = getattr(inputs, group)
         if group_in is None:
             continue
@@ -230,6 +233,8 @@ def compute_results(profile: DealProfile) -> dict:
         "market": build_market_block(p),
         "value_add": build_value_add_block(p),
         "projection": build_projection_block(p),
+        "refinance": build_refinance_block(p),
+        "depreciation": build_depreciation_block(p),
         "financing": {
             "loan_amount": _num(cap.loan_amount, has_price),
             "down_payment": _num(cap.down_payment, has_price),
@@ -330,6 +335,9 @@ def detail_inputs_view(profile: DealProfile) -> dict:
     view["value_add"] = {f: saved.get(f) for f in ValueAddInputs.model_fields}
     saved_p = profile.other_details.get("projection") or {}
     view["projection"] = {f: saved_p.get(f) for f in ProjectionInputs.model_fields}
+    for group, model in (("refinance", RefinanceInputs), ("depreciation", DepreciationInputs)):
+        saved_g = profile.other_details.get(group) or {}
+        view[group] = {f: saved_g.get(f) for f in model.model_fields}
     cap = profile.capital_markets_details
     for field, flag in (
         ("interest_rate_pct", cap.interest_rate_explicit),

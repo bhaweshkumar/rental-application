@@ -6,12 +6,17 @@ from rental_platform.constants.real_estate import (
     STATE_RISK_ASSUMPTION_AS_OF,
     STATE_RISK_ASSUMPTION_SOURCE,
 )
-from rental_platform.models import DcfAssumptions, ProformaAssumptions
-from rental_platform.services.dcf_service import calculate_dcf
+from rental_platform.models import (
+    DcfAssumptions, ProformaAssumptions, RefinanceAssumptions, TaxOptimizationInputs,
+)
+from rental_platform.services.dcf_service import calculate_dcf, estimate_outstanding_principal_months
 from rental_platform.services.proforma_service import generate_proforma
+from rental_platform.services.refinance_service import calculate_refinance_outputs
+from rental_platform.services.tax_service import calculate_depreciation_from_purchase
 from rental_platform.services.value_add_service import ValueAddResult, calculate_value_add
 from rental_platform.services.verdict_service import build_assessment, evaluate_assessment
 
+DEPRECIATION_PERIOD_YEARS = 27.5
 _VA_KEYS = ("rehab_rate_per_sqft", "contingency_pct", "arv", "refinance_ltv_pct")
 
 
@@ -105,3 +110,91 @@ def build_projection_block(deal) -> dict:
     block["status"] = dcf.status
     block["reasons"] = list(dcf.reasons)
     return block
+
+
+def build_refinance_block(deal) -> dict:
+    """Cash-out refinance estimate from saved value_add ARV/LTV and saved refinance inputs.
+
+    Original-loan payoff is the remaining principal after stabilization_months exact months
+    (0 for cash purchases). Closing costs are never zero-filled. Never feeds completeness or the verdict.
+    """
+    va, saved = deal.other_details.get("value_add") or {}, deal.other_details.get("refinance") or {}
+    a = build_assessment(deal)
+    ev = evaluate_assessment(a)
+    cash = ev.total_cash_required.value if ev.total_cash_required.state == "available" else None
+    months = saved.get("stabilization_months")
+    block = {
+        "status": "unavailable", "new_loan_amount": None, "original_loan_payoff": None,
+        "closing_costs": saved.get("closing_costs"), "cash_pulled_out": None, "capital_remaining": None,
+        "capital_remaining_status": None, "states": {}, "cash_floored": False,
+        "cash_floored_explanation": None, "reasons": [],
+    }
+    payoff, payoff_state = None, "unavailable"
+    try:
+        if a.purchase_mode == "cash":
+            payoff, payoff_state = 0.0, "known"
+        elif months is None:
+            block["reasons"].append("stabilization_months is required for original loan payoff")
+        else:
+            payoff = estimate_outstanding_principal_months(
+                a.loan_amount, a.annual_interest_rate_pct, a.term_years, months)
+            payoff_state = "known" if payoff is not None else "unavailable"
+            if payoff is None:
+                block["reasons"].append("loan amount, rate and term are required for original loan payoff")
+    except ValueError as exc:
+        payoff_state = "invalid"
+        block["reasons"].append(f"original loan payoff is invalid: {exc}")
+    if cash is None:
+        block["reasons"].append("total initial cash is unknown")
+    try:
+        out = calculate_refinance_outputs(RefinanceAssumptions(
+            va.get("arv"), va.get("refinance_ltv_pct"), saved.get("refinance_interest_rate_pct"), months,
+            payoff, saved.get("closing_costs"), cash))
+    except ValueError as exc:
+        return block | {"status": "invalid", "reasons": [str(exc)]}
+    floor_note = "computed cash pulled out was negative and floored at zero"
+    block["cash_floored"] = floor_note in out.reasons
+    if block["cash_floored"]:
+        block["cash_floored_explanation"] = (
+            "The new loan does not cover the original loan payoff and closing costs, "
+            "so cash pulled out is shown as 0 instead of a negative amount.")
+    block["reasons"] += [r for r in out.reasons if r != floor_note]
+    block |= {
+        "status": "invalid" if payoff_state == "invalid" else out.status,
+        "new_loan_amount": out.new_loan_amount, "original_loan_payoff": payoff,
+        "cash_pulled_out": out.cash_pulled_out, "capital_remaining": out.capital_remaining,
+        "capital_remaining_status": out.capital_remaining_status,
+        "states": {
+            "new_loan_amount": out.new_loan_state, "original_loan_payoff": payoff_state,
+            "closing_costs": "unavailable" if saved.get("closing_costs") is None else (
+                "known" if isinstance(saved["closing_costs"], (int, float)) else "invalid"),
+            "cash_pulled_out": out.cash_pulled_out_state, "capital_remaining": out.capital_remaining_state,
+        },
+    }
+    return block
+
+
+def build_depreciation_block(deal) -> dict:
+    """Year-1 depreciation estimate; unavailable until a land percentage is entered. Planning estimate only.
+
+    Cost segregation is off unless enabled; its percentages must be saved (suggestions are UI-only).
+    """
+    saved = deal.other_details.get("depreciation") or {}
+    price = build_assessment(deal).purchase_price
+    land = saved.get("land_value_pct")
+    enabled = saved.get("enable_cost_segregation")
+    r = calculate_depreciation_from_purchase(
+        price, land, DEPRECIATION_PERIOD_YEARS,
+        TaxOptimizationInputs(
+            enabled is True, saved.get("cost_seg_5_year_pct"), saved.get("cost_seg_15_year_pct")))
+    ok = r.status == "available"
+    return {
+        "status": r.status,
+        "improvement_basis": price * (1 - land / 100.0) if ok else None,
+        "year_1_standard": r.year_1_standard_depreciation if ok else None,
+        "year_1_bonus": r.year_1_bonus_depreciation if ok else None,
+        "total_year_1": r.total_year_1_depreciation if ok else None,
+        "remaining_basis": r.remaining_basis_for_std_dep if ok else None,
+        "annual_after_year_1": r.annual_std_depreciation_after_y1 if ok else None,
+        "reasons": list(r.reasons), "label": r.label,
+    }
