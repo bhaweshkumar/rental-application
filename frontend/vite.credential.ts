@@ -1,10 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 // Mirrors scripts/local_service.py: LOCAL_CREDENTIAL_PATH, else XDG_CONFIG_HOME, else ~/.config.
 export function credentialPath(env: NodeJS.ProcessEnv = process.env): string {
-  if (env.LOCAL_CREDENTIAL_PATH) return env.LOCAL_CREDENTIAL_PATH
+  const explicit = env.LOCAL_CREDENTIAL_PATH
+  if (explicit) {
+    const home = env.HOME || homedir()
+    return resolve(explicit === '~' || explicit.startsWith('~/') ? join(home, explicit.slice(1)) : explicit)
+  }
   const config = env.XDG_CONFIG_HOME || join(env.HOME || homedir(), '.config')
   return join(config, 'rental-application', 'local-credential')
 }

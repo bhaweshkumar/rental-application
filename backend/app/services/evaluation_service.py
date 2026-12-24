@@ -103,12 +103,15 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
                 chosen.pop(name, None)  # null reverts to the default suggestion
             else:
                 chosen[name] = value
-        p.other_details["criteria"] = chosen
+        if chosen:
+            p.other_details["criteria"] = chosen
+        else:
+            p.other_details.pop("criteria", None)
 
     eg = inputs.expenses
     if eg is not None:
         entry = dict(p.other_details.get("expense_entry") or {})
-        if eg.mode is not None:
+        if eg.mode is not None and (entry or eg.mode != expense_entry(p)[0]):
             entry["mode"] = eg.mode
         # Totals are stored per method; switching mode never moves or reinterprets a figure.
         totals = expense_totals(p)

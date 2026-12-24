@@ -367,10 +367,9 @@ def evaluate_assessment(assessment: VersionedAssessment) -> VersionedEvaluation:
         elif dscr_value is not None and cash_flow_met and dscr_met:
             status = "pass"
         if status == "pass":
-            reasons = [
-                f"Monthly cash flow meets the ${assessment.monthly_cash_flow_target:,.0f} target.",
-                f"DSCR meets the {assessment.dscr_target:.2f} target.",
-            ]
+            reasons = [f"Monthly cash flow meets the ${assessment.monthly_cash_flow_target:,.0f} target."]
+            if assessment.purchase_mode == "financed":
+                reasons.append(f"DSCR meets the {assessment.dscr_target:.2f} target.")
         elif status == "investigate":
             if not cash_flow_met:
                 reasons.append(f"Monthly cash flow is below the ${assessment.monthly_cash_flow_target:,.0f} target.")
@@ -574,6 +573,7 @@ def build_assessment(deal: DealProfile) -> VersionedAssessment:
     inputs = deal.verdict_inputs
     chosen = user_criteria(deal)
     defaults = VersionedAssessment()
+    mode, total = expense_entry(deal)
     return VersionedAssessment(
         monthly_cash_flow_target=chosen.get("monthly_cash_flow_target", defaults.monthly_cash_flow_target),
         dscr_target=chosen.get("dscr_target", defaults.dscr_target),
@@ -582,9 +582,9 @@ def build_assessment(deal: DealProfile) -> VersionedAssessment:
         monthly_rent=inputs.monthly_rent,
         monthly_other_income=inputs.monthly_other_income,
         vacancy_pct=inputs.vacancy_pct,
-        expense_mode=expense_entry(deal)[0],
-        monthly_expenses=expense_entry(deal)[1],
-        annual_expenses=expense_entry(deal)[1],
+        expense_mode=mode,
+        monthly_expenses=total if mode == "monthly_total" else None,
+        annual_expenses=total if mode == "annual_total" else None,
         expense_items=deal.expense_line_items,
         down_payment=capital.down_payment,
         loan_amount=capital.loan_amount,

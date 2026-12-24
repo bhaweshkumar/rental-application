@@ -130,3 +130,19 @@ def test_unauthenticated_rejected(client, imports):
     r = client.post(URL, files={"file": ("d.json", b"[]", "application/json")})
     assert r.status_code == 401
     assert not imports.exists()
+
+
+def test_create_exception_midbatch_does_not_poison_session(client, h, imports, monkeypatch):
+    from app.routers.v1 import imports as imports_router
+    real = imports_router._create_deal
+
+    def flaky(db, owner_id, profile):
+        if profile.property_details.address == "2 B St":
+            raise RuntimeError("boom")
+        return real(db, owner_id, profile)
+
+    monkeypatch.setattr(imports_router, "_create_deal", flaky)
+    d = _post(client, h, _body([_deal("1 A St"), _deal("2 B St"), _deal("3 C St")])).json()["data"]
+    assert [i["index"] for i in d["imported"]] == [0, 2]
+    assert [f["index"] for f in d["failed"]] == [1]
+    assert _evals(client, h) == 2

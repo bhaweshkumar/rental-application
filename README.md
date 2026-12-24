@@ -185,7 +185,7 @@ API docs: `http://localhost:8000/docs`.
   value (an explicit 0 is valid). The engine defaults are unchanged.
 - **Expenses:** enter either itemized lines or one total (monthly or annual). Switching
   method keeps the other method's values and never double counts; a converted figure
-  is offered only as a suggestion. Unit count and assumption labels are on the income step.
+  is offered only as a suggestion. Unit count is on the Property step; assumption labels are on the income step.
 - **Criteria:** DSCR and cash-flow targets are editable per evaluation (reset returns
   the default). A decision made before a later input or criteria edit is shown as outdated.
 - **Archive:** Properties can archive and unarchive an evaluation and show archived ones.

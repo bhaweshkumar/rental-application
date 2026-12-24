@@ -200,3 +200,11 @@ def test_no_login_opt_in_creates_no_credential(launcher, monkeypatch, tmp_path):
     monkeypatch.setenv("LOCAL_AUTH_DISABLED", "true")
     module.local_environment()
     assert not (tmp_path / "cfg").exists()
+
+
+def test_credential_path_expands_and_resolves(launcher, monkeypatch, tmp_path):
+    module, _ = launcher
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    assert module.credential_path({"LOCAL_CREDENTIAL_PATH": "~/c"}) == (tmp_path / "c").resolve()
+    assert module.credential_path({"LOCAL_CREDENTIAL_PATH": "rel/c"}) == (tmp_path / "rel/c").resolve()

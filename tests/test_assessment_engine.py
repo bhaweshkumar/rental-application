@@ -234,3 +234,24 @@ def test_closing_costs_explicit_zero_allows_cash_on_cash():
     assert "closing_costs" not in ev.missing_fields
     assert ev.total_cash_required.state == "available"
     assert ev.cash_on_cash.state == "available"
+
+
+def test_cash_purchase_pass_reasons_omit_dscr():
+    result = evaluate_assessment(VersionedAssessment(
+        purchase_mode="cash", purchase_price=300000, monthly_rent=2000, vacancy_pct=0,
+        expense_mode="annual_total", annual_expenses=5000, rent_ready_repairs=0, closing_costs=0,
+    ))
+    assert result.status == "pass"
+    assert not any("DSCR" in r for r in result.reasons)
+
+
+@pytest.mark.parametrize("mode,field,other", [
+    ("monthly_total", "monthly_expenses", "annual_expenses"),
+    ("annual_total", "annual_expenses", "monthly_expenses"),
+])
+def test_build_assessment_sets_only_active_total(mode, field, other):
+    from rental_platform.services.verdict_service import build_assessment
+    deal = base_deal()
+    deal.other_details["expense_entry"] = {"mode": mode, "totals": {mode: 1234}}
+    a = build_assessment(deal)
+    assert getattr(a, field) == 1234 and getattr(a, other) is None

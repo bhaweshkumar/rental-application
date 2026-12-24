@@ -64,7 +64,7 @@ def matches_process(service, state):
 def credential_path(env):
     """Per-user credential location; LOCAL_CREDENTIAL_PATH overrides, then XDG_CONFIG_HOME."""
     if env.get("LOCAL_CREDENTIAL_PATH"):
-        return Path(env["LOCAL_CREDENTIAL_PATH"])
+        return Path(env["LOCAL_CREDENTIAL_PATH"]).expanduser().resolve()
     config = env.get("XDG_CONFIG_HOME") or str(Path(env.get("HOME") or Path.home()) / ".config")
     return Path(config) / "rental-application" / "local-credential"
 

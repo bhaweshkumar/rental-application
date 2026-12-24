@@ -83,3 +83,14 @@ def test_snapshot_stores_edited_criteria(client, h):
     assert payload["schema_version"] == 2
     assert payload["assumptions"]["criteria"] == {"monthly_cash_flow_target": 123, "dscr_target": 1.5}
     assert payload["results"]["evaluation"]["criteria_results"]
+
+
+def test_noop_criteria_and_expense_mode_do_not_bump_revision(client, h):
+    eid, rev = _filled(client, h)
+    decision = _decide(client, h, eid, rev, "investigate_further").json()["data"]
+    for inputs in ({"criteria": {}}, {"criteria": {"dscr_target": None}}, {"expenses": {"mode": "itemized"}}):
+        data = _put(client, h, eid, rev, inputs).json()["data"]
+        assert data["revision"] == rev, inputs
+    history = client.get(f"{URL}/{eid}/history", headers=h).json()["data"]
+    assert not any(item.get("outdated") for item in history["items"])
+    assert decision["outdated"] is False
