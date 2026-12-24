@@ -567,6 +567,7 @@ def refresh_deal_calculations(deal: DealProfile) -> None:
     financing_mode = deal.other_details.get("wizard_financing_mode", "LTV %")
 
     cash = deal.other_details.get("wizard_purchase_mode") == "cash"
+    kept_inputs = (capital.ltv_pct, capital.down_payment)  # restored in cash mode
 
     if purchase_price <= 0:
         capital.loan_amount = 0.0
@@ -604,6 +605,8 @@ def refresh_deal_calculations(deal: DealProfile) -> None:
         capital.annual_debt_service = monthly_payment * 12
 
     deal.verdict_outputs = evaluate_deal_verdict(deal)
+    if cash:  # cash-derived values must not overwrite the loan inputs
+        capital.ltv_pct, capital.down_payment = kept_inputs
     apply_verdict_to_underwriting_fields(deal)
 
 

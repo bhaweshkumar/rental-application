@@ -270,6 +270,17 @@ def test_mode_switch_keeps_loan_inputs_ignored(client, h):
     assert back["results"]["financing"]["loan_amount"] == 150000
 
 
+def test_mode_switch_round_trip_down_payment_mode(client, h):
+    d = _create(client, h)
+    dp = {**FILLED, "financing": {**FILLED["financing"], "mode": "Down Payment $", "down_payment": 50000}}
+    _put(client, h, d["id"], 1, dp)
+    cash = _put(client, h, d["id"], 2, {"financing": {"purchase_mode": "cash"}}).json()["data"]
+    assert cash["inputs"]["financing"]["down_payment"] == 50000
+    back = _put(client, h, d["id"], 3, {"financing": {"purchase_mode": "financed"}}).json()["data"]
+    assert back["results"]["financing"]["loan_amount"] == 150000
+    assert back["results"]["financing"]["down_payment"] == 50000
+
+
 def test_unset_purchase_mode_is_missing(client, h):
     d = _create(client, h)
     no_mode = {**FILLED, "financing": {k: v for k, v in FILLED["financing"].items() if k != "purchase_mode"}}
