@@ -340,8 +340,8 @@ def test_months_payoff_matches_known_amortization_and_year_function():
     assert m(100_000, 6, 30, 0) == 100_000
     assert m(100_000, 6, 30, 12) == pytest.approx(estimate_outstanding_principal(100_000, 6, 30, 1))
     assert m(100_000, 6, 30, 60) == pytest.approx(estimate_outstanding_principal(100_000, 6, 30, 5))
-    # 100k, 6%, 30y: payment 599.55; balance after 6 payments is about 99,382.9
-    assert m(100_000, 6, 30, 6) == pytest.approx(99_382.9, abs=1)
+    # 100k, 6%, 30y: payment 599.55; balance after 6 payments is about 99,395.2
+    assert m(100_000, 6, 30, 6) == pytest.approx(99_395.18, abs=0.01)
 
 
 def test_months_payoff_edges():
