@@ -12,6 +12,7 @@ from app.repositories.deal_repo import deal_repo
 from app.routers.v1.deals import _deal_owner_id, _envelope
 from app.routers.v1.evaluations import _create_deal, _meta
 from app.services import crm_import_service as svc
+from app.services import property_csv_import_service as csv_svc
 
 router = APIRouter(prefix="/imports", tags=["imports"])
 
@@ -45,3 +46,26 @@ async def import_crm_deals(
         if _meta(d) is not None and d.address:
             existing.setdefault(svc.normalize_address(d.address), d.id)
     return _envelope(svc.import_records(records, existing, lambda p: _create_deal(db, owner_id, p)))
+
+
+@router.post("/property-csv")
+async def import_property_csv(
+    file: UploadFile,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+    imports_dir: str = Depends(get_imports_dir),
+) -> dict:
+    raw = await file.read(svc.MAX_IMPORT_BYTES + 1)
+    if len(raw) > svc.MAX_IMPORT_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Import file exceeds the 5 MB limit")
+    svc.preserve_source(imports_dir, raw, prefix="property-csv-import", extension="csv")
+    try:
+        parsed = csv_svc.parse_property_csv(raw)
+    except csv_svc.CsvFileError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc))
+    owner_id = _deal_owner_id(db, current_user)
+    existing: dict[str, str] = {}
+    for d in deal_repo.list_by_user_id(db, user_id=owner_id, limit=10000):
+        if _meta(d) is not None and d.address:
+            existing.setdefault(svc.normalize_address(d.address), d.id)
+    return _envelope(csv_svc.import_csv_rows(parsed, existing, lambda p: _create_deal(db, owner_id, p)))

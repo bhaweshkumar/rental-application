@@ -30,13 +30,13 @@ def normalize_address(address: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", "", address.lower()).split())
 
 
-def preserve_source(directory: str | Path, raw: bytes) -> Path:
+def preserve_source(directory: str | Path, raw: bytes, prefix: str = "crm-import", extension: str = "json") -> Path:
     """Write the raw bytes unchanged under a generated name (never the client filename)."""
     directory = Path(directory)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(directory, 0o700)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    path = directory / f"crm-import-{stamp}-{secrets.token_hex(4)}.json"
+    path = directory / f"{prefix}-{stamp}-{secrets.token_hex(4)}.{extension}"
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as handle:
         handle.write(raw)

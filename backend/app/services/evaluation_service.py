@@ -48,8 +48,11 @@ def build_new_profile(name: str, address: str) -> DealProfile:
     return profile
 
 
-def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
-    """Apply a partial update to a copy and refresh calculated fields."""
+def apply_inputs(profile: DealProfile, inputs: EvaluationInputs, *, scoped_zero: bool = True) -> DealProfile:
+    """Apply a partial update to a copy and refresh calculated fields.
+
+    scoped_zero=False skips the REQ-011 zero-fill (CSV import keeps unknown unknown).
+    """
     p = copy.deepcopy(profile)
     prop, cap, vi = p.property_details, p.capital_markets_details, p.verdict_inputs
     sent = inputs.model_fields_set
@@ -156,11 +159,11 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs) -> DealProfile:
             p.other_details["expense_entry"] = entry
         # Itemized values are always kept; only the active mode feeds the engine.
         _set(p.expense_line_items, eg.model_copy(update={"mode": None, "total_amount": None}))
-        if expense_entry(p)[0] == "itemized":  # REQ-011: unset itemized fields become an explicit 0
+        if scoped_zero and expense_entry(p)[0] == "itemized":  # REQ-011: unset itemized fields become an explicit 0
             for f in fields(p.expense_line_items):
                 if getattr(p.expense_line_items, f.name) is None:
                     setattr(p.expense_line_items, f.name, 0.0)
-    if pg is not None and vi.rent_ready_repairs is None and "rent_ready_repairs" not in sent:
+    if scoped_zero and pg is not None and vi.rent_ready_repairs is None and "rent_ready_repairs" not in sent:
         vi.rent_ready_repairs = 0.0  # REQ-011; an explicit null in the same request stays cleared
     if pg is not None and pg.unit_count is not None:
         p.other_details["unit_count"] = pg.unit_count
