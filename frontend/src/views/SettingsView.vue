@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import {
   ApiError,
@@ -31,6 +31,12 @@ const hook = ref<WebhookState | null>(null)
 const newSecret = ref('') // shown once, never stored
 const copied = ref('')
 const secretBox = ref<HTMLElement | null>(null)
+const hookError = ref('')
+const genBtn = ref<HTMLElement | null>(null)
+onBeforeUnmount(() => {
+  newSecret.value = ''
+  copied.value = ''
+})
 
 // Fixed texts keyed by the server's mapped codes; provider text is never shown.
 const MESSAGES: Record<string, string> = {
@@ -54,7 +60,11 @@ const fail = (e: unknown) => {
 onMounted(async () => {
   try {
     state.value = await getProviderState()
-    hook.value = (await getWebhookState().catch(() => null)) ?? null
+    try {
+      hook.value = await getWebhookState()
+    } catch {
+      hookError.value = 'Could not load webhook settings.'
+    }
   } catch (e) {
     if (e instanceof ApiError && e.code === 'PROVIDER_LOCAL_ONLY') hosted.value = true
     else loadError.value = 'Could not load provider settings.'
@@ -104,19 +114,24 @@ const lookup = () =>
 const generate = () =>
   run(async () => {
     const r = await generateWebhookSecret()
-    newSecret.value = r.secret
+    const { secret, ...st } = r // the secret is kept only for the one display
+    newSecret.value = secret
     copied.value = ''
-    hook.value = r
+    hook.value = st
     announce.value = 'Webhook secret generated. It is shown once.'
     await nextTick()
     secretBox.value?.focus()
   })
-const removeSecret = () =>
-  run(async () => {
+const removeSecret = async () => {
+  await run(async () => {
     hook.value = await deleteWebhookSecret()
     newSecret.value = ''
+    copied.value = ''
     announce.value = 'Webhook secret deleted. Lead intake is off.'
   })
+  await nextTick()
+  genBtn.value?.focus() // the Delete button is gone; buttons are enabled again only after run()
+}
 const copy = async () => {
   try {
     await navigator.clipboard.writeText(newSecret.value)
@@ -215,6 +230,7 @@ const PROP_ROWS = [
       </div>
     </section>
 
+    <p v-if="hookError" role="alert" data-testid="webhook-error">{{ hookError }}</p>
     <section v-if="hook" aria-labelledby="hook-h" data-testid="webhook-section">
       <h2 id="hook-h">Webhook lead intake</h2>
       <p data-testid="webhook-state">
@@ -228,7 +244,7 @@ const PROP_ROWS = [
         <button type="button" data-testid="webhook-copy" @click="copy">Copy secret</button>
         <span v-if="copied" role="status">{{ copied }}</span>
       </div>
-      <button type="button" data-testid="webhook-generate" :disabled="busy" @click="generate">{{ hook.configured ? 'Rotate secret' : 'Generate secret' }}</button>
+      <button type="button" ref="genBtn" data-testid="webhook-generate" :disabled="busy" @click="generate">{{ hook.configured ? 'Rotate secret' : 'Generate secret' }}</button>
       <button v-if="hook.configured" type="button" data-testid="webhook-delete" :disabled="busy" @click="removeSecret">Delete secret</button>
       <p>This app does not expose itself publicly. It listens on this computer only. To receive leads from a service such as Zapier or Make.com you must open your own tunnel, and then the secret is the only protection. Rotating the secret stops the old one at once.</p>
     </section>

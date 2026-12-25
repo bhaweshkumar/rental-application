@@ -164,5 +164,41 @@ describe('SettingsView', () => {
       expect(w.get('[data-testid=webhook-state]').text()).toContain('off')
       expect(w.find('[data-testid=webhook-delete]').exists()).toBe(false)
     })
+
+    it('secret is not kept in state after display; delete clears it and focuses Generate', async () => {
+      const w = await view(off, { ...hookOff, configured: true, key_hint: 'wxyz' })
+      m.generateWebhookSecret.mockResolvedValue({ ...hookOff, configured: true, key_hint: 'wxyz', secret: 'dummy-secret-abcdwxyz' })
+      await w.get('[data-testid=webhook-generate]').trigger('click')
+      await flushPromises()
+      const vm = w.vm as unknown as { hook: Record<string, unknown> }
+      expect(JSON.stringify(vm.hook)).not.toContain('dummy-secret')
+      expect(vm.hook).not.toHaveProperty('secret')
+      m.deleteWebhookSecret.mockResolvedValue(hookOff)
+      await w.get('[data-testid=webhook-delete]').trigger('click')
+      await flushPromises()
+      expect(w.find('[data-testid=webhook-secret]').exists()).toBe(false)
+      expect(w.text()).not.toContain('dummy-secret')
+    })
+
+    it('shows an error when the webhook state cannot load', async () => {
+      m.getProviderState.mockResolvedValue(off)
+      m.getWebhookState.mockRejectedValue(new Error('x'))
+      const w = mount(SettingsView, { attachTo: document.body })
+      await flushPromises()
+      expect(w.get('[data-testid=webhook-error]').text()).toContain('Could not load webhook settings')
+      w.unmount()
+    })
+
+    it('focus returns to Generate after Delete', async () => {
+      m.getProviderState.mockResolvedValue(off)
+      m.getWebhookState.mockResolvedValue({ ...hookOff, configured: true, key_hint: 'wxyz' })
+      const w = mount(SettingsView, { attachTo: document.body })
+      await flushPromises()
+      m.deleteWebhookSecret.mockResolvedValue(hookOff)
+      await w.get('[data-testid=webhook-delete]').trigger('click')
+      await flushPromises()
+      expect(document.activeElement).toBe(w.get('[data-testid=webhook-generate]').element)
+      w.unmount()
+    })
   })
 })
