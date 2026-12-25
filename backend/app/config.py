@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     # Raw CRM import files are preserved here (relative paths resolve against the cwd, like the database).
     imports_dir: str = "./imports"
 
+    # ── providers ────────────────────────────────────────────────────────
+    # Local property-data provider key and consent files; empty means ~/.rental-platform/ (local mode only).
+    provider_config_dir: str = ""
+
     # ── cors ─────────────────────────────────────────────────────────────
     # Comma-separated list of allowed origins.
     allowed_origins: str = "http://localhost:3000,http://localhost:5173"

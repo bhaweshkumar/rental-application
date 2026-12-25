@@ -1,0 +1,121 @@
+"""Property-data provider settings and lookup preview (REQ-511 to REQ-518). Local mode only; saves nothing."""
+import re
+from dataclasses import asdict
+from typing import Annotated
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field, field_validator
+
+from app.auth.dependencies import get_current_user
+from app.config import get_settings
+from app.routers.v1.deals import _envelope
+from app.services.providers.base import ProviderError
+from app.services.providers.rentcast import RentCastProvider
+from app.services.providers.settings_store import ProviderSettingsStore, config_dir
+
+
+def _local_only() -> None:
+    if get_settings().deployment_mode.lower() != "local":
+        _fail(status.HTTP_403_FORBIDDEN, "PROVIDER_LOCAL_ONLY", "Provider settings are available only in local mode.")
+
+
+def _fail(http_status: int, code: str, message: str):
+    raise HTTPException(http_status, detail={"code": code, "message": message})
+
+
+# The local-mode check runs before authentication so hosted mode never reaches provider code.
+router = APIRouter(prefix="/providers/rentcast", tags=["providers"], dependencies=[Depends(_local_only), Depends(get_current_user)])
+
+
+def get_store() -> ProviderSettingsStore:
+    return ProviderSettingsStore(config_dir(get_settings().provider_config_dir))
+
+
+def get_client_factory():
+    return httpx.Client
+
+
+class KeyBody(BaseModel):
+    api_key: Annotated[str, Field(min_length=8, max_length=200)]
+
+    @field_validator("api_key")
+    @classmethod
+    def _no_whitespace(cls, v: str) -> str:
+        if re.search(r"\s", v):
+            raise ValueError("must not contain whitespace")
+        return v
+
+
+class ConsentBody(BaseModel):
+    allowed: bool
+
+
+class LookupBody(BaseModel):
+    address: str
+
+    @field_validator("address")
+    @classmethod
+    def _clean(cls, v: str) -> str:
+        v = v.strip()
+        if not 5 <= len(v) <= 300 or re.search(r"[\x00-\x1f\x7f]", v):
+            raise ValueError("address must be 5 to 300 characters without control characters")
+        return v
+
+
+def _state(store: ProviderSettingsStore) -> dict:
+    key = store.read_key()
+    consent, updated = store.read_consent()
+    return {"configured": key is not None, "key_hint": key[-4:] if key else None, "consent": consent, "consent_updated_at": updated}
+
+
+def _gated_provider(store: ProviderSettingsStore, factory) -> RentCastProvider:
+    key = store.read_key()
+    if key is None:
+        _fail(status.HTTP_409_CONFLICT, "PROVIDER_NOT_CONFIGURED", "Save an API key first.")
+    if not store.read_consent()[0]:
+        _fail(status.HTTP_409_CONFLICT, "PROVIDER_CONSENT_REQUIRED", "Allow sending property addresses to RentCast first.")
+    return RentCastProvider(key, factory)
+
+
+@router.get("")
+def get_state(store: ProviderSettingsStore = Depends(get_store)) -> dict:
+    return _envelope(_state(store))
+
+
+@router.put("/key")
+def put_key(body: KeyBody, store: ProviderSettingsStore = Depends(get_store)) -> dict:
+    store.save_key(body.api_key)
+    return _envelope(_state(store))
+
+
+@router.delete("/key")
+def delete_key(store: ProviderSettingsStore = Depends(get_store)) -> dict:
+    store.delete_key()
+    return _envelope(_state(store))
+
+
+@router.put("/consent")
+def put_consent(body: ConsentBody, store: ProviderSettingsStore = Depends(get_store)) -> dict:
+    store.set_consent(body.allowed)
+    return _envelope(_state(store))
+
+
+@router.post("/test")
+def test_connection(store: ProviderSettingsStore = Depends(get_store), factory=Depends(get_client_factory)) -> dict:
+    ok, code = _gated_provider(store, factory).check_connection()
+    return _envelope({"ok": ok, "code": code})
+
+
+@router.post("/lookup")
+def lookup(body: LookupBody, store: ProviderSettingsStore = Depends(get_store), factory=Depends(get_client_factory)) -> dict:
+    provider = _gated_provider(store, factory)
+    out = {}
+    for name, call in (("property", provider.property_facts), ("rent", provider.rent_estimate), ("value", provider.value_estimate)):
+        try:
+            data = asdict(call(body.address))
+            data["retrieved_at"] = data["retrieved_at"].isoformat()
+            out[name] = {"status": "available", "data": data}
+        except ProviderError as e:
+            out[name] = {"status": "unavailable", "code": e.code, "message": e.message}
+    return _envelope(out)
