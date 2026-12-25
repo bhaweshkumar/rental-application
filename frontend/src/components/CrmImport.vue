@@ -20,6 +20,8 @@ const WHOLE_FILE: Record<number, string> = {
   401: 'You are not authorized to import. Check the local credential and try again.',
 }
 
+// CSV report indexes are 1-based data row numbers (REQ-505); CRM indexes are 0-based record positions.
+const label = (i: number) => (format.value === 'csv' ? `row ${i}` : `record ${i + 1}`)
 const unprocessable = () =>
   format.value === 'crm'
     ? 'The file is not a valid CRM export (it must be a JSON array of objects).'
@@ -59,8 +61,8 @@ async function onChange(e: Event) {
     <h2 id="import-h">Import properties</h2>
     <fieldset :disabled="busy">
       <legend>Import format</legend>
-      <label><input v-model="format" type="radio" value="crm" @change="onFormat" /> CRM deals (JSON)</label>
-      <label><input v-model="format" type="radio" value="csv" @change="onFormat" /> Property list (CSV)</label>
+      <label><input v-model="format" type="radio" name="import-format" value="crm" @change="onFormat" /> CRM deals (JSON)</label>
+      <label><input v-model="format" type="radio" name="import-format" value="csv" @change="onFormat" /> Property list (CSV)</label>
     </fieldset>
     <p v-if="format === 'crm'">
       Choose a JSON export (up to 5 MB). Nothing is imported until you choose a file. The original file is preserved
@@ -83,16 +85,16 @@ async function onChange(e: Event) {
         Ignored columns: {{ report.ignored_columns.join(', ') }}.
       </p>
       <ul v-if="report.imported.length" aria-label="Imported records">
-        <li v-for="r in report.imported" :key="r.id">Imported: {{ r.name }} (record {{ r.index + 1 }})</li>
+        <li v-for="r in report.imported" :key="r.id">Imported: {{ r.name }} ({{ label(r.index) }})</li>
       </ul>
       <ul v-if="report.skipped.length" aria-label="Skipped records">
         <li v-for="r in report.skipped" :key="r.index">
-          Skipped record {{ r.index + 1 }}: {{ r.reason }}
+          Skipped {{ label(r.index) }}: {{ r.reason }}
           <RouterLink v-if="r.existing_id" :to="`/evaluations/${r.existing_id}/history`">View existing evaluation</RouterLink>
         </li>
       </ul>
       <ul v-if="report.failed.length" aria-label="Failed records">
-        <li v-for="r in report.failed" :key="r.index">Failed record {{ r.index + 1 }}: {{ r.error }}</li>
+        <li v-for="r in report.failed" :key="r.index">Failed {{ label(r.index) }}: {{ r.error }}</li>
       </ul>
     </div>
   </section>

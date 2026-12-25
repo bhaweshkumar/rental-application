@@ -94,7 +94,8 @@ describe('CrmImport', () => {
     })
     const w = await pick(json(), 'csv')
     expect(w.get('[data-testid="ignored-columns"]').text()).toContain('Owner Name, APN')
-    expect(w.get('[data-testid="import-report"]').text()).toContain('Failed record 3: invalid fields: purchase_price')
+    expect(w.get('[data-testid="import-report"]').text()).toContain('Imported: 1 Main St (row 1)')
+    expect(w.get('[data-testid="import-report"]').text()).toContain('Failed row 2: invalid fields: purchase_price')
     expect(w.emitted('imported')).toHaveLength(1)
   })
 
@@ -105,5 +106,10 @@ describe('CrmImport', () => {
     expect(t).toContain('property CSV')
     expect(t).toContain('Nothing was imported')
     expect(w.emitted('imported')).toBeUndefined()
+  })
+
+  it('radios share one group name', () => {
+    const w = mount(CrmImport, { global: { plugins: [createRouter({ history: createMemoryHistory(), routes: [] })] } })
+    expect(w.findAll('input[type=radio]').map((r) => r.attributes('name'))).toEqual(['import-format', 'import-format'])
   })
 })

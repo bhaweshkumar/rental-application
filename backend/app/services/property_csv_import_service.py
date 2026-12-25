@@ -40,13 +40,23 @@ def _norm(header: str) -> str:
 
 _LOOKUP = {_norm(a): canon for canon, names in _ALIASES.items() for a in names}
 _STATE_CODES = {
-    code: name for code, name in zip(
-        "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(),
-        [s for s in US_STATES if s],
-    )
+    "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado",
+    "CT": "Connecticut", "DE": "Delaware", "FL": "Florida", "GA": "Georgia", "HI": "Hawaii", "ID": "Idaho",
+    "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas", "KY": "Kentucky", "LA": "Louisiana",
+    "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts", "MI": "Michigan", "MN": "Minnesota",
+    "MS": "Mississippi", "MO": "Missouri", "MT": "Montana", "NE": "Nebraska", "NV": "Nevada",
+    "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico", "NY": "New York",
+    "NC": "North Carolina", "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma", "OR": "Oregon",
+    "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina", "SD": "South Dakota",
+    "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont", "VA": "Virginia", "WA": "Washington",
+    "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming",
 }
 _STATES = {s.lower(): s for s in US_STATES if s}
 _ASSETS = {a.lower(): a for a in ASSET_TYPE_OPTIONS}
+
+
+class RowError(ValueError):
+    """Row message we wrote ourselves; safe to report. Any other exception gets a generic message."""
 
 
 class CsvFileError(ValueError):
@@ -57,7 +67,7 @@ class CsvFileError(ValueError):
 class ParsedCsv:
     columns: dict[int, str]  # column position -> canonical field
     ignored: list[str]
-    rows: list[list[str]] = field(default_factory=list)
+    rows: list[tuple[int, list[str]]] = field(default_factory=list)  # (file data row number, cells); blank lines omitted
 
 
 def parse_property_csv(raw: bytes) -> ParsedCsv:
@@ -84,9 +94,11 @@ def parse_property_csv(raw: bytes) -> ParsedCsv:
         if "address" not in columns.values():
             found = ", ".join(n.strip() for n in header if n.strip()) or "none"
             raise CsvFileError(f"No address column found. Headers found: {found}")
-        rows: list[list[str]] = []
-        for row in reader:
-            rows.append(row)
+        rows: list[tuple[int, list[str]]] = []
+        for number, row in enumerate(reader, start=1):
+            if not any(c.strip() for c in row):
+                continue  # blank line: skipped, numbering still follows the file
+            rows.append((number, row))
             if len(rows) > MAX_ROWS:
                 raise CsvFileError(f"File has more than {MAX_ROWS} data rows")
     except csv.Error:
@@ -95,9 +107,10 @@ def parse_property_csv(raw: bytes) -> ParsedCsv:
 
 
 def _number(cell: str) -> float:
-    s = re.sub(r"[$,\s]", "", cell)
-    if not re.fullmatch(r"\d+(\.\d+)?|\.\d+", s):
+    s = re.sub(r"[$\s]", "", cell)
+    if not re.fullmatch(r"\d{1,3}(,\d{3})*(\.\d+)?|\d+(\.\d+)?", s):  # no locale guessing
         raise ValueError
+    s = s.replace(",", "")
     value = float(s)
     if not math.isfinite(value):
         raise ValueError
@@ -151,14 +164,14 @@ def import_csv_rows(parsed: ParsedCsv, existing: dict[str, str], create: Callabl
     """existing maps normalized address -> evaluation id (archived included). Row index starts at 1."""
     result: dict = {"imported": [], "skipped": [], "failed": [], "ignored_columns": parsed.ignored}
     seen: dict[str, int] = {}
-    for index, row in enumerate(parsed.rows, start=1):
+    for index, row in parsed.rows:
         try:
             values = {name: (row[pos] if pos < len(row) else "") for pos, name in parsed.columns.items()}
             address = values["address"].strip()
             if not (key := normalize_address(address)):
-                raise ValueError("address is required")
+                raise RowError("address is required")
             if len(address) > 300:
-                raise ValueError("address is too long")
+                raise RowError("address is too long")
             if key in existing:
                 result["skipped"].append({"index": index, "reason": "duplicate of existing evaluation", "existing_id": existing[key]})
                 continue
@@ -167,7 +180,7 @@ def import_csv_rows(parsed: ParsedCsv, existing: dict[str, str], create: Callabl
                 continue
             inputs, bad = _row_inputs(values)
             if bad:
-                raise ValueError("invalid fields: " + ", ".join(sorted(bad)))
+                raise RowError("invalid fields: " + ", ".join(sorted(bad)))
             profile = svc.build_new_profile(address, address)
             if inputs is not None:
                 profile = svc.apply_inputs(profile, inputs, scoped_zero=False)
@@ -176,7 +189,7 @@ def import_csv_rows(parsed: ParsedCsv, existing: dict[str, str], create: Callabl
             paths = sorted({".".join(str(p) for p in err["loc"]) for err in exc.errors()})
             result["failed"].append({"index": index, "error": "invalid fields: " + ", ".join(paths)})
         except Exception as exc:  # noqa: BLE001 - one bad row must not abort the rest
-            msg = str(exc) if isinstance(exc, ValueError) else "row could not be imported"
+            msg = str(exc) if isinstance(exc, RowError) else "row could not be imported"
             result["failed"].append({"index": index, "error": msg})
         else:
             seen[key] = index

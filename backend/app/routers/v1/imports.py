@@ -64,6 +64,7 @@ async def import_property_csv(
     except csv_svc.CsvFileError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc))
     owner_id = _deal_owner_id(db, current_user)
+    # Duplicate lookup excludes soft-deleted deals (repo default) and shares the CRM route's 10000 cap.
     existing: dict[str, str] = {}
     for d in deal_repo.list_by_user_id(db, user_id=owner_id, limit=10000):
         if _meta(d) is not None and d.address:
