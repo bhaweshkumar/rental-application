@@ -24,7 +24,7 @@ class StoreUnsafeError(Exception):
 
 
 def _prepare_dir(directory: Path) -> None:
-    if directory.is_symlink() or os.path.realpath(directory) != os.path.abspath(directory):
+    if directory.is_symlink():  # only the final component; a symlinked ancestor (e.g. home) is fine
         raise StoreUnsafeError
     try:
         st = os.lstat(directory)

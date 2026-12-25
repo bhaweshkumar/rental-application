@@ -282,3 +282,16 @@ def test_lookup_continues_after_not_found(client, cfg, calls):
     calls.state["handler"] = lambda req: httpx.Response(404, json={})
     client.post(f"{URL}/lookup", json={"address": ADDR})
     assert len(calls) == 3
+
+
+def test_config_dir_under_symlinked_parent_works(client, tmp_path, monkeypatch):
+    real = tmp_path / "realparent"
+    real.mkdir()
+    link = tmp_path / "linkparent"
+    link.symlink_to(real)
+    monkeypatch.setenv("DEPLOYMENT_MODE", "local")
+    monkeypatch.setenv("LOCAL_AUTH_DISABLED", "true")
+    monkeypatch.setenv("PROVIDER_CONFIG_DIR", str(link / "prov"))
+    get_settings.cache_clear()
+    assert client.put(f"{URL}/key", json={"api_key": KEY}).status_code == 200
+    assert (real / "prov").is_dir()
