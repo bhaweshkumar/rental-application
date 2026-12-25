@@ -32,6 +32,10 @@ async function mountWith(results: Record<string, unknown>, inputs: Record<string
   return w
 }
 const t = (w: Awaited<ReturnType<typeof mountWith>>, id: string) => w.get(`[data-testid="${id}"]`).text()
+const describedBy = (w: Awaited<ReturnType<typeof mountWith>>, key: string) => {
+  const ids = w.get(`#f-profit_first-${key}`).attributes('aria-describedby')!.split(' ')
+  return ids.map((i) => w.get(`#${i}`).text()).join(' ')
+}
 const FORBIDDEN = /guaranteed|infinite|tax-free/i
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -45,7 +49,8 @@ describe('ProfitFirstSection', () => {
     expect(t(w, 'pf-annual-profit')).toBe('$1,470.00')
     expect(t(w, 'pf-tenth-profit')).toBe('$61.25')
     expect(t(w, 'pf-schedule')).toContain('10th and 25th')
-    expect(t(w, 'pf-source-profit_tap_pct')).toContain('default')
+    expect(w.get('#f-profit_first-profit_tap_pct').attributes('aria-describedby')).toBeTruthy()
+    expect(describedBy(w, 'profit_tap_pct')).toContain('default')
     expect(t(w, 'pf-sum')).toBe('Total: 100%')
     expect(w.text()).toContain('Planning estimates, not investment, tax or banking advice')
     expect(w.text()).not.toMatch(FORBIDDEN)
@@ -53,7 +58,7 @@ describe('ProfitFirstSection', () => {
 
   it('shows the saved source label', async () => {
     const w = await mountWith({ profit_first: pf({ taps: taps({ profit_tap_pct: { value: 10, source: 'saved' } }) }) })
-    expect(t(w, 'pf-source-profit_tap_pct')).toContain('your saved value')
+    expect(describedBy(w, 'profit_tap_pct')).toContain('your saved value')
   })
 
   it('shows Operationally Bloated when OpEx is above the limit', async () => {
@@ -70,15 +75,17 @@ describe('ProfitFirstSection', () => {
     expect(t(w, 'pf-status')).toContain('invalid')
     expect(t(w, 'pf-reasons')).toContain('must total exactly 100%')
     expect(w.find('[data-testid="pf-table"]').exists()).toBe(false)
-    expect(t(w, 'pf-opex-status')).toBe('Unavailable')
+    expect(w.find('dl').exists()).toBe(false)
+    expect(w.get('[data-testid="pf-sum"]').attributes('role')).toBe('status')
+    expect(w.findAll('[role="alert"]')).toHaveLength(1)
   })
 
   it('unavailable: reasons, Unavailable never 0', async () => {
     const w = await mountWith({ profit_first: pf({ ...NULLS, status: 'unavailable', reasons: ['gross rent is unknown'], opex_status: 'unavailable' }) })
     expect(t(w, 'pf-status')).toContain('unavailable')
     expect(t(w, 'pf-reasons')).toContain('gross rent is unknown')
-    for (const id of ['pf-gross', 'pf-opex', 'pf-limit']) expect(t(w, id)).toBe('Unavailable')
-    expect(w.get('dl').text()).not.toMatch(/\$0|\b0%/)
+    expect(w.find('dl').exists()).toBe(false)
+    expect(w.text()).not.toMatch(/\$0|\b0%/)
     expect(w.find('[data-testid="pf-table"]').exists()).toBe(false)
   })
 

@@ -59,7 +59,7 @@ def test_sum_99_and_101_invalid_no_allocations(client, h, taps):
     assert b["status"] == "invalid" and b["tap_sum"] == sum(taps)
     assert b["allocations"] is None and b["monthly_sweep"] is None and b["opex_limit"] is None
     assert b["sweep_schedule"] is None
-    assert any("must total exactly 100" in r for r in b["reasons"])
+    assert any("exactly 100" in r for r in b["reasons"])
     assert b["taps"]["opex_tap_pct"]["value"] == taps[3]  # stored as typed
 
 
@@ -183,3 +183,44 @@ def test_legacy_snapshot_reopens_unchanged(client, h):
         sess.execute(update(AnalysisSnapshot).where(AnalysisSnapshot.id == snap["id"]).values(payload=old))
         sess.commit()
     assert client.get(f"{URL}/{eid}/analyses/{snap['id']}", headers=h).json()["data"]["payload"] == old
+
+
+@pytest.mark.parametrize("rent,taps", [(1234.57, (5, 15, 10, 70)), (1000.01, (33, 33, 34, 0))])
+def test_cents_are_exact_for_non_round_rent(client, h, rent, taps):
+    from rental_platform.services.profit_first_service import round_to_cents
+    eid, rev = _filled(client, h)
+    d = _res(client, h, eid, rev, income={"monthly_rent": rent, "monthly_other_income": 0}, profit_first=dict(zip(TAPS, taps)))
+    b = _pf(d)
+    gross = rent * 12
+    assert sum(round(v * 100) for v in b["allocations"].values()) == round_to_cents(gross)
+    amounts = b["sweep_schedule"]["amounts"]
+    assert sum(a["monthly_cents"] for a in amounts.values()) == round_to_cents(gross / 12)
+    for a in amounts.values():
+        assert a["tenth_cents"] + a["twenty_fifth_cents"] == a["monthly_cents"]
+        assert a["twenty_fifth_cents"] - a["tenth_cents"] in (0, 1)
+
+
+def test_invalid_reason_is_plain_language(client, h):
+    eid, rev = _filled(client, h)
+    b = _pf(_res(client, h, eid, rev, profit_first={"profit_tap_pct": 20}))
+    assert b["reasons"] == ["Profit, owner pay, tax and operating-expense shares total 115%; they must total exactly 100%."]
+
+
+def test_negative_gross_or_opex_is_unavailable_not_invalid():
+    from rental_platform.models import DealProfile
+    from rental_platform.services import results_blocks as rb
+    from types import SimpleNamespace
+    ok = SimpleNamespace(value=1.0, state="available")
+    a = SimpleNamespace(monthly_rent=-100.0, monthly_other_income=0.0, vacancy_pct=0.0)
+    ev = SimpleNamespace(effective_gross_income=ok, noi=ok)
+    orig = (rb.build_assessment, rb.evaluate_assessment)
+    rb.build_assessment, rb.evaluate_assessment = lambda d: a, lambda x: ev
+    try:
+        b = rb.build_profit_first_block(DealProfile())
+        assert b["status"] == "unavailable" and b["allocations"] is None and "gross rent" in b["reasons"][0]
+        a.monthly_rent = 100.0
+        ev.noi = SimpleNamespace(value=2.0, state="available")  # opex = 1 - 2 < 0
+        b = rb.build_profit_first_block(DealProfile())
+        assert b["status"] == "unavailable" and "operating expenses" in b["reasons"][0]
+    finally:
+        rb.build_assessment, rb.evaluate_assessment = orig

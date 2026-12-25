@@ -47,12 +47,9 @@ const OPEX_TEXT = { within_limit: 'Within the modeled limit', operationally_bloa
     <fieldset class="inputs">
       <legend>Profit First percentages (TAPs)</legend>
       <div v-for="f in PROFIT_FIRST_FIELDS" :key="f.key" class="assumption">
-        <FieldInput :field="f" />
-        <p v-if="p.taps[f.key]" :data-testid="`pf-source-${f.key}`" class="muted">
-          Using {{ p.taps[f.key]!.value }}%: {{ p.taps[f.key]!.source === 'saved' ? 'your saved value' : 'default' }}
-        </p>
+        <FieldInput :field="f" :hint="p.taps[f.key] ? `Using ${p.taps[f.key]!.value}%: ${p.taps[f.key]!.source === 'saved' ? 'your saved value' : 'default'}.` : undefined" />
       </div>
-      <p v-if="liveSum !== 100" role="alert" data-testid="pf-sum">Total must equal 100%, currently {{ liveSum }}%</p>
+      <p v-if="liveSum !== 100" role="status" data-testid="pf-sum">Total must equal 100%, currently {{ liveSum }}%</p>
       <p v-else data-testid="pf-sum" class="muted">Total: 100%</p>
     </fieldset>
 
@@ -63,7 +60,7 @@ const OPEX_TEXT = { within_limit: 'Within the modeled limit', operationally_bloa
       <li v-for="x in p.reasons" :key="x">{{ x }}</li>
     </ul>
 
-    <dl class="figures">
+    <dl v-if="p.status === 'available'" class="figures">
       <div><dt>Annual gross revenue</dt><dd data-testid="pf-gross">{{ money(p.annual_gross_revenue) }}</dd></div>
       <div><dt>True operating expenses (annual)</dt><dd data-testid="pf-opex">{{ money(p.true_opex) }}</dd></div>
       <div><dt>Operating expense limit</dt><dd data-testid="pf-limit">{{ money(p.opex_limit) }}</dd></div>

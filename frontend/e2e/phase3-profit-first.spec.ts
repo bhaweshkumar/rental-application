@@ -52,7 +52,7 @@ test('profit first: default allocations, sweep schedule and disclaimer', async (
   await expect(page.getByTestId('pf-monthly-profit')).toHaveText('$122.50')
   await expect(page.getByTestId('pf-tenth-profit')).toHaveText('$61.25')
   await expect(page.getByTestId('pf-25th-profit')).toHaveText('$61.25')
-  await expect(page.getByTestId('pf-source-profit_tap_pct')).toContainText('default')
+  await expect(page.getByLabel('Profit TAP', { exact: true })).toHaveAccessibleDescription(/default/)
 })
 
 test('profit first: a total off 100 is reported, never corrected, and saved values persist', async ({ page, request }) => {
@@ -67,7 +67,7 @@ test('profit first: a total off 100 is reported, never corrected, and saved valu
   await fill(page, 'Profit TAP', '6')
   await expect(page.getByTestId('pf-sum')).toHaveText('Total: 100%')
   await expect(page.getByTestId('pf-annual-profit')).toHaveText('$1,764.00')
-  await expect(page.getByTestId('pf-source-profit_tap_pct')).toContainText('your saved value')
+  await expect(page.getByLabel('Profit TAP', { exact: true })).toHaveAccessibleDescription(/your saved value/)
   await page.reload()
   await expect(page.getByTestId('pf-annual-profit')).toHaveText('$1,764.00')
 })
@@ -80,9 +80,10 @@ test('profit first: Operationally Bloated when OpEx exceeds the limit', async ({
   await expect(page.getByTestId('pf-opex-status')).toHaveText('Operationally Bloated')
 })
 
-test('profit first: unknown rent shows Unavailable, never 0', async ({ page, request }) => {
+test('profit first: unknown rent shows no figures, never 0', async ({ page, request }) => {
   const id = await create(request)
   await page.goto(`/evaluations/${id}/analysis`)
   await expect(page.getByTestId('pf-status')).toContainText('unavailable')
-  for (const t of ['pf-gross', 'pf-opex', 'pf-limit']) await expect(page.getByTestId(t)).toHaveText('Unavailable')
+  await expect(page.getByTestId('pf-gross')).toHaveCount(0)
+  await expect(page.getByTestId('pf-table')).toHaveCount(0)
 })

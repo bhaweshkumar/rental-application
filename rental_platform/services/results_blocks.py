@@ -1,5 +1,6 @@
 """Additive `market` and `value_add` results blocks shared by the API results and snapshots (REQ-001/002/007/008)."""
 from dataclasses import asdict
+from math import isfinite
 
 from rental_platform.constants.real_estate import (
     LANDLORD_FLEXIBILITY_RISK,
@@ -10,7 +11,9 @@ from rental_platform.models import (
     DcfAssumptions, ProfitFirstInputs, ProformaAssumptions, RefinanceAssumptions, TaxOptimizationInputs,
 )
 from rental_platform.services.dcf_service import calculate_dcf, estimate_outstanding_principal_months
-from rental_platform.services.profit_first_service import calculate_profit_first_allocations, split_sweep_cents
+from rental_platform.services.profit_first_service import (
+    allocate_cents, calculate_profit_first_allocations, round_to_cents,
+)
 from rental_platform.services.proforma_service import generate_proforma
 from rental_platform.services.refinance_service import calculate_refinance_outputs
 from rental_platform.services.tax_service import calculate_depreciation_from_purchase
@@ -229,21 +232,29 @@ def build_profit_first_block(deal) -> dict:
         "opex_limit": None, "opex_status": "unavailable", "allocations": None,
         "monthly_sweep": None, "sweep_schedule": None,
     }
-    try:
-        out = calculate_profit_first_allocations(gross, ProfitFirstInputs(**used), opex)
-    except ValueError as exc:
-        return block | {"status": "invalid", "reasons": [str(exc)]}
+    if block["tap_sum"] != 100:
+        return block | {"status": "invalid", "reasons": [
+            f"Profit, owner pay, tax and operating-expense shares total {block['tap_sum']}%; they must total exactly 100%."]}
     for label, value in (("gross rent", gross), ("operating expenses", opex)):
         if value is None:
             block["reasons"].append(f"{label} is unknown")
-    if gross is None or opex is None:
+        elif not isfinite(value) or value < 0:
+            block["reasons"].append(f"{label} is not a valid non-negative amount")
+    if block["reasons"]:
         return block
-    sweeps = {_PF_BUCKETS[k]: split_sweep_cents(out.monthly_sweeps[_PF_BUCKETS[k]]) for k in used}
+    taps = ProfitFirstInputs(**used)
+    try:
+        out = calculate_profit_first_allocations(gross, taps, opex)
+    except ValueError as exc:  # last resort; the checks above should make this unreachable
+        return block | {"status": "invalid", "reasons": [str(exc)]}
+    # Exact cents: annual buckets sum to gross, monthly buckets sum to gross/12, halves sum to the month.
+    names = list(_PF_BUCKETS.values())
+    annual = dict(zip(names, allocate_cents(round_to_cents(gross), taps)))
+    monthly = dict(zip(names, allocate_cents(round_to_cents(gross / 12), taps)))
     return block | {
         "status": "available", "opex_limit": out.opex_limit, "opex_status": _PF_OPEX_STATUS[out.opex_status],
-        "allocations": {"profit": out.profit_allocation, "owners_pay": out.owners_pay_allocation,
-                        "tax": out.tax_allocation, "opex": out.opex_allocation},
-        "monthly_sweep": dict(out.monthly_sweeps),
+        "allocations": {b: c / 100 for b, c in annual.items()},
+        "monthly_sweep": {b: c / 100 for b, c in monthly.items()},
         "sweep_schedule": {"days": [10, 25], "amounts": {
-            b: {"monthly_cents": m, "tenth_cents": t, "twenty_fifth_cents": f} for b, (m, t, f) in sweeps.items()}},
+            b: {"monthly_cents": m, "tenth_cents": m // 2, "twenty_fifth_cents": m - m // 2} for b, m in monthly.items()}},
     }
