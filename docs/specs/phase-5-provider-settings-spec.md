@@ -58,13 +58,14 @@ Rulings I made, open to correction:
 ## Requirements
 
 - REQ-511 (storage): `GET /api/v1/providers/rentcast` returns `configured`,
-  `key_hint` (last 4 characters or null), `consent` (boolean) and
-  `consent_updated_at`. `PUT .../key` accepts `api_key` (8 to 200 characters, no
-  whitespace) and writes it atomically to a file with mode 0600 in a directory
+  `key_hint` (last 4 characters for keys of 16 or more characters, last 2 for shorter keys, or null), `consent` (boolean) and
+  `consent_updated_at`. `PUT .../key` accepts `api_key` (8 to 200 printable ASCII characters, `^[\x21-\x7e]{8,200}$`) and writes it atomically to a file with mode 0600 in a directory
   with mode 0700, default `~/.rental-platform/`, overridable by the setting
   `provider_config_dir`. `DELETE .../key` removes it. The key never appears in
-  any response, log, error message or snapshot. A key file with group or other
-  permissions is treated as unavailable.
+  any response, log, error message or snapshot. A key file that fails the same format, is not a regular file owned by the
+  current user, is a symlink, or has group or other permissions is treated as
+  unavailable. Writes never chmod a pre-existing directory and refuse a symlinked,
+  foreign-owned or group/other-writable one (500 `PROVIDER_STORE_UNSAFE`).
 - REQ-512 (consent): `PUT .../consent` with `allowed` true or false is stored
   with a timestamp in the same directory (mode 0600). Default is false. Saving
   or removing a key does not change consent. No provider call occurs while
@@ -91,11 +92,17 @@ Rulings I made, open to correction:
   Nothing is retried automatically.
 - REQ-517 (test connection): `POST .../test` makes one provider request and
   returns `{ok, code}`; the UI states it uses one request from the user's quota.
+  [Assumption] A 404 `not_found` on the fixed sample address means the provider
+  accepted the key, so it reports `ok: true` with `code: not_found`; a 400
+  `invalid_address` on the sample address reports `ok: false`.
 - REQ-518 (lookup preview): `POST .../lookup` with `address` (5 to 300
   characters after trimming, no control characters) makes up to three provider
   requests (property, rent, value) and returns one section per request, each
   `available`, or unavailable with a code from REQ-516. One failed section does
-  not hide the others. The response saves nothing and changes no evaluation.
+  not hide the others, except that after `auth`, `forbidden_or_billing`,
+  `rate_limited`, `network` or `timeout` the remaining sections are marked
+  unavailable with the same code and no further request is made. Provider
+  response bodies over 1 MB map to `unexpected_response`. The response saves nothing and changes no evaluation.
 - REQ-519 (UI): a Settings page reachable from the main navigation with: key
   entry (password field, no autofill), save and remove, the consent switch with
   the full notice, test connection, and the lookup preview with the per-lookup

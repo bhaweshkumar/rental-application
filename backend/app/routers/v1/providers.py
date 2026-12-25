@@ -1,18 +1,20 @@
 """Property-data provider settings and lookup preview (REQ-511 to REQ-518). Local mode only; saves nothing."""
 import re
 from dataclasses import asdict
-from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, field_validator
 
 from app.auth.dependencies import get_current_user
 from app.config import get_settings
 from app.routers.v1.deals import _envelope
-from app.services.providers.base import ProviderError
+from app.services.providers.base import ERROR_MESSAGES, ProviderError
 from app.services.providers.rentcast import RentCastProvider
-from app.services.providers.settings_store import ProviderSettingsStore, config_dir
+from app.services.providers.settings_store import KEY_RE, ProviderSettingsStore, StoreUnsafeError, config_dir
+
+
+STOP_CODES = {"auth", "forbidden_or_billing", "rate_limited", "network", "timeout"}
 
 
 def _local_only() -> None:
@@ -28,6 +30,13 @@ def _fail(http_status: int, code: str, message: str):
 router = APIRouter(prefix="/providers/rentcast", tags=["providers"], dependencies=[Depends(_local_only), Depends(get_current_user)])
 
 
+def _write(fn, *args) -> None:
+    try:
+        fn(*args)
+    except StoreUnsafeError as e:
+        _fail(status.HTTP_500_INTERNAL_SERVER_ERROR, "PROVIDER_STORE_UNSAFE", str(e))
+
+
 def get_store() -> ProviderSettingsStore:
     return ProviderSettingsStore(config_dir(get_settings().provider_config_dir))
 
@@ -37,13 +46,13 @@ def get_client_factory():
 
 
 class KeyBody(BaseModel):
-    api_key: Annotated[str, Field(min_length=8, max_length=200)]
+    api_key: str
 
     @field_validator("api_key")
     @classmethod
-    def _no_whitespace(cls, v: str) -> str:
-        if re.search(r"\s", v):
-            raise ValueError("must not contain whitespace")
+    def _printable_ascii(cls, v: str) -> str:
+        if not KEY_RE.fullmatch(v):
+            raise ValueError("must be 8 to 200 printable ASCII characters without spaces")
         return v
 
 
@@ -66,7 +75,7 @@ class LookupBody(BaseModel):
 def _state(store: ProviderSettingsStore) -> dict:
     key = store.read_key()
     consent, updated = store.read_consent()
-    return {"configured": key is not None, "key_hint": key[-4:] if key else None, "consent": consent, "consent_updated_at": updated}
+    return {"configured": key is not None, "key_hint": (key[-4:] if len(key) >= 16 else key[-2:]) if key else None, "consent": consent, "consent_updated_at": updated}
 
 
 def _gated_provider(store: ProviderSettingsStore, factory) -> RentCastProvider:
@@ -85,7 +94,7 @@ def get_state(store: ProviderSettingsStore = Depends(get_store)) -> dict:
 
 @router.put("/key")
 def put_key(body: KeyBody, store: ProviderSettingsStore = Depends(get_store)) -> dict:
-    store.save_key(body.api_key)
+    _write(store.save_key, body.api_key)
     return _envelope(_state(store))
 
 
@@ -97,7 +106,7 @@ def delete_key(store: ProviderSettingsStore = Depends(get_store)) -> dict:
 
 @router.put("/consent")
 def put_consent(body: ConsentBody, store: ProviderSettingsStore = Depends(get_store)) -> dict:
-    store.set_consent(body.allowed)
+    _write(store.set_consent, body.allowed)
     return _envelope(_state(store))
 
 
@@ -111,11 +120,17 @@ def test_connection(store: ProviderSettingsStore = Depends(get_store), factory=D
 def lookup(body: LookupBody, store: ProviderSettingsStore = Depends(get_store), factory=Depends(get_client_factory)) -> dict:
     provider = _gated_provider(store, factory)
     out = {}
+    stop = None
     for name, call in (("property", provider.property_facts), ("rent", provider.rent_estimate), ("value", provider.value_estimate)):
+        if stop:
+            out[name] = {"status": "unavailable", "code": stop, "message": ERROR_MESSAGES[stop]}
+            continue
         try:
             data = asdict(call(body.address))
             data["retrieved_at"] = data["retrieved_at"].isoformat()
             out[name] = {"status": "available", "data": data}
         except ProviderError as e:
             out[name] = {"status": "unavailable", "code": e.code, "message": e.message}
+            if e.code in STOP_CODES:
+                stop = e.code  # the same failure would repeat and spend quota
     return _envelope(out)

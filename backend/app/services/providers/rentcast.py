@@ -1,5 +1,6 @@
 """RentCast client (GET only, fixed base URL, X-Api-Key). Only 200 responses are billed."""
 from collections.abc import Callable
+import json
 from datetime import datetime, timezone
 
 import httpx
@@ -8,6 +9,7 @@ from .base import Estimate, ProviderError, PropertyFacts
 
 BASE_URL = "https://api.rentcast.io/v1"
 TIMEOUT_SECONDS = 10.0
+MAX_BODY_BYTES = 1024 * 1024
 COMP_COUNT = 5  # the docs disagree on the default (15 vs 5); set explicitly
 SAMPLE_ADDRESS = "350 5th Ave, New York, NY 10118"  # public landmark, used only by check_connection
 
@@ -32,22 +34,36 @@ class RentCastProvider:
         self._key = api_key
         self._factory = client_factory
 
+    @staticmethod
+    def _bounded(response: httpx.Response) -> bytes:
+        declared = response.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+            raise ProviderError("unexpected_response")
+        buf = bytearray()
+        for chunk in response.iter_bytes():
+            buf += chunk
+            if len(buf) > MAX_BODY_BYTES:
+                raise ProviderError("unexpected_response")
+        return bytes(buf)
+
     def _get(self, path: str, params: dict):
         try:
             with self._factory(base_url=BASE_URL, timeout=TIMEOUT_SECONDS, follow_redirects=False, headers={"X-Api-Key": self._key}) as client:
-                response = client.get(path, params=params)
+                with client.stream("GET", path, params=params) as response:
+                    status_code = response.status_code
+                    raw = self._bounded(response) if status_code == 200 else b""
         except httpx.TimeoutException:
             raise ProviderError("timeout") from None
         except httpx.HTTPError:
             raise ProviderError("network") from None
-        if response.status_code == 200:
+        if status_code == 200:
             try:
-                return response.json()
+                return json.loads(raw)
             except ValueError:
                 raise ProviderError("unexpected_response") from None
-        code = _STATUS_CODES.get(response.status_code)
+        code = _STATUS_CODES.get(status_code)
         if code is None:
-            code = "provider_error" if response.status_code >= 500 else "unexpected_response"
+            code = "provider_error" if status_code >= 500 else "unexpected_response"
         raise ProviderError(code)
 
     def property_facts(self, address: str) -> PropertyFacts:

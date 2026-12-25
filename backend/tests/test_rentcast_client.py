@@ -118,3 +118,13 @@ def test_check_connection_treats_200_and_404_as_key_accepted():
     assert _provider(_json({}, 404)).check_connection() == (True, "not_found")
     assert _provider(_json({}, 401)).check_connection() == (False, "auth")
     assert _provider(_json({}, 429)).check_connection() == (False, "rate_limited")
+
+
+def test_oversized_body_is_unexpected_response():
+    big = b"[" + b" " * (1024 * 1024 + 10) + b"]"
+    with pytest.raises(ProviderError) as e:
+        _provider(lambda req: httpx.Response(200, content=big)).property_facts(ADDR)
+    assert e.value.code == "unexpected_response"
+    with pytest.raises(ProviderError) as e:
+        _provider(lambda req: httpx.Response(200, content=b"[]", headers={"content-length": "9999999"})).property_facts(ADDR)
+    assert e.value.code == "unexpected_response"

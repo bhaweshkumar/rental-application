@@ -55,3 +55,14 @@ def client_fixture() -> Generator[TestClient, None, None]:
     with TestClient(fastapi_app) as c:
         yield c
     fastapi_app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _isolated_provider_dir(tmp_path, monkeypatch):
+    """No test may touch the real ~/.rental-platform (provider key and consent files)."""
+    from app.config import get_settings
+
+    monkeypatch.setenv("PROVIDER_CONFIG_DIR", str(tmp_path / "provider-default"))
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()

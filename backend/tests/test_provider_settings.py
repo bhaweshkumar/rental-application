@@ -55,7 +55,7 @@ def test_default_state(client, cfg):
 def test_save_key_modes_hint_and_no_key_in_responses(client, cfg):
     r = client.put(f"{URL}/key", json={"api_key": KEY})
     assert r.status_code == 200 and KEY not in r.text
-    assert r.json()["data"]["key_hint"] == "0000" and r.json()["data"]["configured"] is True
+    assert r.json()["data"]["key_hint"] == "00"  # short key: last 2 only and r.json()["data"]["configured"] is True
     assert KEY not in client.get(URL).text
     assert stat.S_IMODE(cfg.stat().st_mode) == 0o700
     key_file = next(p for p in cfg.iterdir() if "consent" not in p.name)
@@ -165,3 +165,120 @@ def test_lookup_address_validation(client, cfg, calls, addr):
 
 def test_non_provider_routes_work_without_key_or_consent(client, cfg):
     assert client.get("/api/v1/evaluations").status_code == 200
+
+
+# ---- fix wave ----
+LONG_KEY = "test-key-0000-long-dummy"  # 24 chars
+
+
+def test_key_hint_last_4_only_for_long_keys(client, cfg):
+    d = client.put(f"{URL}/key", json={"api_key": LONG_KEY}).json()["data"]
+    assert d["key_hint"] == "ummy"
+
+
+def test_non_ascii_key_rejected_422(client, cfg):
+    r = client.put(f"{URL}/key", json={"api_key": "caf\u00e9-key-0000"})
+    assert r.status_code == 422 and "Traceback" not in r.text
+    assert client.put(f"{URL}/key", json={"api_key": "test-key-0000\n"}).status_code == 422
+
+
+def test_hand_edited_non_ascii_key_file_reads_unconfigured(client, cfg, caplog):
+    _setup(client)
+    key_file = next(p for p in cfg.iterdir() if p.name.endswith(".key"))
+    key_file.write_text("caf\u00e9-secret-key", encoding="utf-8")
+    with caplog.at_level(logging.DEBUG):
+        r = client.get(URL)
+    assert r.status_code == 200 and r.json()["data"]["configured"] is False
+    assert "secret-key" not in caplog.text and "secret-key" not in r.text
+
+
+def test_symlinked_key_file_and_foreign_mode_are_unavailable(client, cfg, tmp_path):
+    _setup(client)
+    key_file = next(p for p in cfg.iterdir() if p.name.endswith(".key"))
+    real = tmp_path / "elsewhere.key"
+    real.write_text(KEY)
+    os.chmod(real, 0o600)
+    key_file.unlink()
+    key_file.symlink_to(real)
+    assert client.get(URL).json()["data"]["configured"] is False
+    consent = next(p for p in cfg.iterdir() if "consent" in p.name)
+    os.chmod(consent, 0o666)
+    assert client.get(URL).json()["data"]["consent"] is False
+
+
+def test_existing_directory_is_never_chmodded_and_unsafe_ones_refused(client, cfg):
+    cfg.mkdir(mode=0o755)
+    os.chmod(cfg, 0o755)
+    assert client.put(f"{URL}/key", json={"api_key": KEY}).status_code == 200
+    assert stat.S_IMODE(cfg.stat().st_mode) == 0o755  # not tightened, and a 0755 dir is accepted
+    os.chmod(cfg, 0o777)
+    r = client.put(f"{URL}/key", json={"api_key": KEY})
+    assert r.status_code == 500 and r.json()["error"]["code"] == "PROVIDER_STORE_UNSAFE"
+    assert str(cfg) not in r.text and KEY not in r.text
+    assert stat.S_IMODE(cfg.stat().st_mode) == 0o777
+
+
+def test_symlinked_config_dir_refused_for_writes(client, cfg, tmp_path):
+    target = tmp_path / "real"
+    target.mkdir(mode=0o700)
+    cfg.symlink_to(target)
+    r = client.put(f"{URL}/consent", json={"allowed": True})
+    assert r.status_code == 500 and r.json()["error"]["code"] == "PROVIDER_STORE_UNSAFE"
+    assert list(target.iterdir()) == []
+
+
+@pytest.fixture(name="strict")
+def strict_fixture(client, tmp_path, monkeypatch):
+    cred = tmp_path / "cred"
+    cred.write_text("dummy-local-credential")
+    os.chmod(cred, 0o600)
+    monkeypatch.setenv("DEPLOYMENT_MODE", "local")
+    monkeypatch.setenv("LOCAL_AUTH_DISABLED", "false")
+    monkeypatch.setenv("LOCAL_CREDENTIAL_PATH", str(cred))
+    monkeypatch.setenv("PROVIDER_CONFIG_DIR", str(tmp_path / "prov"))
+    get_settings.cache_clear()
+    factory_calls = []
+    client.app.dependency_overrides[get_client_factory] = lambda: (lambda **kw: factory_calls.append(kw))
+    return factory_calls
+
+
+ROUTES = [("get", "", None), ("put", "/key", {"api_key": KEY}), ("delete", "/key", None),
+          ("put", "/consent", {"allowed": True}), ("post", "/test", None), ("post", "/lookup", {"address": ADDR})]
+CRED = "X-Rental-Local-Credential"
+
+
+@pytest.mark.parametrize("method,path,body", ROUTES)
+def test_local_auth_enforced_on_every_route(client, strict, tmp_path, method, path, body):
+    for headers, code in (({}, 401), ({CRED: "wrong"}, 401),
+                          ({CRED: "dummy-local-credential", "Origin": "http://evil.example"}, 403)):
+        assert client.request(method, URL + path, json=body, headers=headers).status_code == code
+    assert strict == [] and not (tmp_path / "prov").exists()
+    r = client.request(method, URL + path, json=body, headers={CRED: "dummy-local-credential"})
+    assert r.status_code in (200, 409)
+    assert strict == []  # not configured/consented, so still no provider call
+
+
+def test_lookup_stops_after_blocking_error(client, cfg, calls):
+    _setup(client)
+    for status_code, code in ((401, "auth"), (403, "forbidden_or_billing"), (429, "rate_limited")):
+        calls.clear()
+        calls.state["handler"] = lambda req, s=status_code: httpx.Response(s, json={})
+        d = client.post(f"{URL}/lookup", json={"address": ADDR}).json()["data"]
+        assert len(calls) == 1
+        assert [d[k]["code"] for k in ("property", "rent", "value")] == [code] * 3
+        assert all(d[k]["status"] == "unavailable" for k in d)
+
+    def boom(req):
+        raise httpx.ConnectError("x", request=req)
+
+    calls.clear()
+    calls.state["handler"] = boom
+    d = client.post(f"{URL}/lookup", json={"address": ADDR}).json()["data"]
+    assert len(calls) == 1 and d["value"]["code"] == "network"
+
+
+def test_lookup_continues_after_not_found(client, cfg, calls):
+    _setup(client)
+    calls.state["handler"] = lambda req: httpx.Response(404, json={})
+    client.post(f"{URL}/lookup", json={"address": ADDR})
+    assert len(calls) == 3

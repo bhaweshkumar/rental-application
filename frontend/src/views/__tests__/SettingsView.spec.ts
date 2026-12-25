@@ -18,6 +18,7 @@ const m = vi.mocked(api)
 
 const off: ProviderState = { configured: false, key_hint: null, consent: false, consent_updated_at: null }
 const saved: ProviderState = { configured: true, key_hint: '0000', consent: false, consent_updated_at: null }
+const shortKey: ProviderState = { ...saved, key_hint: '00' }
 const ready: ProviderState = { ...saved, consent: true, consent_updated_at: '2026-12-24T00:00:00+00:00' }
 const meta = { source: 'RentCast', retrieved_at: '2026-12-24T00:00:00+00:00' }
 
@@ -50,6 +51,11 @@ describe('SettingsView', () => {
     expect(w.text()).not.toContain('test-key-0000')
     expect((w.get('input[type=password]').element as HTMLInputElement).value).toBe('')
     expect(w.get('[role=status]').text()).toContain('saved')
+  })
+
+  it('shows whatever hint the server sends (2 characters for short keys)', async () => {
+    const w = await view(shortKey)
+    expect(w.text()).toContain('ending 00.')
   })
 
   it('removes the key', async () => {
