@@ -95,7 +95,7 @@ describe('SettingsView', () => {
 
   it('lookup shows the per-lookup notice, mixed sections and Unavailable never 0', async () => {
     const result: LookupResult = {
-      property: { status: 'available', data: { formatted_address: '1 Test Way', property_type: 'Single Family', bedrooms: 3, bathrooms: null, square_feet: null, year_built: 1990, lot_size: null, latest_annual_property_tax: 2400, tax_year: 2023, ...meta } },
+      property: { status: 'available', data: { formatted_address: '1 Test Way', property_type: 'Single Family', bedrooms: 3, bathrooms: null, square_feet: null, year_built: 1990, lot_size: null, latest_annual_property_tax: 2400, tax_year: 2023, asset_type_suggestion: null, ...meta } },
       rent: { status: 'unavailable', code: 'not_found', message: 'x' },
       value: { status: 'available', data: { estimate: 250000, range_low: 230000, range_high: null, comparable_count: 0, ...meta } },
     }

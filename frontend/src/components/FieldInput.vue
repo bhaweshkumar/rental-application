@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import InputText from 'primevue/inputtext'
 
+import ProviderSourceLabel from '@/components/ProviderSourceLabel.vue'
 import { helpText, parseNumber, validateText, type FieldDef } from '@/stepFields'
 import { useEvaluationStore } from '@/stores/evaluation'
 
@@ -107,6 +108,7 @@ function onBlur() {
       <button type="button" :data-testid="`use-suggested-${field.key}`" @click="useSuggested">Use suggested value</button>
     </small>
     <small v-else-if="confirmed" class="field-help">Confirmed</small>
+    <ProviderSourceLabel :group="field.group" :field-key="field.key" />
     <small v-if="error" :id="`${id}-err`" class="field-error">{{ error }}</small>
   </div>
 </template>

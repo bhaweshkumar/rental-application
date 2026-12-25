@@ -168,7 +168,11 @@ export interface PropertyFactsData {
   formatted_address: string | null; property_type: string | null; bedrooms: number | null; bathrooms: number | null
   square_feet: number | null; year_built: number | null; lot_size: number | null
   latest_annual_property_tax: number | null; tax_year: number | null; source: string; retrieved_at: string
+  asset_type_suggestion: string | null
 }
+// inputs.provider_sources entry (REQ-522); sent with the applied value, returned only while live.
+export type ProviderSourceKey = 'sq_ft' | 'year_built' | 'asset_type' | 'monthly_rent' | 'annual_property_taxes' | 'arv'
+export interface ProviderSource { provider: 'RentCast'; retrieved_at: string; value: number | string; range_low?: number | null; range_high?: number | null }
 export interface EstimateData {
   estimate: number | null; range_low: number | null; range_high: number | null
   comparable_count: number | null; source: string; retrieved_at: string

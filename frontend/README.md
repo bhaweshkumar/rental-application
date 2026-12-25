@@ -211,3 +211,15 @@ root `README.md`. The e2e backends use `LOCAL_AUTH_DISABLED=true` and need no fi
 which runs `npm run dev -- --host 127.0.0.1 --port 5173` from this directory and
 treats `GET /` returning 200 as healthy. It does not run `npm install`.
 `scripts/stop_frontend.sh` stops it.
+
+## Phase 5b enrichment and external ARV
+
+- With a key and consent saved (Settings), the Property step shows "Look up property data" for an evaluation that has a
+  saved address and is not archived. The lookup runs only on that click; nothing is called on load, save or create.
+- Each suggestion is applied one at a time ("Use this", or "Replace" when a saved value exists) through the normal
+  autosave path. Rent applies only for single-unit assets, property tax only in itemized mode, and the value estimate
+  only through "Use as ARV (as-is value, not after repair)".
+- Applied values show "Source: RentCast, <date>" beside the field (Property, Income, Expenses, Value-add) until the
+  value is edited. The record is stored as `inputs.provider_sources` and kept in saved snapshots.
+- `e2e/phase5-enrichment.spec.ts` mocks the provider API and is written but not yet executed; run it like the
+  Phase 5a spec, after stopping the servers on :8000 and :5173.
