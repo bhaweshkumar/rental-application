@@ -7,9 +7,10 @@ from rental_platform.constants.real_estate import (
     STATE_RISK_ASSUMPTION_SOURCE,
 )
 from rental_platform.models import (
-    DcfAssumptions, ProformaAssumptions, RefinanceAssumptions, TaxOptimizationInputs,
+    DcfAssumptions, ProfitFirstInputs, ProformaAssumptions, RefinanceAssumptions, TaxOptimizationInputs,
 )
 from rental_platform.services.dcf_service import calculate_dcf, estimate_outstanding_principal_months
+from rental_platform.services.profit_first_service import calculate_profit_first_allocations, split_sweep_cents
 from rental_platform.services.proforma_service import generate_proforma
 from rental_platform.services.refinance_service import calculate_refinance_outputs
 from rental_platform.services.tax_service import calculate_depreciation_from_purchase
@@ -198,4 +199,51 @@ def build_depreciation_block(deal) -> dict:
         "remaining_basis": r.remaining_basis_for_std_dep if ok else None,
         "annual_after_year_1": r.annual_std_depreciation_after_y1 if ok else None,
         "reasons": list(r.reasons), "label": r.label,
+    }
+
+
+PROFIT_FIRST_DEFAULTS = {"profit_tap_pct": 5, "owners_pay_tap_pct": 15, "tax_tap_pct": 10, "opex_tap_pct": 70}
+_PF_BUCKETS = {"profit_tap_pct": "profit", "owners_pay_tap_pct": "owners_pay", "tax_tap_pct": "tax", "opex_tap_pct": "opex"}
+_PF_OPEX_STATUS = {"Within modeled limit": "within_limit", "Operationally Bloated": "operationally_bloated"}
+
+
+def build_profit_first_block(deal) -> dict:
+    """Profit First allocation estimate; numbers come from calculate_profit_first_allocations unchanged.
+
+    Gross revenue is (rent + other income) * 12 before vacancy; true OpEx is the same annual figure the
+    projection uses. A TAP sum off 100 gives "invalid" with no allocations and is never corrected.
+    Unknown rent or OpEx gives "unavailable" with null values. Never feeds completeness or the verdict.
+    """
+    saved = deal.other_details.get("profit_first") or {}
+    used = {k: saved.get(k, d) for k, d in PROFIT_FIRST_DEFAULTS.items()}
+    a = build_assessment(deal)
+    ev = evaluate_assessment(a)
+    egi, noi = (m.value if m.state == "available" else None for m in (ev.effective_gross_income, ev.noi))
+    gross = None if a.monthly_rent is None else (a.monthly_rent + a.monthly_other_income) * 12
+    vacancy = a.vacancy_pct if a.vacancy_pct is not None and 0 <= a.vacancy_pct <= 100 else None
+    opex = None if egi is None or noi is None or vacancy is None else egi - noi
+    block = {
+        "status": "unavailable", "reasons": [],
+        "taps": {k: {"value": used[k], "source": "saved" if k in saved else "default"} for k in used},
+        "tap_sum": sum(used.values()), "annual_gross_revenue": gross, "true_opex": opex,
+        "opex_limit": None, "opex_status": "unavailable", "allocations": None,
+        "monthly_sweep": None, "sweep_schedule": None,
+    }
+    try:
+        out = calculate_profit_first_allocations(gross, ProfitFirstInputs(**used), opex)
+    except ValueError as exc:
+        return block | {"status": "invalid", "reasons": [str(exc)]}
+    for label, value in (("gross rent", gross), ("operating expenses", opex)):
+        if value is None:
+            block["reasons"].append(f"{label} is unknown")
+    if gross is None or opex is None:
+        return block
+    sweeps = {_PF_BUCKETS[k]: split_sweep_cents(out.monthly_sweeps[_PF_BUCKETS[k]]) for k in used}
+    return block | {
+        "status": "available", "opex_limit": out.opex_limit, "opex_status": _PF_OPEX_STATUS[out.opex_status],
+        "allocations": {"profit": out.profit_allocation, "owners_pay": out.owners_pay_allocation,
+                        "tax": out.tax_allocation, "opex": out.opex_allocation},
+        "monthly_sweep": dict(out.monthly_sweeps),
+        "sweep_schedule": {"days": [10, 25], "amounts": {
+            b: {"monthly_cents": m, "tenth_cents": t, "twenty_fifth_cents": f} for b, (m, t, f) in sweeps.items()}},
     }

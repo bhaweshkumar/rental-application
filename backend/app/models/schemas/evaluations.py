@@ -141,6 +141,18 @@ class DepreciationInputs(_Strict):
     cost_seg_15_year_pct: Optional[Pct] = None
 
 
+TapPct = Annotated[int, Field(strict=True, ge=0, le=100)]
+
+
+class ProfitFirstTaps(_Strict):
+    """Profit First TAPs (integers 0 to 100). Stored as typed; a sum off 100 is reported, never corrected."""
+
+    profit_tap_pct: Optional[TapPct] = None
+    owners_pay_tap_pct: Optional[TapPct] = None
+    tax_tap_pct: Optional[TapPct] = None
+    opex_tap_pct: Optional[TapPct] = None
+
+
 class EvaluationInputs(_Strict):
     """Partial update; omitted fields are left unchanged. purchase_price and
     rent_ready_repairs accept an explicit null to clear the value."""
@@ -156,6 +168,7 @@ class EvaluationInputs(_Strict):
     projection: Optional[ProjectionInputs] = None
     refinance: Optional[RefinanceInputs] = None
     depreciation: Optional[DepreciationInputs] = None
+    profit_first: Optional[ProfitFirstTaps] = None
 
 
 class EvaluationUpdate(_Strict):

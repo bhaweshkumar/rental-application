@@ -6,7 +6,7 @@ from typing import Optional
 from rental_platform.models import DealProfile, VersionedAssessment
 from rental_platform.models.serialization import deal_from_record as _deal_from_record
 from rental_platform.services.results_blocks import (
-    build_depreciation_block, build_market_block, build_projection_block, build_refinance_block,
+    build_depreciation_block, build_market_block, build_profit_first_block, build_projection_block, build_refinance_block,
     build_value_add_block,
 )
 from rental_platform.services.verdict_service import (
@@ -75,6 +75,7 @@ def build_snapshot_payload(
             "projection": build_projection_block(working),
             "refinance": build_refinance_block(working),
             "depreciation": build_depreciation_block(working),
+            "profit_first": build_profit_first_block(working),
         },
         "availability": {name: metric["state"] for name, metric in metrics.items()},
         "warnings": get_warnings(working),
