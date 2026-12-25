@@ -320,7 +320,7 @@ def editable_view(profile: DealProfile) -> dict:
             "term_years_explicit",
         )},
         # Provenance is a note about a value, not an input: it never bumps the revision (ADR-3).
-        "other": {k: v for k, v in profile.other_details.items() if k not in ("evaluation", "provider_sources")},
+        "other": {k: v for k, v in profile.other_details.items() if k not in ("evaluation", "provider_sources", "lead")},
     }
 
 

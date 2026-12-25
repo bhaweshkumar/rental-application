@@ -75,7 +75,7 @@ def _detail(deal: Deal) -> dict:
         "revision": deal.revision,
         "archived": bool(deal.archived),
         "status": _pipeline_status(deal),
-        "inputs": svc.detail_inputs_view(profile),
+        "inputs": svc.detail_inputs_view(profile) | ({"lead": lead} if (lead := profile.other_details.get("lead")) else {}),
         "results": svc.compute_results(profile),
     }
 
@@ -140,6 +140,7 @@ def list_evaluations(
             "revision": d.revision,
             "archived": bool(d.archived),
             "status": _pipeline_status(d),
+            "lead_received_at": (((d.deal_data or {}).get("other_details") or {}).get("lead") or {}).get("received_at"),
         })
     incomplete = sum(1 for i in items if not i["complete"])
     by_status = {s: sum(1 for i in items if i["status"] == s) for s in PIPELINE_STATUSES}
@@ -341,6 +342,7 @@ def duplicate_evaluation(
     deal, meta = _load(db, evaluation_id, owner_id)
     profile = deal_from_record(copy.deepcopy(deal.deal_data))
     profile.other_details["evaluation"] = {**meta, "name": f"{meta['name']} (copy)"}
+    profile.other_details.pop("lead", None)  # a copy is not a delivery; keeps contact data on the original only
     return _envelope(_detail(_create_deal(db, owner_id, profile)))
 
 
