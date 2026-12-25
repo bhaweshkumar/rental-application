@@ -130,7 +130,7 @@ describe('PropertiesView pipeline', () => {
       await w.get('[data-testid="status-a"]').setValue('closed')
       await flushPromises()
       expect(vi.mocked(setEvaluationStatus)).toHaveBeenCalledTimes(1)
-      expect(vi.mocked(setEvaluationStatus).mock.calls[0][2]).toMatch(/^op-[a-z0-9-]+$/)
+      expect(vi.mocked(setEvaluationStatus).mock.calls[0]?.[2]).toMatch(/^op-[a-z0-9-]+$/)
     } finally {
       Object.defineProperty(globalThis.crypto, 'randomUUID', { value: original, configurable: true })
     }
