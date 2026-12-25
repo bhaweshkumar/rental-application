@@ -195,6 +195,15 @@ root `README.md`. The e2e backends use `LOCAL_AUTH_DISABLED=true` and need no fi
 - `e2e/phase5-property-csv.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
   (throwaway database, no other server on ports 8000 and 5173).
 
+## Phase 5d webhook lead intake
+
+- Settings has a Webhook section: generate or rotate a secret (shown once, with a copy button), delete it, and the
+  endpoint path (`POST /api/v1/webhooks/leads`, header `X-Webhook-Secret`, optional `X-Delivery-Id`). The app does not
+  expose itself publicly; a sender such as Zapier needs a tunnel you open yourself.
+- Leads arrive unenriched. My Properties tags them "Lead"; the Property step shows a read-only "Lead details" block.
+- `e2e/phase5-webhook-lead.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
+  (throwaway database, no other server on ports 8000 and 5173).
+
 ## Phase 5a provider settings
 
 - Settings (`/settings`, in the main navigation) holds the RentCast API key (password field, never shown again, only

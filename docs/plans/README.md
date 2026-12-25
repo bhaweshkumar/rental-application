@@ -17,6 +17,8 @@
   implemented, pending acceptance (e2e run not yet executed); plan for the Phase 5b spec.
 - [Phase 5 Property CSV Import](2026-12-24-phase-5-property-csv-import.md):
   implemented, pending acceptance (e2e run not yet executed); plan for the Phase 5c spec.
+- [Phase 5 Webhook Lead Intake](2026-12-24-phase-5-webhook-lead-intake.md):
+  implemented, pending acceptance (e2e run not yet executed); plan for the Phase 5d spec.
 - [Phase 4 Pipeline (Vue and API)](2026-12-24-phase-4-pipeline-vue-api.md):
   implemented, pending acceptance (e2e run not yet executed); plan for Phase 4 spec Amendment A1.
 - [Phase 3 Profit First](2026-12-20-phase-3-profit-first.md):
