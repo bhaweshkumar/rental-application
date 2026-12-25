@@ -13,6 +13,8 @@
   slice 1 plan.
 - [Phase 3 Profit First](2026-12-20-phase-3-profit-first.md):
   approved implementation plan for the final Phase 3 subproject.
+- [Phase 3 Profit First (Vue and API)](2026-12-24-phase-3-profit-first-vue-api.md):
+  implemented, pending acceptance (e2e run not yet executed); plan for spec Amendment A1.
 - [Phase 3 Refinance and Tax](2026-12-20-phase-3-refinance-tax.md):
   approved implementation plan for the second Phase 3 subproject.
 - [Phase 3 Refinance and Tax (Vue and API)](2026-12-24-phase-3-refinance-tax-vue-api.md):

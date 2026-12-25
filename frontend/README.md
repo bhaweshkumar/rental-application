@@ -158,6 +158,20 @@ creates the file first; a raw `npm run dev` does not, so start the backend launc
 once or restart `npm run dev` after the file exists. Rotation and recovery are in the
 root `README.md`. The e2e backends use `LOCAL_AUTH_DISABLED=true` and need no file.
 
+## Phase 3 Profit First
+
+- The Analysis step gains a Profit First section below Depreciation. It has four saved-per-evaluation TAP
+  inputs (whole percentages 0 to 100; default suggestions 5, 15, 10, 70 labeled "default" until saved), a live
+  total with "Total must equal 100%, currently N%" when off, the annual allocations, the OpEx limit comparison
+  ("Operationally Bloated" when true OpEx exceeds the limit), and a fixed 10th and 25th sweep schedule (any extra
+  cent goes to the 25th). A total other than 100 is stored as typed and shown as invalid with no allocations;
+  nothing is auto-corrected. Unknown values show "Unavailable", never 0. Figures are planning estimates, not
+  investment, tax or banking advice, and never gate completeness or the decision. Older saved results without
+  `profit_first` render without the section.
+- No migration; engine version 2026.12.7. Snapshots gain an additive `profit_first` key (schema_version stays 2).
+- `e2e/phase3-profit-first.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
+  (throwaway database, no other server on ports 8000 and 5173).
+
 ## How it is started
 
 `scripts/start_frontend.sh` runs `scripts/local_service.py start frontend`,
