@@ -172,6 +172,19 @@ root `README.md`. The e2e backends use `LOCAL_AUTH_DISABLED=true` and need no fi
 - `e2e/phase3-profit-first.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
   (throwaway database, no other server on ports 8000 and 5173).
 
+## Phase 4 pipeline
+
+- My Properties groups the active set into four sections in a fixed order (Analysis, Under Contract, Closed,
+  Rejected), each heading showing its count, with empty sections saying so. Each row has a labeled status selector
+  and a polite live-region announcement ("moved from X to Y"); a failed change shows an error and restores the
+  selector. The archived view shows status as read-only text. Any status may change to any other.
+- Changing status calls `PATCH /api/v1/evaluations/{id}/status` with a fresh `operation_id`. It never changes
+  revision, inputs, results, snapshots or decisions, and a decision never changes status. Activity shows
+  "Status changed: Old to New". Labels describe a pipeline stage only; no actual returns are stored.
+- No migration, no calculation change.
+- `e2e/phase4-pipeline.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
+  (throwaway database, no other server on ports 8000 and 5173).
+
 ## How it is started
 
 `scripts/start_frontend.sh` runs `scripts/local_service.py start frontend`,

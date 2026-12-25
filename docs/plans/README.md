@@ -11,6 +11,8 @@
   FR-06 gaps in the north-star spec.
 - [UI/UX redesign](2026-12-20-ui-ux-redesign.md): superseded by the Vue redesign
   slice 1 plan.
+- [Phase 4 Pipeline (Vue and API)](2026-12-24-phase-4-pipeline-vue-api.md):
+  implemented, pending acceptance (e2e run not yet executed); plan for Phase 4 spec Amendment A1.
 - [Phase 3 Profit First](2026-12-20-phase-3-profit-first.md):
   approved implementation plan for the final Phase 3 subproject.
 - [Phase 3 Profit First (Vue and API)](2026-12-24-phase-3-profit-first-vue-api.md):

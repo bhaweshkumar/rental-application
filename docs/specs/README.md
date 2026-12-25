@@ -13,6 +13,9 @@
 - [Rental investment decisions](product-north-star-spec.md): approved by the
   owner 2026-12-24; Phase 1 implemented, acceptance e2e run pending; Phases 2-5
   detailed criteria still need review.
+- [Phase 4 Portfolio and lead management](2026-12-20-phase-4-portfolio-lead-management-spec.md):
+  Amendment A1 (2026-12-24, Vue and API delivery of the pipeline, REQ-404 to REQ-410) is
+  approved; its implementation plan is implemented, pending acceptance.
 - [Phase 3 Proforma and DCF](phase-3-proforma-dcf-spec.md): approved first
   Phase 3 subproject specification; Amendment A1 (2026-12-24, Vue and API
   delivery) is approved; its implementation plan is implemented, pending
