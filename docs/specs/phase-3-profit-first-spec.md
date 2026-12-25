@@ -111,3 +111,54 @@ The UI does not silently derive a TAP to hide an invalid total.
 - Unknown true OpEx produces unavailable limit status.
 - Monthly and twice-monthly sweep totals equal annual allocations.
 - Existing Phase 3 and full suites show no regressions.
+
+## Amendment A1 (2026-12-24): Vue and API delivery
+
+The calculation layer (`profit_first_service.py`, `ProfitFirstInputs`,
+`ProfitFirstOutputs`) predates the Vue redesign and the FastAPI evaluation API.
+This amendment delivers the same calculations through the API and the Analysis
+step. REQ-001 to REQ-004 and the formulas are unchanged. Owner decisions on
+2026-12-24: a save that leaves the TAP sum off 100 is stored and reported as
+invalid; the sweep days stay fixed at the 10th and 25th.
+
+### Decisions
+
+| ID | Decision | Alternatives rejected |
+| --- | --- | --- |
+| D-A1-1 | A "Profit First" section in the Analysis step, below Depreciation, same pattern as Projection, Refinance and Depreciation. Inputs are saved per evaluation in the existing evaluation JSON (`inputs.profit_first`). No migration. Completeness and the decision gate are unchanged. | New step; separate page |
+| D-A1-2 | The four TAPs (`profit_tap_pct`, `owners_pay_tap_pct`, `tax_tap_pct`, `opex_tap_pct`) are integers 0 to 100. Defaults 5, 15, 10, 70 are shown as suggestions and labeled "default" until saved. A sum other than 100 (including a mix of saved and default values) is saved as typed; results show `invalid` with a field-level explanation and no allocations. Nothing is auto-adjusted. | 422 on a bad sum |
+| D-A1-3 | Sweep days are fixed at the 10th and 25th and shown as the schedule. No input. | Editable days |
+| D-A1-4 | Annual gross revenue is Year 1 monthly rent plus other income times 12, before vacancy, as the approved spec states. True OpEx is the existing annual operating expense. | Revenue after vacancy |
+| D-A1-5 | Snapshots gain an additive `profit_first` result key and saved-only `inputs.profit_first`; `schema_version` stays 2. `ENGINE_VERSION` becomes `2026.12.7`. | Snapshot version bump |
+
+### Requirements
+
+- REQ-005 (inputs): the PATCH accepts a `profit_first` group with the four TAPs
+  (integer 0 to 100). Explicit null removes a saved value and reverts it to the
+  default suggestion.
+- REQ-006 (results): `results.profit_first` carries `status`
+  (`available`, `unavailable`, `invalid`), the four TAPs with `source` of
+  `saved` or `default`, `tap_sum`, annual gross revenue, true OpEx, OpEx limit,
+  `opex_status` (`within_limit`, `operationally_bloated`, `unavailable`),
+  annual allocations, monthly sweep, the 10th and 25th amounts in cents with any
+  extra cent on the 25th, and `reasons`. Unknown values are null, never 0. An
+  invalid sum blocks allocations with the field-level reason; it is never
+  silently corrected.
+- REQ-007 (snapshot): saved snapshots record the block and saved inputs.
+  Existing snapshots reopen unchanged.
+- REQ-008 (Vue): the Analysis step shows the four TAP inputs with default
+  suggestions and source labels, the live sum with an explicit message when it
+  is not 100, the allocations, the OpEx limit comparison, and the sweep
+  schedule. Unavailable and invalid states show their reasons, never 0. Copy
+  states the figures are planning estimates, not investment, tax or banking
+  advice.
+- REQ-009 (non-regression): existing Profit First, proforma, DCF and refinance
+  tests pass unchanged; verdict, criteria, completeness and the decision gate do
+  not change.
+
+### Amendment A1 constraints
+
+- No migration; Alembic head stays `0001_initial_schema`.
+- Profit First never gates completeness or the decision.
+
+**Confidence:** High; formulas are implemented and tested. **Open questions:** none.
