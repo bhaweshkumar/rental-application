@@ -28,12 +28,12 @@ const list = (...items: EvaluationSummary[]) => ({
   },
 })
 
-async function render() {
+async function render(attach = false) {
   setActivePinia(createPinia())
   const Stub = { template: '<p>x</p>' }
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Stub }, { path: '/compare', component: Stub }, { path: '/evaluate/new', component: Stub }, { path: '/evaluations/:id/:step', component: Stub }] })
   await router.push('/')
-  const w = mount(PropertiesView, { global: { plugins: [router, PrimeVue] } })
+  const w = mount(PropertiesView, { attachTo: attach ? document.body : undefined, global: { plugins: [router, PrimeVue] } })
   await flushPromises()
   return w
 }
@@ -83,5 +83,56 @@ describe('PropertiesView pipeline', () => {
     await flushPromises()
     expect(w.find('[data-testid="status-z"]').exists()).toBe(false)
     expect(w.text()).toContain('Status: Under Contract')
+  })
+
+  it('restores focus to the moved row selector after success', async () => {
+    vi.mocked(listEvaluations).mockResolvedValueOnce(list(item('a', 'analysis'))).mockResolvedValueOnce(list(item('a', 'closed')))
+    vi.mocked(setEvaluationStatus).mockResolvedValue({} as never)
+    const w = await render(true)
+    await w.get('[data-testid="status-a"]').setValue('closed')
+    await flushPromises()
+    expect(document.activeElement).toBe(w.get('[data-testid="status-a"]').element)
+    w.unmount()
+  })
+
+  it('disables only the busy row selector', async () => {
+    vi.mocked(listEvaluations).mockResolvedValue(list(item('a', 'analysis'), item('b', 'analysis')))
+    let release!: (v: never) => void
+    vi.mocked(setEvaluationStatus).mockReturnValue(new Promise((r) => { release = r as never }))
+    const w = await render()
+    await w.get('[data-testid="status-a"]').setValue('closed')
+    expect(w.get('[data-testid="status-a"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="status-b"]').attributes('disabled')).toBeUndefined()
+    release({} as never)
+    await flushPromises()
+  })
+
+  it('a failed reload after a successful PATCH shows a load error, no failure or success claim', async () => {
+    vi.mocked(listEvaluations)
+      .mockResolvedValueOnce(list(item('a', 'analysis')))
+      .mockRejectedValueOnce(new ApiError(500, 'X', 'boom'))
+    vi.mocked(setEvaluationStatus).mockResolvedValue({} as never)
+    const w = await render()
+    await w.get('[data-testid="status-a"]').setValue('closed')
+    await flushPromises()
+    expect(w.get('[role=alert]').text()).toContain('Could not load your evaluations: boom')
+    expect(w.text()).not.toContain('Could not change status')
+    expect(w.find('[data-testid="archive-announcement"]').exists()).toBe(false)
+  })
+
+  it('sends one operation_id per change, with a fallback when randomUUID is missing', async () => {
+    vi.mocked(listEvaluations).mockResolvedValue(list(item('a', 'analysis')))
+    vi.mocked(setEvaluationStatus).mockResolvedValue({} as never)
+    const original = globalThis.crypto.randomUUID
+    Object.defineProperty(globalThis.crypto, 'randomUUID', { value: undefined, configurable: true })
+    try {
+      const w = await render()
+      await w.get('[data-testid="status-a"]').setValue('closed')
+      await flushPromises()
+      expect(vi.mocked(setEvaluationStatus)).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(setEvaluationStatus).mock.calls[0][2]).toMatch(/^op-[a-z0-9-]+$/)
+    } finally {
+      Object.defineProperty(globalThis.crypto, 'randomUUID', { value: original, configurable: true })
+    }
   })
 })

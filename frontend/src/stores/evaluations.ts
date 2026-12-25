@@ -15,6 +15,12 @@ import {
   type PipelineStatus,
 } from '@/api/client'
 
+// randomUUID needs a secure context; fall back so a plain-http LAN install still works.
+export const newOperationId = () =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `op-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+
 const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong.')
 
 export const useEvaluationsStore = defineStore('evaluations', () => {
@@ -64,8 +70,8 @@ export const useEvaluationsStore = defineStore('evaluations', () => {
 
   // Throws on failure. A fresh operation_id per user action; success reloads the current view.
   async function setStatus(id: string, status: PipelineStatus) {
-    await setEvaluationStatus(id, status, crypto.randomUUID())
-    await load(archived.value)
+    await setEvaluationStatus(id, status, newOperationId()) // throws only when the PATCH fails
+    await load(archived.value) // a failed reload sets `error` and does not throw
   }
 
   return { archived, setArchived, setStatus, items, counts, complete, resumable, loading, loaded, error, load, create, duplicate }

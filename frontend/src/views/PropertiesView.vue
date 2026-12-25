@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
@@ -41,6 +41,8 @@ async function changeStatus(item: EvaluationSummary, ev: Event) {
   busyId.value = item.id
   try {
     await store.setStatus(item.id, status)
+    // The PATCH succeeded; if the reload failed, the load-error message below is shown instead.
+    if (store.error) return
     announcement.value = `${item.name} moved from ${statusLabel(statusOf(item))} to ${statusLabel(status)}.`
   } catch (e) {
     el.value = statusOf(item)
@@ -48,6 +50,9 @@ async function changeStatus(item: EvaluationSummary, ev: Event) {
   } finally {
     busyId.value = null
   }
+  // The row moved sections, so its select was re-created: put keyboard focus back on it.
+  await nextTick()
+  document.querySelector<HTMLElement>(`[data-testid="status-${item.id}"]`)?.focus()
 }
 
 const showArchived = (v: boolean) => {
@@ -111,7 +116,7 @@ async function setArchived(id: string, name: string, value: boolean) {
             :data-testid="`status-${item.id}`"
             :aria-label="`Status of ${item.name}`"
             :value="statusOf(item)"
-            :disabled="busyId !== null"
+            :disabled="busyId === item.id"
             @change="changeStatus(item, $event)"
           >
             <option v-for="st in PIPELINE_STATUSES" :key="st" :value="st">{{ statusLabel(st) }}</option>

@@ -156,10 +156,11 @@ any-to-any transitions with an activity log.
   and archiving does not change its status.
 - REQ-409 (activity): status changes appear in the evaluation Activity view as
   "Status changed" with the old and new status labels.
-- REQ-410 (import isolation): imported CRM deals are not evaluations. They do
-  not appear in the pipeline counts or sections, and an import never changes an
-  evaluation's status. [Assumption] Showing imported deals in the Vue app is a
-  separate decision that this amendment does not make.
+- REQ-410 (import and isolation): imported CRM deals are incomplete evaluations
+  (`/imports/crm-deals`), so they appear in the pipeline as Analysis, whatever
+  status the source file carried. An import never changes the status of an
+  existing evaluation (duplicates are skipped). Plain `/deals` records that are
+  not evaluations never appear in the pipeline sections or counts.
 
 ### Amendment A1 constraints
 
@@ -168,7 +169,10 @@ any-to-any transitions with an activity log.
   decision gate.
 - Status copy never states or implies actual returns or ownership records.
 
+**Correction (2026-12-24):** REQ-410 originally said imported deals were not
+evaluations; review of `crm_import_service.py` showed they are, so it was
+corrected before merge.
+
 **Risk:** the old `PATCH /deals/{id}/status` route stays for non-evaluation
 deals and still bumps revision; that difference is intentional.
-**Confidence:** High. **Open questions:** whether imported CRM deals should
-appear in the Vue app (REQ-410 leaves them out).
+**Confidence:** High. **Open questions:** none.
