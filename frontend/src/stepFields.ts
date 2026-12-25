@@ -111,6 +111,16 @@ export const DEPRECIATION_FIELDS: FieldDef[] = [
   clr('cost_seg_15_year_pct', 'Cost segregation: 15-year share', 'depreciation', { suggested: 10 }),
 ]
 
+// Phase 3 Profit First TAPs (spec A1 REQ-008): whole percentages; defaults 5/15/10/70 are suggestions until saved.
+const tap = (key: string, label: string, suggested: number): FieldDef =>
+  ({ ...pct('profit_first', key, label, true), suggested, clearable: true })
+export const PROFIT_FIRST_FIELDS: FieldDef[] = [
+  tap('profit_tap_pct', 'Profit TAP', 5),
+  tap('owners_pay_tap_pct', "Owner's pay TAP", 15),
+  tap('tax_tap_pct', 'Tax TAP', 10),
+  tap('opex_tap_pct', 'Operating expenses TAP', 70),
+]
+
 export const REHAB_LEVELS = ['None', 'Light', 'Medium', 'Heavy'] as const
 // Suggested rehab rates in USD per sq ft; never saved until the user confirms.
 export const REHAB_PRESETS: Record<(typeof REHAB_LEVELS)[number], number> = { None: 0, Light: 20, Medium: 37.5, Heavy: 65 }

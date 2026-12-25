@@ -855,6 +855,7 @@ export interface components {
             expenses?: components["schemas"]["ExpenseInputs"] | null;
             financing?: components["schemas"]["FinancingInputs"] | null;
             income?: components["schemas"]["IncomeInputs"] | null;
+            profit_first?: components["schemas"]["ProfitFirstTaps"] | null;
             projection?: components["schemas"]["ProjectionInputs"] | null;
             property?: components["schemas"]["PropertyInputs"] | null;
             /** Purchase Price */
@@ -925,6 +926,20 @@ export interface components {
             vacancy_is_override?: boolean | null;
             /** Vacancy Pct */
             vacancy_pct?: number | null;
+        };
+        /**
+         * ProfitFirstTaps
+         * @description Profit First TAPs (integers 0 to 100). Stored as typed; a sum off 100 is reported, never corrected.
+         */
+        ProfitFirstTaps: {
+            /** Opex Tap Pct */
+            opex_tap_pct?: number | null;
+            /** Owners Pay Tap Pct */
+            owners_pay_tap_pct?: number | null;
+            /** Profit Tap Pct */
+            profit_tap_pct?: number | null;
+            /** Tax Tap Pct */
+            tax_tap_pct?: number | null;
         };
         /**
          * ProjectionInputs
