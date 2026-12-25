@@ -83,8 +83,8 @@ Rulings I made, open to correction:
   `annual_property_taxes`, `annual_insurance`, `monthly_hoa` with the CSV import
   value rules (numbers or strictly numeric strings, no negatives, field limits,
   blank or null means unknown, never 0), and `contact_name` (100), `contact_phone`
-  (40), `notes` (1,000). An unknown field returns 422 naming the field. 422
-  bodies name fields, never values.
+  (40), `notes` (1,000). An unknown field returns 422 with the generic name `unknown_field`
+  (sender key text is never echoed). 422 bodies name known fields, never values.
 - REQ-535 (create): a valid, non-duplicate payload creates one evaluation named
   after its address, status Analysis, using the same creation path and
   `scoped_zero=False` as the CSV import, and returns 201 with

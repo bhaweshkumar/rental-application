@@ -39,9 +39,12 @@ def _cell(name: str, value) -> str:
             raise ValueError
         return value
     if isinstance(value, (int, float)):
-        if not math.isfinite(value):
+        try:
+            if not math.isfinite(value):
+                raise ValueError
+            return f"{value:f}"
+        except OverflowError:  # integers beyond float range
             raise ValueError
-        return f"{value:f}"
     if isinstance(value, str):
         value = value.strip()
         if value and not re.fullmatch(r"\d+(\.\d+)?", value):  # negatives, signs, commas, symbols rejected
@@ -54,7 +57,7 @@ def parse_lead(payload) -> tuple[str, EvaluationInputs | None, dict]:
     """Return address, inputs and contact extras; raise PayloadError naming bad fields."""
     if not isinstance(payload, dict):
         raise PayloadError(["body"])
-    bad = [k for k in payload if k not in _ALLOWED]
+    bad = ["unknown_field" for k in payload if k not in _ALLOWED]  # sender key text is data; never echoed
     address = payload.get("address")
     if not isinstance(address, str) or not normalize_address(address.strip()) or len(address.strip()) > 300:
         bad.append("address")

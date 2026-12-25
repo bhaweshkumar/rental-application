@@ -3,7 +3,7 @@ import json
 import secrets
 import threading
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlmodel import Session
@@ -48,7 +48,8 @@ def get_state(store: ProviderSettingsStore = Depends(get_store)) -> dict:
 
 
 @router.post("/lead-intake/secret", dependencies=[Depends(get_current_user)])
-def generate_secret(store: ProviderSettingsStore = Depends(get_store)) -> dict:
+def generate_secret(response: Response, store: ProviderSettingsStore = Depends(get_store)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
     secret = secrets.token_urlsafe(32)
     try:
         store.save_key(secret)
@@ -71,12 +72,14 @@ async def _read_body(request: Request) -> bytes:
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > svc.MAX_BODY_BYTES:
         _fail(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "WEBHOOK_TOO_LARGE", "Body exceeds 64 KB.")
-    raw = b""
+    chunks: list[bytes] = []
+    size = 0
     async for chunk in request.stream():
-        raw += chunk
-        if len(raw) > svc.MAX_BODY_BYTES:
+        size += len(chunk)
+        if size > svc.MAX_BODY_BYTES:
             _fail(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "WEBHOOK_TOO_LARGE", "Body exceeds 64 KB.")
-    return raw
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _create_lead(db: Session, address: str, inputs, extras: dict, delivery_id: str | None) -> tuple[int, dict]:

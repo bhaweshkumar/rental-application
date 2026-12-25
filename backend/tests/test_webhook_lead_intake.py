@@ -32,7 +32,7 @@ def secret_fixture(client, cfg):
 
 def _post(client, secret, body, headers=None, **kw):
     h = {"X-Webhook-Secret": secret, "Content-Type": "application/json", **(headers or {})}
-    return client.post(HOOK, content=body if isinstance(body, (str, bytes)) else __import__("json").dumps(body), headers=h, **kw)
+    return client.post(HOOK, content=__import__("json").dumps(body) if isinstance(body, (dict, list)) else body, headers=h, **kw)
 
 
 def _addr(n):
@@ -103,7 +103,7 @@ def test_origin_size_and_content_type(client, secret):
     ({}, "address"),
     ({"address": "  "}, "address"),
     ({"address": "a" * 301}, "address"),
-    ({"address": ADDR, "bogus": 1}, "bogus"),
+    ({"address": ADDR, "bogus": 1}, "unknown_field"),
     ({"address": ADDR, "purchase_price": -5}, "purchase_price"),
     ({"address": ADDR, "purchase_price": "$5,000"}, "purchase_price"),
     ({"address": ADDR, "monthly_rent": True}, "monthly_rent"),
@@ -187,3 +187,81 @@ def test_concurrent_identical_deliveries_create_one(client, secret):
     [t.start() for t in ts]
     [t.join() for t in ts]
     assert out.count(201) == 1 and out.count(200) == 5
+
+
+def test_chunked_oversize_413(client, secret):
+    r = _post(client, secret, iter([b"x" * 40000] * 3))  # no Content-Length: streaming branch
+    assert r.status_code == 413
+
+
+def test_huge_numbers_422_not_500(client, secret):
+    for v in (10**400, 1e308, "9" * 400, 10**30):
+        r = _post(client, secret, '{"address": "%s", "purchase_price": %s}' % (_addr(500), v if not isinstance(v, str) else '"%s"' % v))
+        assert r.status_code == 422, (str(v)[:10], r.status_code)
+
+
+def test_unknown_key_text_not_echoed(client, secret):
+    r = _post(client, secret, {"address": _addr(501), "jane doe 555-0100": 1})
+    assert r.status_code == 422 and "jane" not in r.text and "555" not in r.text
+    assert "unknown_field" in r.json()["error"]["detail"][0]["fields"]
+
+
+def test_secret_response_no_store(client, cfg):
+    assert client.post(f"{OWN}/secret").headers["cache-control"] == "no-store"
+
+
+def test_origin_rejected_on_owner_routes(client, cfg):
+    r = client.post(f"{OWN}/secret", headers={"Origin": "https://evil.example"})
+    assert r.status_code == 403 and not cfg.exists()
+
+
+def test_no_leak_in_logs_responses_or_activity(client, secret, caplog):
+    caplog.set_level(logging.DEBUG)
+    needles = ("Zed Seller", "555-0100", "motivated-note", "dlv-leak-1", secret)
+    body = {"address": _addr(600), "contact_name": "Zed Seller", "contact_phone": "555-0100", "notes": "motivated-note"}
+    hdr = {"X-Delivery-Id": "dlv-leak-1"}
+    rs = [
+        _post(client, secret, body, headers=hdr),
+        _post(client, secret, body, headers=hdr),  # duplicate_delivery
+        _post(client, secret, body),  # duplicate_address
+        _post(client, secret, {**body, "purchase_price": -1}, headers=hdr),  # 422
+        _post(client, "wrong-secret-xx", body, headers=hdr),  # 401
+        _post(client, secret, '{"address": "' + "a" * 70000 + '", "notes": "motivated-note"}', headers=hdr),  # 413
+    ]
+    assert [r.status_code for r in rs] == [201, 200, 200, 422, 401, 413]
+    for r in rs[1:]:
+        assert not any(n in r.text for n in needles)
+    assert not any(n in caplog.text for n in needles)
+    id_ = rs[0].json()["id"]
+    assert not any(n in client.get(f"{EVAL}/{id_}/activity").text for n in needles)
+
+
+def test_snapshot_and_decision_payloads_have_no_lead(client, secret):
+    import json
+    from sqlmodel import Session
+    from app.models.db.deal import Deal
+    from app.services import evaluation_service as svc
+    from rental_platform.models.serialization import deal_from_record
+    from rental_platform.services.analysis_history import build_snapshot_payload
+    from tests.conftest import test_engine
+    id_ = _post(client, secret, {"address": _addr(601), "contact_name": "Zed Seller", "notes": "motivated-note"}).json()["id"]
+    with Session(test_engine) as s:
+        p = deal_from_record(s.get(Deal, id_).deal_data)
+    payload = build_snapshot_payload(p, origin="save", revision=1, engine_version=svc.ENGINE_VERSION, evaluation_inputs=svc.inputs_view(p))
+    text = json.dumps(payload, default=str)
+    assert "Zed Seller" not in text and "motivated-note" not in text and "webhook" not in text
+
+
+def test_soft_deleted_evaluation_does_not_count_as_duplicate(client, secret):
+    from sqlmodel import Session
+    from app.models.db.deal import Deal, DealStatus
+    from tests.conftest import test_engine
+    addr = _addr(602)
+    id_ = _post(client, secret, {"address": addr}).json()["id"]
+    with Session(test_engine) as s:
+        d = s.get(Deal, id_)
+        d.status = DealStatus.deleted
+        s.add(d)
+        s.commit()
+    r = _post(client, secret, {"address": addr})  # documented: a deleted evaluation is gone, so a new lead is created
+    assert r.status_code == 201 and r.json()["id"] != id_
