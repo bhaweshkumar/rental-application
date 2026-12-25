@@ -8,13 +8,16 @@ import CrmImport from '../CrmImport.vue'
 vi.mock('@/api/client', async (orig) => ({
   ...(await orig<typeof import('@/api/client')>()),
   importCrmDeals: vi.fn<typeof import('@/api/client').importCrmDeals>(),
+  importPropertyCsv: vi.fn<typeof import('@/api/client').importPropertyCsv>(),
 }))
-import { importCrmDeals } from '@/api/client'
+import { importCrmDeals, importPropertyCsv } from '@/api/client'
 const imp = vi.mocked(importCrmDeals)
+const impCsv = vi.mocked(importPropertyCsv)
 
-async function pick(file: File) {
+async function pick(file: File, format?: 'csv') {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/evaluations/:id/history', component: { template: '<i />' } }] })
   const w = mount(CrmImport, { global: { plugins: [router] } })
+  if (format) await w.get('input[type=radio][value=csv]').setValue(true)
   const input = w.get('input[type=file]')
   Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
   await input.trigger('change')
@@ -22,7 +25,10 @@ async function pick(file: File) {
   return w
 }
 const json = (size = 10) => new File(['x'.repeat(size)], 'deals.json', { type: 'application/json' })
-beforeEach(() => imp.mockReset())
+beforeEach(() => {
+  imp.mockReset()
+  impCsv.mockReset()
+})
 
 describe('CrmImport', () => {
   it('states the source is preserved and never imports without a chosen file', () => {
@@ -61,5 +67,43 @@ describe('CrmImport', () => {
     const w = await pick(json(5 * 1024 * 1024 + 1))
     expect(imp).not.toHaveBeenCalled()
     expect(w.get('[data-testid="import-error"]').text()).toContain('5 MB limit')
+  })
+
+  it('format switch changes accept, help text and endpoint', async () => {
+    const w = mount(CrmImport, { global: { plugins: [createRouter({ history: createMemoryHistory(), routes: [] })] } })
+    expect(w.get('input[type=file]').attributes('accept')).toContain('.json')
+    await w.get('input[type=radio][value=csv]').setValue(true)
+    expect(w.get('input[type=file]').attributes('accept')).toContain('.csv')
+    expect(w.text()).toContain('purchase_price')
+    expect(w.text()).toContain('Blank cells stay unknown')
+    impCsv.mockResolvedValue({ imported: [], skipped: [], failed: [] })
+    const input = w.get('input[type=file]')
+    Object.defineProperty(input.element, 'files', { value: [new File(['address\n1 A'], 'p.csv')], configurable: true })
+    await input.trigger('change')
+    await flushPromises()
+    expect(impCsv).toHaveBeenCalledOnce()
+    expect(imp).not.toHaveBeenCalled()
+  })
+
+  it('shows ignored columns in the CSV report', async () => {
+    impCsv.mockResolvedValue({
+      imported: [{ index: 1, id: 'n1', name: '1 Main St' }],
+      skipped: [],
+      failed: [{ index: 2, error: 'invalid fields: purchase_price' }],
+      ignored_columns: ['Owner Name', 'APN'],
+    })
+    const w = await pick(json(), 'csv')
+    expect(w.get('[data-testid="ignored-columns"]').text()).toContain('Owner Name, APN')
+    expect(w.get('[data-testid="import-report"]').text()).toContain('Failed record 3: invalid fields: purchase_price')
+    expect(w.emitted('imported')).toHaveLength(1)
+  })
+
+  it('CSV 422 shows a CSV-specific message and nothing imported', async () => {
+    impCsv.mockRejectedValueOnce(new ApiError(422, 'HTTP_422', 'No address column found'))
+    const w = await pick(json(), 'csv')
+    const t = w.get('[data-testid="import-error"]').text()
+    expect(t).toContain('property CSV')
+    expect(t).toContain('Nothing was imported')
+    expect(w.emitted('imported')).toBeUndefined()
   })
 })

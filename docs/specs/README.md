@@ -13,6 +13,8 @@
 - [Rental investment decisions](product-north-star-spec.md): approved by the
   owner 2026-12-24; Phase 1 implemented, acceptance e2e run pending; Phases 2-5
   detailed criteria still need review.
+- [Phase 5 Property CSV import](phase-5-property-csv-import-spec.md): approved
+  2026-12-24 (subproject 5c, REQ-501 to REQ-507); implemented, pending acceptance.
 - [Phase 4 Portfolio and lead management](2026-12-20-phase-4-portfolio-lead-management-spec.md):
   Amendment A1 (2026-12-24, Vue and API delivery of the pipeline, REQ-404 to REQ-410) is
   approved; its implementation plan is implemented, pending acceptance.

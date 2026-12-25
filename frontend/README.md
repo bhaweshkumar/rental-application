@@ -185,6 +185,16 @@ root `README.md`. The e2e backends use `LOCAL_AUTH_DISABLED=true` and need no fi
 - `e2e/phase4-pipeline.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
   (throwaway database, no other server on ports 8000 and 5173).
 
+## Phase 5 property CSV import
+
+- The import panel on My Properties has a format choice: "CRM deals (JSON)" or "Property list (CSV)". The choice
+  changes the accepted file types, help text (with the recognized headers) and endpoint
+  (`POST /api/v1/imports/property-csv`). The CSV report adds the ignored columns.
+- Blank cells stay unknown; nothing is zero-filled. Rows matching an existing address (archived included) or an
+  earlier row are skipped. No migration, no calculation change.
+- `e2e/phase5-property-csv.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
+  (throwaway database, no other server on ports 8000 and 5173).
+
 ## How it is started
 
 `scripts/start_frontend.sh` runs `scripts/local_service.py start frontend`,

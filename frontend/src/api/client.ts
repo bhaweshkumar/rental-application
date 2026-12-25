@@ -149,11 +149,18 @@ export interface CrmImportReport {
   imported: { index: number; id: string; name: string }[]
   skipped: { index: number; reason: string; existing_id?: string }[]
   failed: { index: number; error: string }[]
+  ignored_columns?: string[] // property CSV only
 }
 export const importCrmDeals = (file: File) => {
   const form = new FormData()
   form.append('file', file)
   return request<CrmImportReport>('POST', '/imports/crm-deals', form)
+}
+// POST /imports/property-csv; same report plus ignored_columns (property_csv_import_service).
+export const importPropertyCsv = (file: File) => {
+  const form = new FormData()
+  form.append('file', file)
+  return request<CrmImportReport>('POST', '/imports/property-csv', form)
 }
 export const createEvaluation = (body: EvaluationCreate) => request<EvaluationDetail>('POST', '/evaluations', body)
 export const getEvaluation = (id: string) => request<EvaluationDetail>('GET', `/evaluations/${encodeURIComponent(id)}`)
