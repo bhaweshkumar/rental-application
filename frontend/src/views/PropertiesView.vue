@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 
-import { ApiError } from '@/api/client'
+import { ApiError, PIPELINE_STATUSES, type EvaluationSummary, type PipelineStatus } from '@/api/client'
 import CrmImport from '@/components/CrmImport.vue'
+import { statusLabel } from '@/format'
 import { useEvaluationsStore } from '@/stores/evaluations'
 
 const store = useEvaluationsStore()
@@ -21,6 +22,29 @@ async function duplicate(id: string) {
     await store.duplicate(id)
   } catch (e) {
     actionError.value = e instanceof ApiError ? e.message : 'Could not duplicate.'
+  } finally {
+    busyId.value = null
+  }
+}
+
+const statusOf = (i: EvaluationSummary): PipelineStatus => i.status ?? 'analysis'
+const sections = computed(() =>
+  PIPELINE_STATUSES.map((status) => ({ status, items: store.items.filter((i) => statusOf(i) === status) })),
+)
+
+// The select is controlled by the item's status, so a failed change leaves the old value (reset below for the DOM).
+async function changeStatus(item: EvaluationSummary, ev: Event) {
+  const el = ev.target as HTMLSelectElement
+  const status = el.value as PipelineStatus
+  actionError.value = null
+  announcement.value = ''
+  busyId.value = item.id
+  try {
+    await store.setStatus(item.id, status)
+    announcement.value = `${item.name} moved from ${statusLabel(statusOf(item))} to ${statusLabel(status)}.`
+  } catch (e) {
+    el.value = statusOf(item)
+    actionError.value = e instanceof ApiError ? e.message : 'Could not change status.'
   } finally {
     busyId.value = null
   }
@@ -71,11 +95,28 @@ async function setArchived(id: string, name: string, value: boolean) {
     <h2>{{ store.archived ? 'Archived evaluations (read-only)' : 'Active evaluations' }}</h2>
     <p v-if="store.items.length === 0 && store.archived">No archived evaluations.</p>
     <p v-else-if="store.items.length === 0">No evaluations yet. <RouterLink to="/evaluate/new">Evaluate a property</RouterLink>.</p>
-    <ul v-else>
-      <li v-for="item in store.items" :key="item.id">
+    <template v-else>
+      <section v-for="sec in sections" :key="sec.status" :data-testid="`section-${sec.status}`">
+        <h3>{{ statusLabel(sec.status) }} ({{ sec.items.length }})</h3>
+        <p v-if="sec.items.length === 0">No evaluations in {{ statusLabel(sec.status) }}.</p>
+        <ul v-else>
+      <li v-for="item in sec.items" :key="item.id">
         <strong>{{ item.name }}</strong>
         <span v-if="item.address"> - {{ item.address }}</span>
         - <template v-if="store.archived"><strong>Archived</strong> - </template>{{ item.complete ? 'Complete' : 'Incomplete' }}
+        <template v-if="store.archived"> - Status: {{ statusLabel(statusOf(item)) }}</template>
+        <label v-else>
+          Status
+          <select
+            :data-testid="`status-${item.id}`"
+            :aria-label="`Status of ${item.name}`"
+            :value="statusOf(item)"
+            :disabled="busyId !== null"
+            @change="changeStatus(item, $event)"
+          >
+            <option v-for="st in PIPELINE_STATUSES" :key="st" :value="st">{{ statusLabel(st) }}</option>
+          </select>
+        </label>
         <RouterLink v-if="!store.archived" :to="`/evaluations/${item.id}/${item.current_step}`" :aria-label="`Resume ${item.name}`">Resume</RouterLink>
         <RouterLink v-else :to="`/evaluations/${item.id}/history`" :aria-label="`View history of ${item.name}`">View history (read-only)</RouterLink>
         <Button
@@ -97,7 +138,9 @@ async function setArchived(id: string, name: string, value: boolean) {
           @click="setArchived(item.id, item.name, !store.archived)"
         />
       </li>
-    </ul>
+        </ul>
+      </section>
+    </template>
   </template>
   <CrmImport @imported="store.load(store.archived)" />
 </template>

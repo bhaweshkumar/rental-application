@@ -7,10 +7,12 @@ import {
   createEvaluation,
   duplicateEvaluation,
   listEvaluations,
+  setEvaluationStatus,
   unarchiveEvaluation,
   type EvaluationCreate,
   type EvaluationDetail,
   type EvaluationSummary,
+  type PipelineStatus,
 } from '@/api/client'
 
 const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong.')
@@ -60,5 +62,11 @@ export const useEvaluationsStore = defineStore('evaluations', () => {
     await load(archived.value)
   }
 
-  return { archived, setArchived, items, counts, complete, resumable, loading, loaded, error, load, create, duplicate }
+  // Throws on failure. A fresh operation_id per user action; success reloads the current view.
+  async function setStatus(id: string, status: PipelineStatus) {
+    await setEvaluationStatus(id, status, crypto.randomUUID())
+    await load(archived.value)
+  }
+
+  return { archived, setArchived, setStatus, items, counts, complete, resumable, loading, loaded, error, load, create, duplicate }
 })

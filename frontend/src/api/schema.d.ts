@@ -844,6 +844,16 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** EvaluationStatusUpdate */
+        EvaluationStatusUpdate: {
+            /** Operation Id */
+            operation_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "analysis" | "under_contract" | "closed" | "rejected";
+        };
         /**
          * EvaluationInputs
          * @description Partial update; omitted fields are left unchanged. purchase_price and

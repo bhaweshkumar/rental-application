@@ -79,7 +79,7 @@ describe('ActivityView', () => {
       items: [
         { id: 'a1', event_type: 'analysis_saved', created_at: '2026-12-21T09:00:00Z', source_record_id: 's1' },
         { id: 'a2', event_type: 'decision_recorded', created_at: '2026-12-21T10:00:00Z', source_record_id: 'd1' },
-        { id: 'a3', event_type: 'status_changed', created_at: '2026-12-21T11:00:00Z', source_record_id: null },
+        { id: 'a3', event_type: 'status_changed', created_at: '2026-12-21T11:00:00Z', source_record_id: 'a3', old_status: 'analysis', new_status: 'under_contract' },
       ],
       next_offset: null,
     } as never)
@@ -90,7 +90,7 @@ describe('ActivityView', () => {
       { name: 'analysis-snapshot', params: { id: 'e1', kind: 'analysis', recordId: 's1' } },
       { name: 'analysis-snapshot', params: { id: 'e1', kind: 'decision', recordId: 'd1' } },
     ])
-    expect(w.text()).toContain('Status changed')
+    expect(w.text()).toContain('Status changed: Analysis to Under Contract')
   })
 
   it('shows the empty state', async () => {

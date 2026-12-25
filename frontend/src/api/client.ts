@@ -5,6 +5,9 @@ export type EvaluationUpdate = components['schemas']['EvaluationUpdate']
 
 // The backend returns plain dicts (no response_model), so OpenAPI has no response
 // schemas; these mirror _detail() and list_evaluations() in routers/v1/evaluations.py.
+export const PIPELINE_STATUSES = ['analysis', 'under_contract', 'closed', 'rejected'] as const
+export type PipelineStatus = (typeof PIPELINE_STATUSES)[number]
+
 export interface EvaluationSummary {
   id: string
   name: string
@@ -14,16 +17,18 @@ export interface EvaluationSummary {
   updated_at: string | null
   revision: number
   archived?: boolean
+  status?: PipelineStatus // always sent by the server; a missing value reads as analysis
 }
 export interface EvaluationList {
   items: EvaluationSummary[]
-  counts: { total: number; incomplete: number }
+  counts: { total: number; incomplete: number; by_status?: Record<PipelineStatus, number> }
 }
 export interface EvaluationDetail {
   id: string
   name: string
   current_step: string
   revision: number
+  status?: PipelineStatus
   archived?: boolean // set by the detail route (_detail); not in the OpenAPI schema
   inputs: Record<string, unknown>
   results: Record<string, unknown>
@@ -98,6 +103,12 @@ export const archiveEvaluation = (id: string) =>
   request<EvaluationDetail>('POST', `/evaluations/${encodeURIComponent(id)}/archive`)
 export const unarchiveEvaluation = (id: string) =>
   request<EvaluationDetail>('POST', `/evaluations/${encodeURIComponent(id)}/unarchive`)
+// PATCH /evaluations/{id}/status; never changes revision (A1 D-A1-2).
+export const setEvaluationStatus = (id: string, status: PipelineStatus, operationId: string) =>
+  request<EvaluationDetail>('PATCH', `/evaluations/${encodeURIComponent(id)}/status`, {
+    status,
+    operation_id: operationId,
+  })
 
 // GET /evaluations/compare (read-only); the OpenAPI response is an untyped dict, so these mirror compare_evaluations().
 export const COMPARE_METRICS = ['all_in_cost', 'equity_capture', 'monthly_cash_flow', 'cap_rate', 'dscr'] as const

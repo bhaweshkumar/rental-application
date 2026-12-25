@@ -37,3 +37,12 @@ export const assessmentLabel = (status: string | null | undefined) =>
   (status && ASSESSMENT_LABELS[status]) || 'Not available yet'
 export const formatTimestamp = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''
+
+// Pipeline labels (A1 D-A1-3): API values stay snake_case; display text comes from this one map.
+export const STATUS_LABELS: Record<string, string> = {
+  analysis: 'Analysis',
+  under_contract: 'Under Contract',
+  closed: 'Closed',
+  rejected: 'Rejected',
+}
+export const statusLabel = (s: string | null | undefined) => STATUS_LABELS[s ?? 'analysis'] ?? 'Analysis'

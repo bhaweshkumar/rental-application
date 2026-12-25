@@ -5,7 +5,7 @@ import Button from 'primevue/button'
 
 import EvaluationTabs from '@/components/EvaluationTabs.vue'
 import { ApiError, listActivity, type ActivityItem } from '@/api/client'
-import { formatTimestamp } from '@/format'
+import { formatTimestamp, statusLabel } from '@/format'
 
 const route = useRoute()
 const id = String(route.params.id)
@@ -56,7 +56,7 @@ onMounted(() => load())
   <p v-else-if="!items.length">No activity yet.</p>
   <ul v-else class="events">
     <li v-for="e in items" :key="e.id">
-      {{ LABELS[e.event_type] }} · {{ formatTimestamp(e.created_at) }}
+      {{ LABELS[e.event_type] }}<template v-if="e.event_type === 'status_changed'">: {{ statusLabel(e.old_status) }} to {{ statusLabel(e.new_status) }}</template> · {{ formatTimestamp(e.created_at) }}
       <router-link v-if="linkFor(e)" :to="linkFor(e)!">Open</router-link>
     </li>
   </ul>
