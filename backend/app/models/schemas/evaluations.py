@@ -3,10 +3,10 @@
 Bounds mirror the former verdict wizard, except where the API contract is
 narrower or wider (see the per-field constraints below).
 """
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from rental_platform.constants import ASSET_TYPE_OPTIONS, MARKET_PHASE_OPTIONS, US_STATES
 
@@ -158,6 +158,50 @@ class ProfitFirstTaps(_Strict):
     opex_tap_pct: Optional[TapPct] = None
 
 
+class ProviderSourceEntry(_Strict):
+    """Provenance of one applied provider value (REQ-522)."""
+
+    provider: Literal["RentCast"]
+    retrieved_at: datetime
+    value: Money | str
+    range_low: Optional[Money] = None
+    range_high: Optional[Money] = None
+
+    @field_validator("retrieved_at")
+    @classmethod
+    def _utc(cls, v):
+        if v.tzinfo is None or v.utcoffset() != timedelta(0):
+            raise ValueError("must be a UTC timestamp")
+        if v > datetime.now(timezone.utc) + timedelta(minutes=5):
+            raise ValueError("must not be in the future")
+        return v
+
+    @model_validator(mode="after")
+    def _range(self):
+        if self.range_low is not None and self.range_high is not None and self.range_low > self.range_high:
+            raise ValueError("range_low must not exceed range_high")
+        return self
+
+
+class ProviderSourcesInputs(_Strict):
+    """Per-field provenance; explicit null removes an entry."""
+
+    sq_ft: Optional[ProviderSourceEntry] = None
+    year_built: Optional[ProviderSourceEntry] = None
+    asset_type: Optional[ProviderSourceEntry] = None
+    monthly_rent: Optional[ProviderSourceEntry] = None
+    annual_property_taxes: Optional[ProviderSourceEntry] = None
+    arv: Optional[ProviderSourceEntry] = None
+
+    @model_validator(mode="after")
+    def _range_fields(self):
+        for name in self.model_fields_set - {"monthly_rent", "arv"}:
+            e = getattr(self, name)
+            if e is not None and (e.range_low is not None or e.range_high is not None):
+                raise ValueError(f"{name} does not take a range")
+        return self
+
+
 class EvaluationInputs(_Strict):
     """Partial update; omitted fields are left unchanged. purchase_price and
     rent_ready_repairs accept an explicit null to clear the value."""
@@ -174,6 +218,7 @@ class EvaluationInputs(_Strict):
     refinance: Optional[RefinanceInputs] = None
     depreciation: Optional[DepreciationInputs] = None
     profit_first: Optional[ProfitFirstTaps] = None
+    provider_sources: Optional[ProviderSourcesInputs] = None
 
 
 class EvaluationUpdate(_Strict):

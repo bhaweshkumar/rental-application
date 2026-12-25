@@ -24,6 +24,14 @@ class ProviderError(Exception):
         self.message = ERROR_MESSAGES[code]
 
 
+_ASSET_TYPES = {"Single Family": "Single-Family", "Condo": "Condo", "Townhouse": "Townhome"}
+
+
+def asset_type_suggestion(property_type: str | None) -> str | None:
+    """Only unambiguous provider types map to the app's asset types (REQ-521)."""
+    return _ASSET_TYPES.get(property_type) if property_type else None
+
+
 @dataclass
 class PropertyFacts:
     retrieved_at: datetime
@@ -37,6 +45,7 @@ class PropertyFacts:
     lot_size: float | None = None
     latest_annual_property_tax: float | None = None
     tax_year: int | None = None
+    asset_type_suggestion: str | None = None
 
 
 @dataclass

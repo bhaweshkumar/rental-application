@@ -295,3 +295,10 @@ def test_config_dir_under_symlinked_parent_works(client, tmp_path, monkeypatch):
     get_settings.cache_clear()
     assert client.put(f"{URL}/key", json={"api_key": KEY}).status_code == 200
     assert (real / "prov").is_dir()
+
+
+def test_lookup_property_has_asset_type_suggestion(client, cfg, calls):
+    _setup(client)
+    calls.state["handler"] = lambda req: httpx.Response(200, json=[{"propertyType": "Townhouse"}] if "properties" in req.url.path else {})
+    d = client.post(f"{URL}/lookup", json={"address": ADDR}).json()["data"]
+    assert d["property"]["data"]["asset_type_suggestion"] == "Townhome"

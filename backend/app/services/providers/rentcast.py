@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from .base import Estimate, ProviderError, PropertyFacts
+from .base import Estimate, asset_type_suggestion, ProviderError, PropertyFacts
 
 BASE_URL = "https://api.rentcast.io/v1"
 TIMEOUT_SECONDS = 10.0
@@ -91,6 +91,7 @@ class RentCastProvider:
             lot_size=_num(rec.get("lotSize")),
             latest_annual_property_tax=tax,
             tax_year=year,
+            asset_type_suggestion=asset_type_suggestion(_text(rec.get("propertyType"))),
         )
 
     def _estimate(self, path: str, field: str, address: str) -> Estimate:

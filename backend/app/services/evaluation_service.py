@@ -3,6 +3,7 @@
 No financial formula lives here; everything delegates to rental_platform.
 """
 import copy
+from datetime import timezone
 from dataclasses import fields
 from typing import Optional
 
@@ -27,6 +28,27 @@ from rental_platform.services.verdict_service import (
 from app.models.schemas.evaluations import (
     DepreciationInputs, EvaluationInputs, ProfitFirstTaps, ProjectionInputs, RefinanceInputs, ValueAddInputs,
 )
+
+class ProviderSourceMismatch(ValueError):
+    """A provenance entry whose value is not the stored field value (REQ-522)."""
+
+
+# provenance key -> stored field value
+_SOURCE_FIELDS = {
+    "sq_ft": lambda p: p.property_details.sq_ft,
+    "year_built": lambda p: p.property_details.year_built,
+    "asset_type": lambda p: p.property_details.asset_type,
+    "monthly_rent": lambda p: p.verdict_inputs.monthly_rent,
+    "annual_property_taxes": lambda p: p.expense_line_items.annual_property_taxes,
+    "arv": lambda p: (p.other_details.get("value_add") or {}).get("arv"),
+}
+
+
+def live_provider_sources(profile: DealProfile) -> dict:
+    """Entries whose value still equals the stored field value (REQ-523)."""
+    stored = profile.other_details.get("provider_sources") or {}
+    return {k: e for k, e in stored.items() if k in _SOURCE_FIELDS and _SOURCE_FIELDS[k](profile) == e.get("value")}
+
 
 ENGINE_VERSION = "2026.12.7"
 # API step name -> verdict_service step name
@@ -167,6 +189,22 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs, *, scoped_zero:
         vi.rent_ready_repairs = 0.0  # REQ-011; an explicit null in the same request stays cleared
     if pg is not None and pg.unit_count is not None:
         p.other_details["unit_count"] = pg.unit_count
+    sources = dict(p.other_details.get("provider_sources") or {})
+    if inputs.provider_sources is not None:
+        for name in inputs.provider_sources.model_fields_set:
+            entry = getattr(inputs.provider_sources, name)
+            if entry is None:
+                sources.pop(name, None)
+                continue
+            if _SOURCE_FIELDS[name](p) != entry.value:
+                raise ProviderSourceMismatch(name)
+            sources[name] = entry.model_dump(mode="json") | {"retrieved_at": entry.retrieved_at.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")}
+    p.other_details["provider_sources"] = sources
+    live = live_provider_sources(p)  # stale entries are dropped on save (REQ-523)
+    if live:
+        p.other_details["provider_sources"] = live
+    else:
+        p.other_details.pop("provider_sources")
     refresh_deal_calculations(p)
     return p
 
@@ -315,7 +353,12 @@ def inputs_view(profile: DealProfile) -> dict:
             )
         } | expense_view(profile),
         "rent_ready_repairs": vi.rent_ready_repairs,
-    } | _saved_value_add(profile) | _saved_projection(profile) | _saved_group(profile, "refinance", RefinanceInputs) | _saved_group(profile, "depreciation", DepreciationInputs) | _saved_group(profile, "profit_first", ProfitFirstTaps)
+    } | _saved_value_add(profile) | _saved_projection(profile) | _saved_group(profile, "refinance", RefinanceInputs) | _saved_group(profile, "depreciation", DepreciationInputs) | _saved_group(profile, "profit_first", ProfitFirstTaps) | _saved_sources(profile)
+
+
+def _saved_sources(profile: DealProfile) -> dict:
+    live = live_provider_sources(profile)
+    return {"provider_sources": live} if live else {}
 
 
 def _saved_value_add(profile: DealProfile) -> dict:
@@ -349,6 +392,7 @@ def detail_inputs_view(profile: DealProfile) -> dict:
     for group, model in (("refinance", RefinanceInputs), ("depreciation", DepreciationInputs), ("profit_first", ProfitFirstTaps)):
         saved_g = profile.other_details.get(group) or {}
         view[group] = {f: saved_g.get(f) for f in model.model_fields}
+    view["provider_sources"] = live_provider_sources(profile)
     cap = profile.capital_markets_details
     for field, flag in (
         ("interest_rate_pct", cap.interest_rate_explicit),
