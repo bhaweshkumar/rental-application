@@ -298,7 +298,7 @@ def update_evaluation(
     try:
         profile = svc.apply_inputs(deal_from_record(deal.deal_data), request.inputs)
     except svc.ProviderSourceMismatch as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"provider_sources.{exc} value must equal the saved field value")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail={"code": "PROVIDER_SOURCE_MISMATCH", "field": str(exc), "message": "The applied provider value no longer matches the field."})
     if request.current_step is not None:
         profile.other_details["evaluation"]["current_step"] = request.current_step
     # ADR-3: only a change to a user-editable input bumps revision; step-only and no-op PUTs do not.

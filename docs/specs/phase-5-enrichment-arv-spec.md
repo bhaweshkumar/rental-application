@@ -56,6 +56,15 @@ Rulings I made, open to correction:
 - `ENGINE_VERSION` stays as is: no calculation or results block changes. The
   snapshot gains an additive saved-only `inputs.provider_sources` group;
   `schema_version` stays 2.
+- Asset type has no unsaved-default state: the shown value is treated as saved and
+  the suggestion offers "Replace"; when the saved value equals the suggestion
+  (for any suggestible field) the button reads "Record source" and changes only the
+  provenance.
+- Provenance is a note about a value, not an input: a provenance-only change, a
+  null removal or a stale drop never bumps the revision or marks a decision
+  outdated. Provenance values are typed per key (integer for square feet and year
+  built, text for asset type, non-negative number for the rest; booleans rejected).
+  A mismatch returns 422 with code `PROVIDER_SOURCE_MISMATCH` and the field key.
 - Applying a property tax value saves the expenses group, which under Phase 2 A2
   REQ-011 sets any unset itemized expense to an explicit 0. The panel says so
   next to that button.

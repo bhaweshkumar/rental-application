@@ -163,7 +163,6 @@ class ProviderSourceEntry(_Strict):
 
     provider: Literal["RentCast"]
     retrieved_at: datetime
-    value: Money | str
     range_low: Optional[Money] = None
     range_high: Optional[Money] = None
 
@@ -183,15 +182,27 @@ class ProviderSourceEntry(_Strict):
         return self
 
 
+class _IntSource(ProviderSourceEntry):
+    value: Annotated[int, Field(strict=True, ge=0, le=10_000_000)]
+
+
+class _StrSource(ProviderSourceEntry):
+    value: str = Field(max_length=100)
+
+
+class _MoneySource(ProviderSourceEntry):
+    value: Annotated[float, Field(strict=True, ge=0, le=1e12, allow_inf_nan=False)]
+
+
 class ProviderSourcesInputs(_Strict):
     """Per-field provenance; explicit null removes an entry."""
 
-    sq_ft: Optional[ProviderSourceEntry] = None
-    year_built: Optional[ProviderSourceEntry] = None
-    asset_type: Optional[ProviderSourceEntry] = None
-    monthly_rent: Optional[ProviderSourceEntry] = None
-    annual_property_taxes: Optional[ProviderSourceEntry] = None
-    arv: Optional[ProviderSourceEntry] = None
+    sq_ft: Optional[_IntSource] = None
+    year_built: Optional[_IntSource] = None
+    asset_type: Optional[_StrSource] = None
+    monthly_rent: Optional[_MoneySource] = None
+    annual_property_taxes: Optional[_MoneySource] = None
+    arv: Optional[_MoneySource] = None
 
     @model_validator(mode="after")
     def _range_fields(self):

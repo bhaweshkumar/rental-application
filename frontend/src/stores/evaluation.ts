@@ -18,6 +18,24 @@ const merge = (base: Inputs, patch: Inputs): Inputs => {
   return out
 }
 
+export const SOURCE_GROUP: Record<string, string> = {
+  sq_ft: 'property', year_built: 'property', asset_type: 'property', monthly_rent: 'income', annual_property_taxes: 'expenses', arv: 'value_add',
+}
+
+// A provenance entry for a value the user has since changed would 422 forever; drop it from unsent edits.
+const dropStaleSources = (p: Inputs): Inputs => {
+  const ps = p.provider_sources
+  if (!isObj(ps)) return p
+  const keep = Object.fromEntries(
+    Object.entries(ps).filter(([k, e]) => {
+      const g = p[SOURCE_GROUP[k] ?? '']
+      return !isObj(g) || !(k in g) || (isObj(e) && g[k] === e.value)
+    }),
+  )
+  const { provider_sources: _drop, ...rest } = p
+  return Object.keys(keep).length ? { ...rest, provider_sources: keep } : rest
+}
+
 export const useEvaluationStore = defineStore('evaluation', () => {
   const id = ref<string | null>(null)
   const name = ref<string | null>(null)
@@ -72,7 +90,7 @@ export const useEvaluationStore = defineStore('evaluation', () => {
 
   function patchInputs(patch: Inputs) {
     if (archived.value) return
-    pending = merge(pending, patch)
+    pending = dropStaleSources(merge(pending, patch))
     draft.value = merge(draft.value, patch)
     markDirty()
   }
@@ -113,9 +131,10 @@ export const useEvaluationStore = defineStore('evaluation', () => {
       if (Object.keys(pending).length || currentStep.value !== sentStep) await run()
       else markSaved()
     } catch (e) {
-      pending = merge(sent, pending) // draft untouched; retry re-sends everything
+      pending = dropStaleSources(merge(sent, pending)) // draft untouched; retry re-sends everything
       if (e instanceof ApiError && e.code === 'EVALUATION_ARCHIVED') archived.value = true // archived elsewhere
       const err = e instanceof ApiError ? e : new ApiError(0, 'UNKNOWN', 'Unexpected error.')
+      if (err.code === 'PROVIDER_SOURCE_MISMATCH') delete pending.provider_sources // retry saves the value without a stale source note
       error.value = { code: err.code, message: err.message, detail: err.detail }
       const current = err.status === 409 ? err.detail[0]?.current_revision : undefined
       if (typeof current === 'number') {
@@ -163,6 +182,7 @@ export const useEvaluationStore = defineStore('evaluation', () => {
       case 'saved':
         return savedAt.value ? `Saved at ${savedAt.value}` : 'Saved'
       case 'failed':
+        if (error.value?.code === 'PROVIDER_SOURCE_MISMATCH') return 'The provider value no longer matches the field, so its source note was dropped. Retry to save your value.'
         return 'Not saved — retry. Your changes are kept.'
       case 'conflict':
         return 'This evaluation changed elsewhere. Reload the latest version or overwrite it with your changes.'

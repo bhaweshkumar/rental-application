@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import { ApiError, getProviderState, lookupProvider, type LookupResult, type ProviderSourceKey } from '@/api/client'
 import { useEvaluationStore } from '@/stores/evaluation'
@@ -34,6 +34,9 @@ onMounted(async () => {
     ready.value = false // hosted mode or unreadable status: the panel stays hidden
   }
 })
+
+// A conflict or reload changes what is saved, so results and buttons are re-derived by a fresh click.
+watch(() => [store.revision, store.status === 'conflict'], () => { result.value = null })
 
 const grp = (g: string) => (store.inputs[g] ?? {}) as Obj
 const address = computed(() => String(grp('property').address ?? '').trim())
@@ -76,7 +79,7 @@ const rows = computed<Row[]>(() => {
     const hasSaved = has(row.group, row.key, row.unsetDefault)
     const savedText = hasSaved ? (typeof g === 'number' && row.group !== 'property' ? usd(g) : String(g)) : ''
     const equal = hasSaved && g === row.value
-    return { ...row, hasSaved, saved: savedText, button: hasSaved && !equal ? 'Replace' : 'Use this' }
+    return { ...row, hasSaved, saved: savedText, button: hasSaved ? (equal ? 'Record source' : 'Replace') : 'Use this' }
   }
   const list: Row[] = []
   const sq = prop?.square_feet ?? null
@@ -92,6 +95,7 @@ const rows = computed<Row[]>(() => {
   list.push(make({
     key: 'monthly_rent', group: 'income', label: 'Monthly rent (per unit)', value: rv, text: rv === null ? 'Unavailable' : usd(rv),
     range: rent ? asRange(rent.range_low, rent.range_high) : '',
+    note: unitCount === 1 && !!prop?.property_type && suggestedType === null ? 'RentCast reports a multi-family property; this rent estimate is per unit.' : undefined,
     blocked: rv !== null && !single ? 'This is a per-unit estimate and this property may have several units. Shown for reference only; enter the total rent yourself.' : '',
   }))
   const tx = prop?.latest_annual_property_tax ?? null
@@ -154,7 +158,7 @@ async function apply(row: Row) {
           </template>
           <span v-if="row.hasSaved" data-testid="sug-saved"> Saved value: {{ row.saved }}.</span>
           <template v-if="row.value !== null">
-            <button v-if="!row.blocked" type="button" :data-testid="`apply-${row.key}`" @click="apply(row)">{{ row.button }}</button>
+            <button v-if="!row.blocked" type="button" :data-testid="`apply-${row.key}`" :aria-label="`${row.button} ${row.label}`" @click="apply(row)">{{ row.button }}</button>
             <span v-else data-testid="sug-why"> {{ row.blocked }}</span>
             <small v-if="row.note && !row.blocked" class="field-help"> {{ row.note }}</small>
           </template>

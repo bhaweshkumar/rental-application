@@ -119,3 +119,75 @@ def test_results_and_old_snapshot_unchanged(client, h):
     assert r["results"] == before["results"]
     got = client.get(f"{URL}/{eid}/analyses/{old['id']}", headers=h)
     assert got.status_code == 200 and "provider_sources" not in got.json()["data"]["payload"]["inputs"]["evaluation"]
+
+
+def test_provenance_only_changes_never_bump_revision(client, h):
+    eid, rev = _filled(client, h)
+    r = _put(client, h, eid, rev, {"provider_sources": {"monthly_rent": _src(2400)}}).json()["data"]
+    assert r["revision"] == rev and "monthly_rent" in r["inputs"]["provider_sources"]
+    r = _put(client, h, eid, rev, {"provider_sources": {"monthly_rent": None}}).json()["data"]
+    assert r["revision"] == rev and r["inputs"]["provider_sources"] == {}
+
+
+def test_stale_drop_and_decision_not_outdated(client, h):
+    from tests.test_evaluation_decisions_api import _decide
+    eid, rev = _filled(client, h)
+    rev = _put(client, h, eid, rev, {"provider_sources": {"monthly_rent": _src(2400)}}).json()["data"]["revision"]
+    d = _decide(client, h, eid, rev)
+    assert d.status_code == 200, d.text
+    _put(client, h, eid, rev, {"provider_sources": {"monthly_rent": None}})
+    assert not client.get(f"{URL}/{eid}/decisions/{d.json()['data']['id']}", headers=h).json()["data"]["outdated"]
+    # a real input change still bumps
+    assert _put(client, h, eid, rev, {"income": {"monthly_rent": 2401}}).json()["data"]["revision"] == rev + 1
+
+
+@pytest.mark.parametrize("key,value", [
+    ("sq_ft", 1500.0), ("sq_ft", True), ("sq_ft", "1500"), ("year_built", 1995.5), ("monthly_rent", True),
+    ("monthly_rent", "2400"), ("arv", None), ("asset_type", 1), ("asset_type", True),
+])
+def test_value_types_per_key(client, h, key, value):
+    eid, rev = _filled(client, h)
+    assert _put(client, h, eid, rev, {"provider_sources": {key: _src(value)}}).status_code == 422
+
+
+def test_int_value_matching_stored_and_float_money_ok(client, h):
+    eid, rev = _filled(client, h)
+    r = _put(client, h, eid, rev, {"provider_sources": {"sq_ft": _src(1500), "monthly_rent": _src(2400.0)}})
+    assert r.status_code == 200, r.text
+
+
+def test_offset_timestamp_rejected(client, h):
+    eid, rev = _filled(client, h)
+    assert _put(client, h, eid, rev, {"provider_sources": {"monthly_rent": _src(2400) | {"retrieved_at": "2026-12-24T10:00:00+05:30"}}}).status_code == 422
+
+
+def test_range_on_disallowed_key_with_both_bounds(client, h):
+    eid, rev = _filled(client, h)
+    assert _put(client, h, eid, rev, {"provider_sources": {"sq_ft": _src(1500, range_low=1, range_high=2)}}).status_code == 422
+
+
+def test_mismatch_with_other_valid_field_stores_nothing_and_is_structured(client, h):
+    eid, rev = _filled(client, h)
+    r = _put(client, h, eid, rev, {"purchase_price": 190000, "income": {"monthly_rent": 2600}, "provider_sources": {"monthly_rent": _src(2500)}})
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "PROVIDER_SOURCE_MISMATCH"
+    assert r.json()["error"]["detail"][0] == {"code": "PROVIDER_SOURCE_MISMATCH", "field": "monthly_rent", "message": "The applied provider value no longer matches the field."}
+    d = _get(client, h, eid)
+    assert d["inputs"]["purchase_price"] == 200000 and d["revision"] == rev
+
+
+def test_stale_drop_in_stored_data_and_versions(client, h):
+    from sqlmodel import Session
+    from app.database import engine
+    from app.models.db.deal import Deal
+    eid, rev = _filled(client, h)
+    rev = _put(client, h, eid, rev, {"provider_sources": {"monthly_rent": _src(2400)}}).json()["data"]["revision"]
+    snap = _save(client, h, eid, rev).json()["data"]
+    assert snap["payload"]["schema_version"] == 2
+    assert snap["payload"]["inputs"]["evaluation"]["provider_sources"]
+    from app.services.evaluation_service import ENGINE_VERSION
+    assert ENGINE_VERSION == "2026.12.7"
+    _put(client, h, eid, rev, {"income": {"monthly_rent": 2450}})
+    with Session(engine) as s:
+        deal = s.get(Deal, eid)
+        assert "provider_sources" not in deal.deal_data["other_details"]

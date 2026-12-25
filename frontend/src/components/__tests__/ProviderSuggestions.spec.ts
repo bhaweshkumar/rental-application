@@ -186,3 +186,81 @@ describe('source labels', () => {
     expect(w.find('[data-testid=source-monthly_rent]').exists()).toBe(true)
   })
 })
+
+describe('edit after apply (fix wave 1)', () => {
+  const entry = { provider: 'RentCast', retrieved_at: AT, value: 2500 }
+  it('edit before save drops the stale provenance from the payload', async () => {
+    const store = useEvaluationStore()
+    store.load(detail())
+    store.patchInputs({ income: { monthly_rent: 2500 }, provider_sources: { monthly_rent: entry } })
+    store.setInput('income', 'monthly_rent', 2600)
+    await store.flush()
+    expect(sent()).toEqual([{ income: { monthly_rent: 2600 } }])
+    expect(store.status).toBe('saved')
+  })
+  it('edit while the apply save is in flight: a failed save retries without the stale provenance', async () => {
+    const store = useEvaluationStore()
+    store.load(detail())
+    m.updateEvaluation.mockReset().mockRejectedValueOnce(new ApiError(0, 'NETWORK', 'x')).mockImplementation(async (_i, b) => ({ ...detail(), revision: b.expected_revision + 1 }))
+    store.patchInputs({ income: { monthly_rent: 2500 }, provider_sources: { monthly_rent: entry } })
+    const p = store.flush()
+    store.setInput('income', 'monthly_rent', 2600)
+    await p
+    await store.retry()
+    expect(m.updateEvaluation.mock.calls.at(-1)![1].inputs).toEqual({ income: { monthly_rent: 2600 } })
+    expect(store.status).toBe('saved')
+  })
+})
+
+describe('fix wave details', () => {
+  it('equal value offers Record source; buttons carry an aria-label with the field', async () => {
+    const { w } = await mountStep(detail({ property: { address: '1 Oak Street', asset_type: 'Single-Family', sq_ft: 1800, year_built: 2000 } }))
+    await run(w)
+    expect(w.get('[data-testid=apply-asset_type]').text()).toBe('Record source')
+    expect(w.get('[data-testid=apply-sq_ft]').text()).toBe('Record source')
+    expect(w.get('[data-testid=apply-year_built]').attributes('aria-label')).toBe('Replace Year built')
+    expect(w.get('[data-testid=apply-arv]').attributes('aria-label')).toContain('Use as ARV (as-is value, not after repair)')
+  })
+
+  it('unit_count 1 with a multi-family provider type allows rent with a per-unit note', async () => {
+    m.lookupProvider.mockResolvedValue(full({ property_type: 'Multi-Family', asset_type_suggestion: null }))
+    const { w } = await mountStep(detail({ property: { address: '1 Oak Street', asset_type: '2-Unit', unit_count: 1 } }))
+    await run(w)
+    expect(w.find('[data-testid=apply-monthly_rent]').exists()).toBe(true)
+    expect(w.get('[data-testid=sug-monthly_rent]').text()).toContain('multi-family property; this rent estimate is per unit')
+  })
+
+  it('a conflict clears suggestions; overwrite resends provenance only while the field equals the applied value', async () => {
+    const conflict = new ApiError(409, 'REVISION_CONFLICT', 'c', [{ current_revision: 3 }])
+    m.updateEvaluation.mockRejectedValueOnce(conflict)
+    const { w, store } = await mountStep()
+    await run(w)
+    await w.get('[data-testid=apply-monthly_rent]').trigger('click')
+    await flushPromises()
+    expect(store.status).toBe('conflict')
+    expect(w.find('[data-testid=suggestions]').exists()).toBe(false)
+    await store.overwrite()
+    expect(m.updateEvaluation.mock.calls.at(-1)![1].inputs).toMatchObject({ provider_sources: { monthly_rent: { value: 2500 } } })
+
+    setActivePinia(createPinia())
+    m.updateEvaluation.mockReset().mockRejectedValueOnce(conflict).mockImplementation(async (_i, b) => ({ ...detail(), revision: b.expected_revision + 1 }))
+    const second = await mountStep()
+    await run(second.w)
+    await second.w.get('[data-testid=apply-monthly_rent]').trigger('click')
+    await flushPromises()
+    second.store.setInput('income', 'monthly_rent', 2600)
+    await second.store.overwrite()
+    expect(m.updateEvaluation.mock.calls.at(-1)![1].inputs).toEqual({ income: { monthly_rent: 2600 } })
+  })
+
+  it('a server provenance mismatch gives a plain message and retry saves the value without it', async () => {
+    m.updateEvaluation.mockRejectedValueOnce(new ApiError(422, 'PROVIDER_SOURCE_MISMATCH', 'x', [{ code: 'PROVIDER_SOURCE_MISMATCH', field: 'monthly_rent' }]))
+    const store = useEvaluationStore()
+    store.load(detail())
+    store.patchInputs({ income: { monthly_rent: 2500 }, provider_sources: { monthly_rent: { provider: 'RentCast', retrieved_at: AT, value: 2500 } } })
+    await store.flush()
+    expect(store.statusText).toContain('source note was dropped')
+    await store.retry()
+    expect(m.updateEvaluation.mock.calls.at(-1)![1].inputs).toEqual({ income: { monthly_rent: 2500 } })
+  })
+})

@@ -30,7 +30,7 @@ from app.models.schemas.evaluations import (
 )
 
 class ProviderSourceMismatch(ValueError):
-    """A provenance entry whose value is not the stored field value (REQ-522)."""
+    """A provenance entry whose value is not the stored field value (REQ-522); args[0] is the key."""
 
 
 # provenance key -> stored field value
@@ -189,6 +189,8 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs, *, scoped_zero:
         vi.rent_ready_repairs = 0.0  # REQ-011; an explicit null in the same request stays cleared
     if pg is not None and pg.unit_count is not None:
         p.other_details["unit_count"] = pg.unit_count
+    # The mismatch check runs last, after every other field is applied. Raising here is safe only because
+    # `p` is a deep copy that the caller discards on error, so nothing partial is ever stored.
     sources = dict(p.other_details.get("provider_sources") or {})
     if inputs.provider_sources is not None:
         for name in inputs.provider_sources.model_fields_set:
@@ -317,7 +319,8 @@ def editable_view(profile: DealProfile) -> dict:
             "term_years", "closing_costs_explicit", "interest_rate_explicit",
             "term_years_explicit",
         )},
-        "other": {k: v for k, v in profile.other_details.items() if k != "evaluation"},
+        # Provenance is a note about a value, not an input: it never bumps the revision (ADR-3).
+        "other": {k: v for k, v in profile.other_details.items() if k not in ("evaluation", "provider_sources")},
     }
 
 

@@ -2,14 +2,12 @@
 import { computed } from 'vue'
 
 import type { ProviderSource, ProviderSourceKey } from '@/api/client'
-import { useEvaluationStore } from '@/stores/evaluation'
+import { SOURCE_GROUP, useEvaluationStore } from '@/stores/evaluation'
 
 const props = defineProps<{ group: string | null; fieldKey: string }>()
 const store = useEvaluationStore()
 
-const GROUP: Record<ProviderSourceKey, string> = {
-  sq_ft: 'property', year_built: 'property', asset_type: 'property', monthly_rent: 'income', annual_property_taxes: 'expenses', arv: 'value_add',
-}
+const GROUP = SOURCE_GROUP
 const usd = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 
 // Shown only while the field still holds the applied value; an edit hides it at once (REQ-523, REQ-528).
