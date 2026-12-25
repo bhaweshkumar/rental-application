@@ -135,4 +135,11 @@ describe('PropertiesView pipeline', () => {
       Object.defineProperty(globalThis.crypto, 'randomUUID', { value: original, configurable: true })
     }
   })
+
+  it('tags webhook leads and no others (REQ-539)', async () => {
+    vi.mocked(listEvaluations).mockResolvedValue(list({ ...item('a', 'analysis'), lead_received_at: '2026-12-24T10:00:00Z' }, item('b', 'analysis')))
+    const w = await render()
+    expect(w.findAll('[data-testid=lead-tag]')).toHaveLength(1)
+    expect(w.get('[data-testid=section-analysis] li:first-child').text()).toContain('Lead')
+  })
 })

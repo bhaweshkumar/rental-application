@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 
 import {
   ApiError,
+  deleteWebhookSecret,
+  generateWebhookSecret,
   getProviderState,
+  getWebhookState,
   lookupProvider,
   removeProviderKey,
   saveProviderKey,
@@ -11,6 +14,7 @@ import {
   testProvider,
   type LookupResult,
   type ProviderState,
+  type WebhookState,
 } from '@/api/client'
 
 const state = ref<ProviderState | null>(null)
@@ -23,6 +27,10 @@ const testResult = ref('')
 const address = ref('')
 const result = ref<LookupResult | null>(null)
 const busy = ref(false)
+const hook = ref<WebhookState | null>(null)
+const newSecret = ref('') // shown once, never stored
+const copied = ref('')
+const secretBox = ref<HTMLElement | null>(null)
 
 // Fixed texts keyed by the server's mapped codes; provider text is never shown.
 const MESSAGES: Record<string, string> = {
@@ -46,6 +54,7 @@ const fail = (e: unknown) => {
 onMounted(async () => {
   try {
     state.value = await getProviderState()
+    hook.value = (await getWebhookState().catch(() => null)) ?? null
   } catch (e) {
     if (e instanceof ApiError && e.code === 'PROVIDER_LOCAL_ONLY') hosted.value = true
     else loadError.value = 'Could not load provider settings.'
@@ -92,6 +101,30 @@ const lookup = () =>
     announce.value = 'Lookup finished.'
   })
 
+const generate = () =>
+  run(async () => {
+    const r = await generateWebhookSecret()
+    newSecret.value = r.secret
+    copied.value = ''
+    hook.value = r
+    announce.value = 'Webhook secret generated. It is shown once.'
+    await nextTick()
+    secretBox.value?.focus()
+  })
+const removeSecret = () =>
+  run(async () => {
+    hook.value = await deleteWebhookSecret()
+    newSecret.value = ''
+    announce.value = 'Webhook secret deleted. Lead intake is off.'
+  })
+const copy = async () => {
+  try {
+    await navigator.clipboard.writeText(newSecret.value)
+    copied.value = 'Copied.'
+  } catch {
+    copied.value = 'Could not copy. Select the secret and copy it yourself.'
+  }
+}
 const ready = computed(() => !!state.value?.configured && !!state.value?.consent)
 // Unknown is null and reads "Unavailable", never 0.
 const show = (v: number | string | null, fmt: (n: number) => string = String) => (v === null || v === undefined ? 'Unavailable' : typeof v === 'number' ? fmt(v) : v)
@@ -180,6 +213,24 @@ const PROP_ROWS = [
         </template>
         <p>The range is the provider's stated confidence interval, not a guarantee. Values are estimates for decision support, not appraisals. Source: RentCast.</p>
       </div>
+    </section>
+
+    <section v-if="hook" aria-labelledby="hook-h" data-testid="webhook-section">
+      <h2 id="hook-h">Webhook lead intake</h2>
+      <p data-testid="webhook-state">
+        <template v-if="hook.configured">Intake is on. Secret ending {{ hook.key_hint }}.</template>
+        <template v-else>Intake is off. No secret is set.</template>
+      </p>
+      <p>Endpoint path: <code data-testid="webhook-endpoint">{{ hook.endpoint }}</code>. Send JSON with the header <code>X-Webhook-Secret</code>.</p>
+      <div v-if="newSecret" role="group" aria-label="New webhook secret">
+        <p><strong>Copy this secret now. It cannot be shown again.</strong></p>
+        <code ref="secretBox" tabindex="-1" data-testid="webhook-secret">{{ newSecret }}</code>
+        <button type="button" data-testid="webhook-copy" @click="copy">Copy secret</button>
+        <span v-if="copied" role="status">{{ copied }}</span>
+      </div>
+      <button type="button" data-testid="webhook-generate" :disabled="busy" @click="generate">{{ hook.configured ? 'Rotate secret' : 'Generate secret' }}</button>
+      <button v-if="hook.configured" type="button" data-testid="webhook-delete" :disabled="busy" @click="removeSecret">Delete secret</button>
+      <p>This app does not expose itself publicly. It listens on this computer only. To receive leads from a service such as Zapier or Make.com you must open your own tunnel, and then the secret is the only protection. Rotating the secret stops the old one at once.</p>
     </section>
   </template>
 </template>

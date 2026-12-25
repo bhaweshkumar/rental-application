@@ -18,6 +18,7 @@ export interface EvaluationSummary {
   revision: number
   archived?: boolean
   status?: PipelineStatus // always sent by the server; a missing value reads as analysis
+  lead_received_at?: string | null // set for webhook leads; never carries contact data
 }
 export interface EvaluationList {
   items: EvaluationSummary[]
@@ -267,3 +268,11 @@ export const getDecision = (id: string, decisionId: string) =>
   )
 export const listActivity = (id: string, offset = 0) =>
   request<ActivityPage>('GET', `/evaluations/${encodeURIComponent(id)}/activity?offset=${offset}`)
+
+// Webhook lead intake (backend/app/routers/v1/webhooks.py); the secret is returned once, on generate.
+export interface WebhookState { configured: boolean; key_hint: string | null; endpoint: string }
+export interface LeadDetails { source: string; received_at: string; contact_name?: string; contact_phone?: string; notes?: string }
+const WH = '/webhooks/lead-intake'
+export const getWebhookState = () => request<WebhookState>('GET', WH)
+export const generateWebhookSecret = () => request<WebhookState & { secret: string }>('POST', `${WH}/secret`)
+export const deleteWebhookSecret = () => request<WebhookState>('DELETE', `${WH}/secret`)

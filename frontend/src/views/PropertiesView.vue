@@ -107,6 +107,7 @@ async function setArchived(id: string, name: string, value: boolean) {
         <ul v-else>
       <li v-for="item in sec.items" :key="item.id">
         <strong>{{ item.name }}</strong>
+        <span v-if="item.lead_received_at" class="lead-tag" data-testid="lead-tag"> [Lead]</span>
         <span v-if="item.address"> - {{ item.address }}</span>
         - <template v-if="store.archived"><strong>Archived</strong> - </template>{{ item.complete ? 'Complete' : 'Incomplete' }}
         <template v-if="store.archived"> - Status: {{ statusLabel(statusOf(item)) }}</template>

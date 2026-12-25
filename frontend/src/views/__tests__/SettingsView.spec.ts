@@ -12,6 +12,9 @@ vi.mock('@/api/client', async (orig) => ({
   setProviderConsent: vi.fn<typeof import('@/api/client').setProviderConsent>(),
   testProvider: vi.fn<typeof import('@/api/client').testProvider>(),
   lookupProvider: vi.fn<typeof import('@/api/client').lookupProvider>(),
+  getWebhookState: vi.fn<typeof import('@/api/client').getWebhookState>(),
+  generateWebhookSecret: vi.fn<typeof import('@/api/client').generateWebhookSecret>(),
+  deleteWebhookSecret: vi.fn<typeof import('@/api/client').deleteWebhookSecret>(),
 }))
 import * as api from '@/api/client'
 const m = vi.mocked(api)
@@ -22,8 +25,10 @@ const shortKey: ProviderState = { ...saved, key_hint: '00' }
 const ready: ProviderState = { ...saved, consent: true, consent_updated_at: '2026-12-24T00:00:00+00:00' }
 const meta = { source: 'RentCast', retrieved_at: '2026-12-24T00:00:00+00:00' }
 
-async function view(state: ProviderState = off) {
+const hookOff = { configured: false, key_hint: null, endpoint: '/api/v1/webhooks/leads' }
+async function view(state: ProviderState = off, hook: api.WebhookState = hookOff) {
   m.getProviderState.mockResolvedValue(state)
+  m.getWebhookState.mockResolvedValue(hook)
   const w = mount(SettingsView)
   await flushPromises()
   return w
@@ -131,5 +136,33 @@ describe('SettingsView', () => {
     await w.get('form[data-testid=lookup-form]').trigger('submit')
     await flushPromises()
     expect(w.get('[role=alert]').text()).toContain('Turn on')
+  })
+
+  describe('webhook section (REQ-539)', () => {
+    it('off: shows endpoint, generate shows the secret once with a copy button and warning', async () => {
+      const w = await view()
+      expect(w.get('[data-testid=webhook-endpoint]').text()).toBe('/api/v1/webhooks/leads')
+      expect(w.get('[data-testid=webhook-state]').text()).toContain('off')
+      expect(w.text()).toContain('does not expose itself publicly')
+      m.generateWebhookSecret.mockResolvedValue({ ...hookOff, configured: true, key_hint: 'wxyz', secret: 'dummy-secret-abcdwxyz' })
+      await w.get('[data-testid=webhook-generate]').trigger('click')
+      await flushPromises()
+      expect(w.get('[data-testid=webhook-secret]').text()).toBe('dummy-secret-abcdwxyz')
+      expect(w.text()).toContain('cannot be shown again')
+      expect(w.get('[data-testid=webhook-copy]').text()).toBe('Copy secret')
+      expect(w.get('[data-testid=webhook-generate]').text()).toBe('Rotate secret')
+      expect(w.get('[data-testid=webhook-secret]').attributes('tabindex')).toBe('-1')
+    })
+
+    it('configured: shows only the hint; delete clears the secret', async () => {
+      const w = await view(off, { ...hookOff, configured: true, key_hint: 'wxyz' })
+      expect(w.get('[data-testid=webhook-state]').text()).toContain('wxyz')
+      expect(w.find('[data-testid=webhook-secret]').exists()).toBe(false)
+      m.deleteWebhookSecret.mockResolvedValue(hookOff)
+      await w.get('[data-testid=webhook-delete]').trigger('click')
+      await flushPromises()
+      expect(w.get('[data-testid=webhook-state]').text()).toContain('off')
+      expect(w.find('[data-testid=webhook-delete]').exists()).toBe(false)
+    })
   })
 })
