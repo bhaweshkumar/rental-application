@@ -30,6 +30,11 @@ class EvaluationCreate(_Strict):
     address: str = Field(min_length=1, max_length=300)
 
 
+class EvaluationStatusUpdate(_Strict):
+    status: Literal["analysis", "under_contract", "closed", "rejected"]
+    operation_id: str = Field(min_length=1, max_length=36)
+
+
 class PropertyInputs(_Strict):
     address: Optional[str] = Field(default=None, min_length=1, max_length=300)
     asset_type: Optional[str] = None

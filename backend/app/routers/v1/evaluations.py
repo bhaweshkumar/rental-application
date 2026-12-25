@@ -8,12 +8,12 @@ from sqlmodel import Session, select
 
 from app.auth.dependencies import LocalPrincipal, get_current_user
 from app.database import get_db
-from app.models.db.deal import Deal
+from app.models.db.deal import Deal, DealStatus
 from app.models.db.user import User
 from app.models.db.deal_verdict import DealVerdict
 from app.models.db.analysis_snapshot import AnalysisSnapshot
 from app.models.schemas.decisions import DecisionRequest, SaveAnalysisRequest
-from app.models.schemas.evaluations import CompareResponse, EvaluationCreate, EvaluationUpdate
+from app.models.schemas.evaluations import CompareResponse, EvaluationCreate, EvaluationStatusUpdate, EvaluationUpdate
 from app.models.schemas.envelope import ResponseEnvelope
 from app.repositories.deal_repo import (
     IdempotencyConflictError,
@@ -56,6 +56,15 @@ def _load(db: Session, deal_id: str, owner_id: str) -> tuple[Deal, dict]:
     return deal, meta
 
 
+PIPELINE_STATUSES = ("analysis", "under_contract", "closed", "rejected")
+
+
+def _pipeline_status(deal: Deal) -> str:
+    """Status value for the pipeline; anything outside the four (legacy, deleted) reads as analysis."""
+    value = getattr(deal.status, "value", deal.status)
+    return value if value in PIPELINE_STATUSES else "analysis"
+
+
 def _detail(deal: Deal) -> dict:
     profile = deal_from_record(deal.deal_data)
     meta = _meta(deal)
@@ -65,6 +74,7 @@ def _detail(deal: Deal) -> dict:
         "current_step": meta["current_step"],
         "revision": deal.revision,
         "archived": bool(deal.archived),
+        "status": _pipeline_status(deal),
         "inputs": svc.detail_inputs_view(profile),
         "results": svc.compute_results(profile),
     }
@@ -129,11 +139,13 @@ def list_evaluations(
             "updated_at": d.updated_at or d.created_at,
             "revision": d.revision,
             "archived": bool(d.archived),
+            "status": _pipeline_status(d),
         })
     incomplete = sum(1 for i in items if not i["complete"])
+    by_status = {s: sum(1 for i in items if i["status"] == s) for s in PIPELINE_STATUSES}
     return _envelope({
         "items": items,
-        "counts": {"total": len(items), "incomplete": incomplete},
+        "counts": {"total": len(items), "incomplete": incomplete, "by_status": by_status},
     })
 
 
@@ -223,6 +235,33 @@ def unarchive_evaluation(
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
     return _set_archived(db, evaluation_id, current_user, False)
+
+
+@router.patch("/{evaluation_id}/status")
+def set_evaluation_status(
+    evaluation_id: str,
+    request: EvaluationStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    """Pipeline status change (A1). Never bumps revision; one status_changed event per real change."""
+    owner_id = _deal_owner_id(db, current_user)
+    deal, _ = _load(db, evaluation_id, owner_id)
+    if deal.archived:
+        raise _archived_error()
+    try:
+        updated = deal_repo.set_status_with_activity(
+            db, deal_id=evaluation_id, user_id=owner_id,
+            new_status=DealStatus(request.status), operation_id=request.operation_id,
+        )
+        db.commit()
+    except IdempotencyConflictError:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "IDEMPOTENCY_CONFLICT"})
+    except ValueError:
+        db.rollback()
+        raise _not_found()
+    return _envelope(_detail(updated))
 
 
 def _archived_error() -> HTTPException:

@@ -122,7 +122,7 @@ def test_list_counts_order_and_exclusions(client, h):
     assert _put(client, h, a["id"], 1, FILLED).status_code == 200  # A touched last
     body = client.get(URL, headers=h).json()["data"]
     assert [s["name"] for s in body["items"]] == ["A", "B"]
-    assert body["counts"] == {"total": 2, "incomplete": 1}
+    assert body["counts"] == {"total": 2, "incomplete": 1, "by_status": {"analysis": 2, "under_contract": 0, "closed": 0, "rejected": 0}}
     assert [s["complete"] for s in body["items"]] == [True, False]
     assert set(body["items"][0]) == {"id", "name", "address", "current_step", "complete", "updated_at", "revision", "archived"}
     # soft-deleted and archived deals are not listed

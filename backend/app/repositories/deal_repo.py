@@ -534,6 +534,65 @@ class DealRepository(BaseRepository[Deal]):
             raise ValueError("Deal not found")
         return updated
 
+    def set_status_with_activity(
+        self, db: Session, *, deal_id: str, user_id: str,
+        new_status: DealStatus, operation_id: str,
+    ) -> Deal:
+        """Set a pipeline status and append its activity atomically; never touches revision (A1 D-A1-2).
+
+        Same status is a no-op (no event). Replaying an operation_id with the same status
+        returns the deal; with a different status raises IdempotencyConflictError.
+        """
+        status = DealStatus(new_status)
+        if status == DealStatus.deleted:
+            raise ValueError("deleted is not a pipeline status")
+        try:
+            with db.begin_nested():
+                existing = db.get(ActivityEvent, operation_id, populate_existing=True)
+                if existing is not None:
+                    if (
+                        existing.deal_id != deal_id
+                        or existing.event_type != ActivityEventType.status_changed
+                        or existing.new_status != status.value
+                    ):
+                        raise IdempotencyConflictError(
+                            "Idempotency key conflicts with an existing status change"
+                        )
+                    deal = self.get_by_id_for_user(db, deal_id=deal_id, user_id=user_id)
+                    if deal is None:
+                        raise ValueError("Deal not found")
+                    return deal
+                deal = db.exec(
+                    select(Deal).where(
+                        Deal.id == deal_id, Deal.user_id == user_id,
+                        Deal.status != DealStatus.deleted,
+                    ).execution_options(populate_existing=True)
+                ).first()
+                if deal is None:
+                    raise ValueError("Deal not found")
+                old_status = deal.status
+                if old_status == status:
+                    return deal
+                db.execute(
+                    update(Deal)
+                    .where(Deal.id == deal_id, Deal.user_id == user_id, Deal.status == old_status)
+                    .values(status=status, updated_at=self._utc_now())
+                    .execution_options(synchronize_session=False)
+                )
+                self._insert_activity_event(
+                    db, deal_id=deal_id, event_type=ActivityEventType.status_changed,
+                    source_record_id=operation_id, event_id=operation_id,
+                    old_status=old_status.value, new_status=status.value,
+                )
+        except IntegrityError:
+            # A concurrent request used the same operation_id; treat as conflict.
+            raise IdempotencyConflictError("Idempotency key conflicts with an existing status change")
+        db.expire_all()
+        updated = self.get_by_id_for_user(db, deal_id=deal_id, user_id=user_id)
+        if updated is None:
+            raise ValueError("Deal not found")
+        return updated
+
     def list_activity_events(
         self,
         db: Session,
