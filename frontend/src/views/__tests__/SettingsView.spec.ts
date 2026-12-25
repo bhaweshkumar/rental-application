@@ -1,0 +1,129 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+
+import { ApiError, type LookupResult, type ProviderState } from '@/api/client'
+import SettingsView from '../SettingsView.vue'
+
+vi.mock('@/api/client', async (orig) => ({
+  ...(await orig<typeof import('@/api/client')>()),
+  getProviderState: vi.fn<typeof import('@/api/client').getProviderState>(),
+  saveProviderKey: vi.fn<typeof import('@/api/client').saveProviderKey>(),
+  removeProviderKey: vi.fn<typeof import('@/api/client').removeProviderKey>(),
+  setProviderConsent: vi.fn<typeof import('@/api/client').setProviderConsent>(),
+  testProvider: vi.fn<typeof import('@/api/client').testProvider>(),
+  lookupProvider: vi.fn<typeof import('@/api/client').lookupProvider>(),
+}))
+import * as api from '@/api/client'
+const m = vi.mocked(api)
+
+const off: ProviderState = { configured: false, key_hint: null, consent: false, consent_updated_at: null }
+const saved: ProviderState = { configured: true, key_hint: '0000', consent: false, consent_updated_at: null }
+const ready: ProviderState = { ...saved, consent: true, consent_updated_at: '2026-12-24T00:00:00+00:00' }
+const meta = { source: 'RentCast', retrieved_at: '2026-12-24T00:00:00+00:00' }
+
+async function view(state: ProviderState = off) {
+  m.getProviderState.mockResolvedValue(state)
+  const w = mount(SettingsView)
+  await flushPromises()
+  return w
+}
+beforeEach(() => vi.resetAllMocks())
+
+describe('SettingsView', () => {
+  it('not configured: password field without autofill, no hint, test and lookup disabled', async () => {
+    const w = await view()
+    const input = w.get('input[type=password]')
+    expect(input.attributes('autocomplete')).toBe('off')
+    expect(w.text()).toContain('No key saved')
+    expect(w.get('[data-testid=test-connection]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid=lookup-run]').attributes('disabled')).toBeDefined()
+  })
+
+  it('saving shows only the last 4 characters and clears the field', async () => {
+    m.saveProviderKey.mockResolvedValue(saved)
+    const w = await view()
+    await w.get('input[type=password]').setValue('test-key-0000')
+    await w.get('form[data-testid=key-form]').trigger('submit')
+    await flushPromises()
+    expect(m.saveProviderKey).toHaveBeenCalledWith('test-key-0000')
+    expect(w.text()).toContain('ending 0000')
+    expect(w.text()).not.toContain('test-key-0000')
+    expect((w.get('input[type=password]').element as HTMLInputElement).value).toBe('')
+    expect(w.get('[role=status]').text()).toContain('saved')
+  })
+
+  it('removes the key', async () => {
+    m.removeProviderKey.mockResolvedValue(off)
+    const w = await view(saved)
+    await w.get('[data-testid=remove-key]').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('No key saved')
+  })
+
+  it('consent is off by default, shows the full notice and toggles', async () => {
+    m.setProviderConsent.mockResolvedValue({ ...saved, consent: true })
+    const w = await view(saved)
+    const box = w.get('input[data-testid=consent]')
+    expect((box.element as HTMLInputElement).checked).toBe(false)
+    expect(w.text()).toContain('sends the property address you enter to RentCast')
+    expect(w.text()).toContain('counts against your RentCast quota')
+    expect(w.get('[data-testid=test-connection]').attributes('disabled')).toBeDefined()
+    await box.setValue(true)
+    await flushPromises()
+    expect(m.setProviderConsent).toHaveBeenCalledWith(true)
+    expect(w.get('[data-testid=test-connection]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('test connection states the quota use and reports success and failure codes', async () => {
+    const w = await view(ready)
+    expect(w.text()).toContain('uses one request')
+    m.testProvider.mockResolvedValueOnce({ ok: true, code: null })
+    await w.get('[data-testid=test-connection]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid=test-result]').text()).toContain('Connection works')
+    m.testProvider.mockResolvedValueOnce({ ok: false, code: 'auth' })
+    await w.get('[data-testid=test-connection]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid=test-result]').text()).toContain('rejected the API key')
+  })
+
+  it('lookup shows the per-lookup notice, mixed sections and Unavailable never 0', async () => {
+    const result: LookupResult = {
+      property: { status: 'available', data: { formatted_address: '1 Test Way', property_type: 'Single Family', bedrooms: 3, bathrooms: null, square_feet: null, year_built: 1990, lot_size: null, latest_annual_property_tax: 2400, tax_year: 2023, ...meta } },
+      rent: { status: 'unavailable', code: 'not_found', message: 'x' },
+      value: { status: 'available', data: { estimate: 250000, range_low: 230000, range_high: null, comparable_count: 0, ...meta } },
+    }
+    m.lookupProvider.mockResolvedValue(result)
+    const w = await view(ready)
+    expect(w.text()).toContain('sends this address to RentCast and uses up to 3 requests')
+    await w.get('input[data-testid=lookup-address]').setValue('1 Test Way')
+    await w.get('form[data-testid=lookup-form]').trigger('submit')
+    await flushPromises()
+    expect(m.lookupProvider).toHaveBeenCalledWith('1 Test Way')
+    const out = w.get('[data-testid=lookup-result]')
+    expect(out.text()).toContain('Single Family')
+    expect(out.get('[data-testid=prop-bathrooms]').text()).toBe('Unavailable')
+    expect(out.get('[data-testid=prop-square_feet]').text()).toBe('Unavailable')
+    expect(out.get('[data-testid=rent-section]').text()).toContain('no result for this address')
+    expect(out.get('[data-testid=value-range]').text()).toContain('Unavailable')
+    expect(out.text()).toContain("provider's stated confidence interval")
+    expect(out.text()).not.toMatch(/\$0\b/)
+  })
+
+  it('shows the hosted-mode message and hides the controls', async () => {
+    m.getProviderState.mockRejectedValue(new ApiError(403, 'PROVIDER_LOCAL_ONLY', 'x'))
+    const w = mount(SettingsView)
+    await flushPromises()
+    expect(w.text()).toContain('available only when the app runs locally')
+    expect(w.find('input[type=password]').exists()).toBe(false)
+  })
+
+  it('maps a gating error from the server to a fixed message', async () => {
+    m.lookupProvider.mockRejectedValue(new ApiError(409, 'PROVIDER_CONSENT_REQUIRED', 'x'))
+    const w = await view(ready)
+    await w.get('input[data-testid=lookup-address]').setValue('1 Test Way')
+    await w.get('form[data-testid=lookup-form]').trigger('submit')
+    await flushPromises()
+    expect(w.get('[role=alert]').text()).toContain('Turn on')
+  })
+})

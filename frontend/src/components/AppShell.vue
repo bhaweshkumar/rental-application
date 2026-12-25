@@ -4,15 +4,16 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import { isStep, STEP_LABELS } from '@/steps'
 
-type Section = 'home' | 'evaluate' | 'properties'
+type Section = 'home' | 'evaluate' | 'properties' | 'settings'
 
 const LIVE: { label: string; to: string; section: Section; name?: string }[] = [
   { label: 'Home', to: '/', section: 'home' },
   { label: 'Evaluate Property', to: '/evaluate/new', section: 'evaluate' },
   { label: 'My Properties', to: '/properties', section: 'properties' },
   { label: 'Compare', to: '/compare', section: 'properties', name: 'compare' },
+  { label: 'Settings', to: '/settings', section: 'settings' },
 ]
-const SOON = [ 'Portfolio', 'Market Research', 'Reports', 'Settings']
+const SOON = [ 'Portfolio', 'Market Research', 'Reports']
 
 const route = useRoute()
 const menuOpen = ref(false)

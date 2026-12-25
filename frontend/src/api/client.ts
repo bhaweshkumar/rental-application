@@ -162,6 +162,26 @@ export const importPropertyCsv = (file: File) => {
   form.append('file', file)
   return request<CrmImportReport>('POST', '/imports/property-csv', form)
 }
+// Provider settings and lookup preview (backend/app/routers/v1/providers.py); the key is never returned.
+export interface ProviderState { configured: boolean; key_hint: string | null; consent: boolean; consent_updated_at: string | null }
+export interface PropertyFactsData {
+  formatted_address: string | null; property_type: string | null; bedrooms: number | null; bathrooms: number | null
+  square_feet: number | null; year_built: number | null; lot_size: number | null
+  latest_annual_property_tax: number | null; tax_year: number | null; source: string; retrieved_at: string
+}
+export interface EstimateData {
+  estimate: number | null; range_low: number | null; range_high: number | null
+  comparable_count: number | null; source: string; retrieved_at: string
+}
+export type LookupSection<T> = { status: 'available'; data: T } | { status: 'unavailable'; code: string; message: string }
+export interface LookupResult { property: LookupSection<PropertyFactsData>; rent: LookupSection<EstimateData>; value: LookupSection<EstimateData> }
+const RC = '/providers/rentcast'
+export const getProviderState = () => request<ProviderState>('GET', RC)
+export const saveProviderKey = (api_key: string) => request<ProviderState>('PUT', `${RC}/key`, { api_key })
+export const removeProviderKey = () => request<ProviderState>('DELETE', `${RC}/key`)
+export const setProviderConsent = (allowed: boolean) => request<ProviderState>('PUT', `${RC}/consent`, { allowed })
+export const testProvider = () => request<{ ok: boolean; code: string | null }>('POST', `${RC}/test`)
+export const lookupProvider = (address: string) => request<LookupResult>('POST', `${RC}/lookup`, { address })
 export const createEvaluation = (body: EvaluationCreate) => request<EvaluationDetail>('POST', '/evaluations', body)
 export const getEvaluation = (id: string) => request<EvaluationDetail>('GET', `/evaluations/${encodeURIComponent(id)}`)
 export const updateEvaluation = (id: string, body: EvaluationUpdate) =>

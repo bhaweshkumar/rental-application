@@ -11,6 +11,8 @@
   FR-06 gaps in the north-star spec.
 - [UI/UX redesign](2026-12-20-ui-ux-redesign.md): superseded by the Vue redesign
   slice 1 plan.
+- [Phase 5 Provider Settings](2026-12-24-phase-5-provider-settings.md):
+  implemented, pending acceptance (e2e run not yet executed); plan for the Phase 5a spec.
 - [Phase 5 Property CSV Import](2026-12-24-phase-5-property-csv-import.md):
   implemented, pending acceptance (e2e run not yet executed); plan for the Phase 5c spec.
 - [Phase 4 Pipeline (Vue and API)](2026-12-24-phase-4-pipeline-vue-api.md):

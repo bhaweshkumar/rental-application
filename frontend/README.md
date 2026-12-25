@@ -195,6 +195,16 @@ root `README.md`. The e2e backends use `LOCAL_AUTH_DISABLED=true` and need no fi
 - `e2e/phase5-property-csv.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
   (throwaway database, no other server on ports 8000 and 5173).
 
+## Phase 5a provider settings
+
+- Settings (`/settings`, in the main navigation) holds the RentCast API key (password field, never shown again, only
+  the last 4 characters), a consent switch (off by default), test connection (one request) and a lookup preview
+  (up to 3 requests, saves nothing). Local mode only; hosted mode shows an explanatory message.
+- The key and consent live in files under `~/.rental-platform/` (override with `PROVIDER_CONFIG_DIR`), mode 0600 in a
+  0700 directory. No migration, no calculation change.
+- `e2e/phase5-provider-settings.spec.ts` mocks the provider API and is written but not yet executed; run it like the
+  Phase 2 journeys (throwaway database, no other server on ports 8000 and 5173).
+
 ## How it is started
 
 `scripts/start_frontend.sh` runs `scripts/local_service.py start frontend`,

@@ -13,6 +13,8 @@ The application will avoid direct scraping and instead rely on legitimate, docum
 ### 2.2. Recommended API Approach
 
 - **Tier 1 (Core Data):** RealtyMole API for its generous free tier and essential data points.
+  Note (2026-12-24): RealtyMole is legacy; RentCast is its successor and is the provider implemented in Phase 5a
+  (`phase-5-provider-settings-spec.md`).
 - **Tier 2 (Off-Market Data):** PropStream via CSV imports.
 - **Tier 3 (MLS Data - Future):** Architect for future integration with an IDX provider.
 

@@ -26,8 +26,8 @@ describe('AppShell', () => {
   it('renders live items as links and unavailable items as non-links', async () => {
     const wrapper = await shell('/')
     const live = wrapper.findAll('nav[aria-label="Primary"] a')
-    expect(live.map((a) => a.text())).toEqual(['Home', 'Evaluate Property', 'My Properties', 'Compare'])
-    for (const label of ['Portfolio', 'Market Research', 'Reports', 'Settings']) {
+    expect(live.map((a) => a.text())).toEqual(['Home', 'Evaluate Property', 'My Properties', 'Compare', 'Settings'])
+    for (const label of ['Portfolio', 'Market Research', 'Reports']) {
       const item = wrapper.findAll('[aria-disabled="true"]').find((el) => el.text().startsWith(label))!
       expect(item.element.tagName).not.toBe('A')
       expect(item.attributes('href')).toBeUndefined()

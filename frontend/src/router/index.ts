@@ -4,7 +4,7 @@ import { isStep } from '@/steps'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    section?: 'home' | 'evaluate' | 'properties'
+    section?: 'home' | 'evaluate' | 'properties' | 'settings'
     title?: string
   }
 }
@@ -50,6 +50,7 @@ const router = createRouter({
       component: () => import('@/views/EvaluationStepView.vue'),
       meta: { section: 'properties', title: 'Evaluation' },
     },
+    { path: '/settings', name: 'settings', component: () => import('@/views/SettingsView.vue'), meta: { section: 'settings', title: 'Settings' } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue'), meta: { title: 'Not found' } },
   ],
 })

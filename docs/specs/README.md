@@ -13,6 +13,8 @@
 - [Rental investment decisions](product-north-star-spec.md): approved by the
   owner 2026-12-24; Phase 1 implemented, acceptance e2e run pending; Phases 2-5
   detailed criteria still need review.
+- [Phase 5 Provider settings and lookup preview](phase-5-provider-settings-spec.md): approved
+  2026-12-24 (subproject 5a, REQ-511 to REQ-520); implemented, pending acceptance.
 - [Phase 5 Property CSV import](phase-5-property-csv-import-spec.md): approved
   2026-12-24 (subproject 5c, REQ-501 to REQ-507); implemented, pending acceptance.
 - [Phase 4 Portfolio and lead management](2026-12-20-phase-4-portfolio-lead-management-spec.md):
