@@ -1,11 +1,16 @@
 """Pipeline status on evaluations (Phase 4 A1, REQ-404 to REQ-410)."""
+import json
 import uuid
 
 import pytest
 from sqlmodel import Session, select
 
-from app.models.db.activity_event import ActivityEvent
+from sqlalchemy import insert, update
+
+from app.models.db.activity_event import ActivityEvent, ActivityEventType
 from app.models.db.deal import Deal, DealStatus
+from app.repositories.deal_repo import IdempotencyConflictError, deal_repo
+from app.routers.v1.imports import get_imports_dir
 from tests.test_evaluation_decisions_api import (  # noqa: F401
     URL, _create, _decide, _filled, _put, _save, _user, h_fixture,
 )
@@ -39,12 +44,12 @@ def test_every_transition(client, h, old, new):
     assert len(_events(client, h, eid)) == n + (0 if old == new else 1)
 
 
-def test_event_records_old_and_new_and_op_id(client, h):
+def test_event_records_old_and_new_and_source_op_id(client, h):
     eid = _create(client, h)["id"]
     op = str(uuid.uuid4())
     _set(client, h, eid, "closed", op)
     ev = _events(client, h, eid)
-    assert [(e["id"], e["old_status"], e["new_status"]) for e in ev] == [(op, "analysis", "closed")]
+    assert [(e["source_record_id"], e["old_status"], e["new_status"]) for e in ev] == [(op, "analysis", "closed")]
 
 
 def test_replay_same_op_writes_one_event(client, h):
@@ -162,3 +167,148 @@ def test_non_evaluation_deal_absent_from_list_and_counts(client, h):
     d = _list(client, h)
     assert d["items"] == [] and d["counts"]["total"] == 0
     assert sum(d["counts"]["by_status"].values()) == 0
+
+
+# --- race handling (repo level) -------------------------------------------------------------
+
+def _events_of(engine, eid):
+    with Session(engine) as s:
+        return s.exec(select(ActivityEvent).where(ActivityEvent.deal_id == eid)).all()
+
+
+def _owner(engine, eid):
+    with Session(engine) as s:
+        return s.get(Deal, eid).user_id
+
+
+@pytest.mark.parametrize("target, expect_old", [("closed", None), ("rejected", "closed")])
+def test_lost_update_race_rereads_fresh_status(client, h, engine, monkeypatch, target, expect_old):
+    eid = _create(client, h)["id"]
+    owner = _owner(engine, eid)
+    real = deal_repo._utc_now
+    fired = []
+
+    def racing_now():  # runs between the status read and the UPDATE
+        if not fired:
+            fired.append(1)
+            db.execute(update(Deal).where(Deal.id == eid).values(status=DealStatus.closed))
+        return real()
+
+    with Session(engine) as db:
+        monkeypatch.setattr(deal_repo, "_utc_now", racing_now)
+        out = deal_repo.set_status_with_activity(
+            db, deal_id=eid, user_id=owner, new_status=DealStatus(target), operation_id=str(uuid.uuid4()),
+        )
+        db.commit()
+        assert out.status == DealStatus(target)
+    events = _events_of(engine, eid)
+    if expect_old is None:
+        assert events == []  # fresh status already equals the target: no event, no stale old_status
+    else:
+        assert [(e.old_status, e.new_status) for e in events] == [("closed", "rejected")]
+
+
+@pytest.mark.parametrize("competing, ok", [("closed", True), ("rejected", False)])
+def test_integrity_race_on_event_id(client, h, engine, monkeypatch, competing, ok):
+    eid = _create(client, h)["id"]
+    owner = _owner(engine, eid)
+    op = str(uuid.uuid4())
+    event_id = str(uuid.uuid5(deal_repo._activity_namespace, f"status:{eid}:{op}"))
+    with Session(engine) as db:  # the competing request already committed its event
+        db.execute(insert(ActivityEvent.__table__).values(
+            id=event_id, deal_id=eid, created_at=deal_repo._utc_now(), event_type=ActivityEventType.status_changed.value,
+            source_record_id=op, old_status="analysis", new_status=competing,
+        ))
+        db.commit()
+    with Session(engine) as db:
+        real_get, misses = db.get, []
+
+        def blind_get(model, ident, **kw):  # the first existence check misses the in-flight winner
+            if model is ActivityEvent and not misses:
+                misses.append(1)
+                return None
+            return real_get(model, ident, **kw)
+
+        monkeypatch.setattr(db, "get", blind_get)
+        call = lambda: deal_repo.set_status_with_activity(  # noqa: E731
+            db, deal_id=eid, user_id=owner, new_status=DealStatus.closed, operation_id=op,
+        )
+        if ok:
+            assert call().id == eid
+        else:
+            with pytest.raises(IdempotencyConflictError):
+                call()
+
+
+def test_same_operation_id_across_deals_and_users(client, h):
+    op = str(uuid.uuid4())
+    a, b = _create(client, h)["id"], _create(client, h)["id"]
+    assert _set(client, h, a, "closed", op).status_code == 200
+    assert _set(client, h, b, "rejected", op).status_code == 200
+    other = _user(client)
+    c = _create(client, other)["id"]
+    assert _set(client, other, c, "under_contract", op).status_code == 200
+    assert len(_events(client, h, a)) == len(_events(client, h, b)) == len(_events(client, other, c)) == 1
+
+
+# --- import (REQ-410), snapshots, deleted rows, archived counts -----------------------------
+
+def _crm(address, status="Closed"):
+    return {"id": uuid.uuid4().hex, "status": status, "property_details": {"address": address, "state": "Texas"},
+            "acquisition_details": {"purchase_price": 200000}, "verdict_inputs": {"monthly_rent": 2000}}
+
+
+def _import(client, h, imports, records):
+    client.app.dependency_overrides[get_imports_dir] = lambda: str(imports / "imports")
+    return client.post("/api/v1/imports/crm-deals", headers=h,
+                       files={"file": ("d.json", json.dumps(records).encode(), "application/json")})
+
+
+def test_import_lands_as_analysis_and_reimport_keeps_status(client, h, tmp_path):
+    rec = _crm("9 Import St", "Closed")
+    first = _import(client, h, tmp_path, [rec]).json()["data"]["imported"][0]["id"]
+    assert _list(client, h)["items"][0]["status"] == "analysis"
+    assert _set(client, h, first, "under_contract").status_code == 200
+    again = _import(client, h, tmp_path, [rec]).json()["data"]
+    assert not again["imported"] and again["skipped"]
+    assert _list(client, h)["items"][0]["status"] == "under_contract"
+
+
+def test_plain_deals_post_record_absent_from_pipeline(client, h):
+    client.post("/api/v1/deals", headers=h, json={"address": "p", "asset_type": None, "deal_data": {"a": 1}})
+    d = _list(client, h)
+    assert d["items"] == [] and sum(d["counts"]["by_status"].values()) == 0
+
+
+def test_status_change_adds_no_analysis_or_decision_events_and_snapshot_not_outdated(client, h):
+    eid, rev = _filled(client, h)
+    snap = _save(client, h, eid, rev).json()["data"]
+    _decide(client, h, eid, rev, "investigate_further")
+    kinds = lambda: sorted(  # noqa: E731
+        e["event_type"] for e in client.get(f"{URL}/{eid}/activity", headers=h).json()["data"]["items"])
+    before = kinds()
+    _set(client, h, eid, "closed")
+    assert sorted(set(kinds()) - set(before)) == ["status_changed"] and len(kinds()) == len(before) + 1
+    assert [k for k in kinds() if k != "status_changed"] == before
+    assert client.get(f"{URL}/{eid}/analyses/{snap['id']}", headers=h).json()["data"]["outdated"] is False
+
+
+def test_deleted_row_excluded_from_list_and_counts(client, h, engine):
+    a, b = _create(client, h)["id"], _create(client, h)["id"]
+    with Session(engine) as s:  # list_by_user_id excludes soft-deleted deals by design
+        s.get(Deal, b).status = DealStatus.deleted
+        s.commit()
+    d = _list(client, h)
+    assert [i["id"] for i in d["items"]] == [a]
+    assert sum(d["counts"]["by_status"].values()) == d["counts"]["total"] == 1
+
+
+def test_archived_set_counts_by_status(client, h):
+    a, b = _create(client, h)["id"], _create(client, h)["id"]
+    _set(client, h, a, "closed")
+    client.post(f"{URL}/{a}/archive", headers=h)
+    client.post(f"{URL}/{b}/archive", headers=h)
+    d = _list(client, h, True)
+    assert d["counts"]["by_status"] == {"analysis": 1, "under_contract": 0, "closed": 1, "rejected": 0}
+    assert d["counts"]["total"] == 2
+    assert _list(client, h)["counts"]["total"] == 0
