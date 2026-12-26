@@ -69,4 +69,12 @@ async def import_property_csv(
     for d in deal_repo.list_by_user_id(db, user_id=owner_id, limit=10000):
         if _meta(d) is not None and d.address:
             existing.setdefault(svc.normalize_address(d.address), d.id)
-    return _envelope(csv_svc.import_csv_rows(parsed, existing, lambda p: _create_deal(db, owner_id, p)))
+
+    def create(profile):
+        try:
+            return _create_deal(db, owner_id, profile)
+        except Exception:
+            db.rollback()  # a half-staged row must not be committed by the next row's create
+            raise
+
+    return _envelope(csv_svc.import_csv_rows(parsed, existing, create))

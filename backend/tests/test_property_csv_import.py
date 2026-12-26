@@ -224,3 +224,25 @@ def test_crm_route_unchanged(client, h, imports):
     d = r.json()["data"]
     assert d["imported"][0]["index"] == 0 and "ignored_columns" not in d
     assert list(imports.iterdir())[0].name.startswith("crm-import-")
+
+
+def test_mid_create_failure_leaves_no_partial_row_and_others_import(client, h, imports, monkeypatch):
+    from app.repositories.base import BaseRepository
+    real, calls = BaseRepository.create, []
+
+    def flaky(self, db, *, obj):
+        calls.append(obj.address)
+        if len(calls) == 2:  # row 2: staged in the session, then the create fails before commit
+            db.add(obj)
+            raise RuntimeError("boom SECRETCELL")
+        return real(self, db, obj=obj)
+
+    monkeypatch.setattr(BaseRepository, "create", flaky)
+    r = _post(client, h, "address\n1 A St\n2 B St\n3 C St\n")
+    d = r.json()["data"]
+    assert r.status_code == 200, r.text
+    assert [i["index"] for i in d["imported"]] == [1, 3]
+    assert d["failed"] == [{"index": 2, "error": "row could not be imported"}]
+    assert "SECRETCELL" not in r.text and "B St" not in str(d["failed"])
+    names = [e["address"] for e in client.get(EVAL, headers=h).json()["data"]["items"]]
+    assert sorted(names) == ["1 A St", "3 C St"]
