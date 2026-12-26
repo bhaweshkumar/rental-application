@@ -368,6 +368,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/lead-notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lead Notifications
+         * @description Unread active lead count (REQ-541); never returns contact data.
+         */
+        get: operations["lead_notifications_api_v1_evaluations_lead_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/lead-notifications/seen-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lead Notifications Seen All
+         * @description Mark every unread active lead seen (REQ-543); one failure does not stop the rest.
+         */
+        post: operations["lead_notifications_seen_all_api_v1_evaluations_lead_notifications_seen_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/{evaluation_id}": {
         parameters: {
             query?: never;
@@ -542,6 +582,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/{evaluation_id}/lead/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Lead Seen
+         * @description Stamp lead.seen_at once (REQ-542). No revision, status, snapshot or activity change.
+         */
+        post: operations["mark_lead_seen_api_v1_evaluations__evaluation_id__lead_seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/{evaluation_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set Evaluation Status
+         * @description Pipeline status change (A1). Never bumps revision; one status_changed event per real change.
+         */
+        patch: operations["set_evaluation_status_api_v1_evaluations__evaluation_id__status_patch"];
+        trace?: never;
+    };
     "/api/v1/evaluations/{evaluation_id}/unarchive": {
         parameters: {
             query?: never;
@@ -570,6 +650,161 @@ export interface paths {
         put?: never;
         /** Import Crm Deals */
         post: operations["import_crm_deals_api_v1_imports_crm_deals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/property-csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Property Csv */
+        post: operations["import_property_csv_api_v1_imports_property_csv_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/rentcast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get State */
+        get: operations["get_state_api_v1_providers_rentcast_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/rentcast/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Consent */
+        put: operations["put_consent_api_v1_providers_rentcast_consent_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/rentcast/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Key */
+        put: operations["put_key_api_v1_providers_rentcast_key_put"];
+        post?: never;
+        /** Delete Key */
+        delete: operations["delete_key_api_v1_providers_rentcast_key_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/rentcast/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lookup */
+        post: operations["lookup_api_v1_providers_rentcast_lookup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/rentcast/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Connection */
+        post: operations["test_connection_api_v1_providers_rentcast_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/lead-intake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get State */
+        get: operations["get_state_api_v1_webhooks_lead_intake_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/lead-intake/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Secret */
+        post: operations["generate_secret_api_v1_webhooks_lead_intake_secret_post"];
+        /** Delete Secret */
+        delete: operations["delete_secret_api_v1_webhooks_lead_intake_secret_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receive Lead */
+        post: operations["receive_lead_api_v1_webhooks_leads_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -649,6 +884,14 @@ export interface components {
              */
             file: string;
         };
+        /** Body_import_property_csv_api_v1_imports_property_csv_post */
+        Body_import_property_csv_api_v1_imports_property_csv_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** Body_login_api_v1_auth_login_post */
         Body_login_api_v1_auth_login_post: {
             /** Client Id */
@@ -714,6 +957,11 @@ export interface components {
              * @enum {string}
              */
             status: "ranked" | "unknown";
+        };
+        /** ConsentBody */
+        ConsentBody: {
+            /** Allowed */
+            allowed: boolean;
         };
         /**
          * CriteriaInputs
@@ -844,16 +1092,6 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** EvaluationStatusUpdate */
-        EvaluationStatusUpdate: {
-            /** Operation Id */
-            operation_id: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "analysis" | "under_contract" | "closed" | "rejected";
-        };
         /**
          * EvaluationInputs
          * @description Partial update; omitted fields are left unchanged. purchase_price and
@@ -868,12 +1106,23 @@ export interface components {
             profit_first?: components["schemas"]["ProfitFirstTaps"] | null;
             projection?: components["schemas"]["ProjectionInputs"] | null;
             property?: components["schemas"]["PropertyInputs"] | null;
+            provider_sources?: components["schemas"]["ProviderSourcesInputs"] | null;
             /** Purchase Price */
             purchase_price?: number | null;
             refinance?: components["schemas"]["RefinanceInputs"] | null;
             /** Rent Ready Repairs */
             rent_ready_repairs?: number | null;
             value_add?: components["schemas"]["ValueAddInputs"] | null;
+        };
+        /** EvaluationStatusUpdate */
+        EvaluationStatusUpdate: {
+            /** Operation Id */
+            operation_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "analysis" | "under_contract" | "closed" | "rejected";
         };
         /** EvaluationUpdate */
         EvaluationUpdate: {
@@ -937,6 +1186,16 @@ export interface components {
             /** Vacancy Pct */
             vacancy_pct?: number | null;
         };
+        /** KeyBody */
+        KeyBody: {
+            /** Api Key */
+            api_key: string;
+        };
+        /** LookupBody */
+        LookupBody: {
+            /** Address */
+            address: string;
+        };
         /**
          * ProfitFirstTaps
          * @description Profit First TAPs (integers 0 to 100). Stored as typed; a sum off 100 is reported, never corrected.
@@ -983,6 +1242,18 @@ export interface components {
             unit_count?: number | null;
             /** Year Built */
             year_built?: number | null;
+        };
+        /**
+         * ProviderSourcesInputs
+         * @description Per-field provenance; explicit null removes an entry.
+         */
+        ProviderSourcesInputs: {
+            annual_property_taxes?: components["schemas"]["_MoneySource"] | null;
+            arv?: components["schemas"]["_MoneySource"] | null;
+            asset_type?: components["schemas"]["_StrSource"] | null;
+            monthly_rent?: components["schemas"]["_MoneySource"] | null;
+            sq_ft?: components["schemas"]["_IntSource"] | null;
+            year_built?: components["schemas"]["_IntSource"] | null;
         };
         /**
          * RefinanceInputs
@@ -1133,6 +1404,63 @@ export interface components {
             rehab_level?: ("None" | "Light" | "Medium" | "Heavy") | null;
             /** Rehab Rate Per Sqft */
             rehab_rate_per_sqft?: number | null;
+        };
+        /** _IntSource */
+        _IntSource: {
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "RentCast";
+            /** Range High */
+            range_high?: number | null;
+            /** Range Low */
+            range_low?: number | null;
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+            /** Value */
+            value: number;
+        };
+        /** _MoneySource */
+        _MoneySource: {
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "RentCast";
+            /** Range High */
+            range_high?: number | null;
+            /** Range Low */
+            range_low?: number | null;
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+            /** Value */
+            value: number;
+        };
+        /** _StrSource */
+        _StrSource: {
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "RentCast";
+            /** Range High */
+            range_high?: number | null;
+            /** Range Low */
+            range_low?: number | null;
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+            /** Value */
+            value: string;
         };
     };
     responses: never;
@@ -1932,6 +2260,50 @@ export interface operations {
             };
         };
     };
+    lead_notifications_api_v1_evaluations_lead_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    lead_notifications_seen_all_api_v1_evaluations_lead_notifications_seen_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     get_evaluation_api_v1_evaluations__evaluation_id__get: {
         parameters: {
             query?: never;
@@ -2315,6 +2687,76 @@ export interface operations {
             };
         };
     };
+    mark_lead_seen_api_v1_evaluations__evaluation_id__lead_seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_evaluation_status_api_v1_evaluations__evaluation_id__status_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluationStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     unarchive_evaluation_api_v1_evaluations__evaluation_id__unarchive_post: {
         parameters: {
             query?: never;
@@ -2379,6 +2821,298 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_property_csv_api_v1_imports_property_csv_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_property_csv_api_v1_imports_property_csv_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_state_api_v1_providers_rentcast_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    put_consent_api_v1_providers_rentcast_consent_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_key_api_v1_providers_rentcast_key_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_key_api_v1_providers_rentcast_key_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    lookup_api_v1_providers_rentcast_lookup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_connection_api_v1_providers_rentcast_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_state_api_v1_webhooks_lead_intake_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    generate_secret_api_v1_webhooks_lead_intake_secret_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    delete_secret_api_v1_webhooks_lead_intake_secret_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    receive_lead_api_v1_webhooks_leads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
