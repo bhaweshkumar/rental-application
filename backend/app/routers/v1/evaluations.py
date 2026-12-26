@@ -16,6 +16,7 @@ from app.models.schemas.decisions import DecisionRequest, SaveAnalysisRequest
 from app.models.schemas.evaluations import CompareResponse, EvaluationCreate, EvaluationStatusUpdate, EvaluationUpdate
 from app.models.schemas.envelope import ResponseEnvelope
 from app.repositories.deal_repo import (
+    LeadArchivedError,
     IdempotencyConflictError,
     RevisionConflictError,
     SnapshotLimitError,
@@ -57,6 +58,15 @@ def _load(db: Session, deal_id: str, owner_id: str) -> tuple[Deal, dict]:
 
 
 PIPELINE_STATUSES = ("analysis", "under_contract", "closed", "rejected")
+
+
+def _lead(deal: Deal) -> dict:
+    return ((deal.deal_data or {}).get("other_details") or {}).get("lead") or {}
+
+
+def _lead_unread(deal: Deal) -> bool:
+    lead = _lead(deal)
+    return bool(lead) and not lead.get("seen_at")
 
 
 def _pipeline_status(deal: Deal) -> str:
@@ -140,13 +150,17 @@ def list_evaluations(
             "revision": d.revision,
             "archived": bool(d.archived),
             "status": _pipeline_status(d),
-            "lead_received_at": (((d.deal_data or {}).get("other_details") or {}).get("lead") or {}).get("received_at"),
+            "lead_received_at": _lead(d).get("received_at"),
+            "lead_unread": _lead_unread(d),
         })
     incomplete = sum(1 for i in items if not i["complete"])
     by_status = {s: sum(1 for i in items if i["status"] == s) for s in PIPELINE_STATUSES}
     return _envelope({
         "items": items,
-        "counts": {"total": len(items), "incomplete": incomplete, "by_status": by_status},
+        "counts": {
+            "total": len(items), "incomplete": incomplete, "by_status": by_status,
+            "unread_leads": sum(1 for i in items if i["lead_unread"]),
+        },
     })
 
 
@@ -200,6 +214,41 @@ def compare_evaluations(
     return _envelope(CompareResponse(
         metric=metric, direction=METRIC_DIRECTIONS[metric], rows=ranked, excluded=excluded,
     ).model_dump())
+
+
+def _unread_leads(db: Session, owner_id: str) -> list[Deal]:
+    # shortcut: scans up to 10000 rows per call (same cap as the list); add a counter if lists grow.
+    return [
+        d for d in deal_repo.list_by_user_id(db, user_id=owner_id, limit=10000)
+        if not d.archived and _meta(d) is not None and _lead_unread(d)
+    ]
+
+
+@router.get("/lead-notifications")
+def lead_notifications(
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    """Unread active lead count (REQ-541); never returns contact data."""
+    owner_id = _deal_owner_id(db, current_user, create=False)
+    return _envelope({"unread": len(_unread_leads(db, owner_id)) if owner_id else 0})
+
+
+@router.post("/lead-notifications/seen-all")
+def lead_notifications_seen_all(
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    """Mark every unread active lead seen (REQ-543); one failure does not stop the rest."""
+    owner_id = _deal_owner_id(db, current_user, create=False)
+    marked = 0
+    for deal in _unread_leads(db, owner_id) if owner_id else []:
+        try:
+            deal_repo.set_lead_seen(db, deal_id=deal.id, user_id=owner_id)
+            marked += 1
+        except Exception:  # noqa: BLE001 - per-item isolation; no contact data is logged
+            db.rollback()
+    return _envelope({"marked": marked})
 
 
 @router.get("/{evaluation_id}")
@@ -263,6 +312,27 @@ def set_evaluation_status(
         db.rollback()
         raise _not_found()
     return _envelope(_detail(updated))
+
+
+@router.post("/{evaluation_id}/lead/seen")
+def mark_lead_seen(
+    evaluation_id: str,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    """Stamp lead.seen_at once (REQ-542). No revision, status, snapshot or activity change."""
+    owner_id = _deal_owner_id(db, current_user, create=False)
+    _load(db, evaluation_id, owner_id)
+    try:
+        seen_at = deal_repo.set_lead_seen(db, deal_id=evaluation_id, user_id=owner_id)
+    except LeadArchivedError:
+        raise _archived_error()
+    except ValueError as exc:
+        db.rollback()
+        if str(exc) == "Not a lead":
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail={"code": "NOT_A_LEAD"})
+        raise _not_found()
+    return _envelope({"seen_at": seen_at})
 
 
 def _archived_error() -> HTTPException:

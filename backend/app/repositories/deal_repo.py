@@ -1,4 +1,5 @@
 """DealRepository — owner-scoped deal and history data access."""
+import copy
 import uuid
 from datetime import datetime, timezone
 from typing import Optional, Sequence
@@ -12,6 +13,10 @@ from app.models.db.analysis_snapshot import AnalysisSnapshot
 from app.models.db.deal import Deal, DealStatus
 from app.models.db.deal_verdict import DealVerdict
 from .base import BaseRepository
+
+
+class LeadArchivedError(Exception):
+    """Marking an archived lead seen is rejected."""
 
 
 class RevisionConflictError(Exception):
@@ -600,6 +605,48 @@ class DealRepository(BaseRepository[Deal]):
                 raise ValueError("Deal not found")
             return updated
         raise RuntimeError("Status update lost repeated races")
+
+    def set_lead_seen(self, db: Session, *, deal_id: str, user_id: str) -> str:
+        """Stamp other_details.lead.seen_at once (Phase 5e REQ-542); returns the stored seen_at.
+
+        Never touches revision or updated_at (the list sorts by it). The UPDATE is guarded by
+        revision, updated_at and archived, so a concurrent edit, status change or archive forces a
+        re-read and retry instead of being overwritten. Raises ValueError (not found / no lead) or
+        LeadArchivedError.
+        """
+        for _ in range(3):
+            with db.begin_nested():
+                deal = db.exec(
+                    select(Deal).where(
+                        Deal.id == deal_id, Deal.user_id == user_id, Deal.status != DealStatus.deleted,
+                    ).execution_options(populate_existing=True)
+                ).first()
+                if deal is None:
+                    raise ValueError("Deal not found")
+                data = copy.deepcopy(deal.deal_data or {})
+                lead = (data.get("other_details") or {}).get("lead")
+                if not lead:
+                    raise ValueError("Not a lead")
+                if deal.archived:
+                    raise LeadArchivedError(deal_id)
+                if lead.get("seen_at"):
+                    return lead["seen_at"]
+                lead["seen_at"] = self._utc_now().isoformat().replace("+00:00", "Z")
+                result = db.execute(
+                    update(Deal)
+                    .where(
+                        Deal.id == deal_id, Deal.user_id == user_id, Deal.archived == False,  # noqa: E712
+                        Deal.revision == deal.revision, Deal.updated_at == deal.updated_at,
+                    )
+                    .values(deal_data=data, updated_at=deal.updated_at)
+                    .execution_options(synchronize_session=False)
+                )
+                if result.rowcount != 1:
+                    continue  # lost a race: roll back the savepoint and re-read
+            db.commit()
+            db.expire_all()
+            return lead["seen_at"]
+        raise RuntimeError("Lead seen update lost repeated races")
 
     def list_activity_events(
         self,
