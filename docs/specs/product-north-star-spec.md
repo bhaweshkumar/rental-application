@@ -16,7 +16,7 @@ support that outcome. Estimates are decision support, not guarantees or legal,
 tax, or investment advice.
 
 The governing product direction and metric are in
-[NORTH_STAR.md](../../NORTH_STAR.md).
+[north-star.md](../product/north-star.md).
 
 ## 2. Scope and delivery
 

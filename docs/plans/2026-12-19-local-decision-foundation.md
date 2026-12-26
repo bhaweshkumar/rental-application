@@ -14,7 +14,7 @@ credential; hosted mode must not accept it.
 **Tech stack:** Python, Streamlit, FastAPI, SQLModel, SQLite, Alembic, pytest.
 
 **Source:** [Approved product specification](../specs/product-north-star-spec.md)
-and [North Star](../../NORTH_STAR.md). This plan does not authorize implementation
+and [North Star](../product/north-star.md). This plan does not authorize implementation
 until the user chooses to proceed.
 
 ## Design contracts
