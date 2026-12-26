@@ -146,3 +146,22 @@ def test_create_exception_midbatch_does_not_poison_session(client, h, imports, m
     assert [i["index"] for i in d["imported"]] == [0, 2]
     assert [f["index"] for f in d["failed"]] == [1]
     assert _evals(client, h) == 2
+
+
+def test_mid_create_failure_leaves_no_partial_row_and_others_import(client, h, imports, monkeypatch):
+    from app.repositories.base import BaseRepository
+    real, calls = BaseRepository.create, []
+
+    def flaky(self, db, *, obj):
+        calls.append(obj.address)
+        if len(calls) == 2:  # row 2: staged in the session, then the create fails before commit
+            db.add(obj)
+            raise RuntimeError("boom")
+        return real(self, db, obj=obj)
+
+    monkeypatch.setattr(BaseRepository, "create", flaky)
+    r = _post(client, h, _body([_deal("1 A St"), _deal("2 B St"), _deal("3 C St")]))
+    d = r.json()["data"]
+    assert [i["index"] for i in d["imported"]] == [0, 2] and [f["index"] for f in d["failed"]] == [1]
+    names = [e["address"] for e in client.get(EVAL, headers=h).json()["data"]["items"]]
+    assert sorted(names) == ["1 A St", "3 C St"]

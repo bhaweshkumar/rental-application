@@ -21,6 +21,17 @@ def get_imports_dir() -> str:
     return get_settings().imports_dir
 
 
+def _row_creator(db: Session, owner_id: str):
+    def create(profile):
+        try:
+            return _create_deal(db, owner_id, profile)
+        except Exception:
+            db.rollback()  # a half-staged row must not be committed by the next row's create
+            raise
+
+    return create
+
+
 @router.post("/crm-deals")
 async def import_crm_deals(
     file: UploadFile,
@@ -45,7 +56,7 @@ async def import_crm_deals(
     for d in deal_repo.list_by_user_id(db, user_id=owner_id, limit=10000):
         if _meta(d) is not None and d.address:
             existing.setdefault(svc.normalize_address(d.address), d.id)
-    return _envelope(svc.import_records(records, existing, lambda p: _create_deal(db, owner_id, p)))
+    return _envelope(svc.import_records(records, existing, _row_creator(db, owner_id)))
 
 
 @router.post("/property-csv")
@@ -69,12 +80,4 @@ async def import_property_csv(
     for d in deal_repo.list_by_user_id(db, user_id=owner_id, limit=10000):
         if _meta(d) is not None and d.address:
             existing.setdefault(svc.normalize_address(d.address), d.id)
-
-    def create(profile):
-        try:
-            return _create_deal(db, owner_id, profile)
-        except Exception:
-            db.rollback()  # a half-staged row must not be committed by the next row's create
-            raise
-
-    return _envelope(csv_svc.import_csv_rows(parsed, existing, create))
+    return _envelope(csv_svc.import_csv_rows(parsed, existing, _row_creator(db, owner_id)))
