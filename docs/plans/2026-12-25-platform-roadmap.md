@@ -75,6 +75,55 @@ P3 e-sign; M26 depends on M01 (OAuth, scopes).
 | C13 | goals-and-build-spec.md section 4.1 / M25: Table A vs Table B outputs, "Table A outputs are unchanged" | Phase 1-5 acceptance e2e runs are still pending (docs/specs/README.md, docs/plans/README.md) | Should the platform work wait until current acceptance runs complete, so "unchanged" has a baseline? |
 | C14 | Package assumes multi-tenant `organization_id` on every row (I4) | Current schema has user ownership of deals (slice 1 ADR-3, ADR-4), no organization | Is organization ownership a prerequisite migration, and who owns the Alembic plan? |
 
+### Owner decisions (append-only; newest last)
+
+| Date | Item | Decision | Effect |
+| --- | --- | --- | --- |
+| 2026-12-25 | C3 | Local-first stays. The hosted platform is later, after the north-star hosting gate. | Tracks that need hosting (P1 Marketplace, P2 to P3 payments and portals, hosted OIDC, remote MCP) are parked. C11 is answered for now: no remote exposure of deal data. C6 is answered for now: local credential only. C14 and the hosting parts of C7 are deferred, not dropped. |
+| 2026-12-25 | C1 | No monorepo re-home. The platform adapts to the current layout (`rental_platform/`, `backend/`, `frontend/` at the root). | AGENTS.md, CI and alembic paths stay. New platform modules live inside the existing folders. Slice 1 ADR-2 stands. |
+| 2026-12-25 | C10 | All four strategy expansions are in scope for the local product: sensitivity and scenarios, Quick mode, Flip and Wholesale, short-term rental. | Flip, Wholesale and short-term rental go beyond the north star's "US residential long-term rental" scope. `docs/specs/product-north-star-spec.md` needs an amendment (scope and outcome metrics) before any of these gets a spec. Tasks 4 and 5 are unblocked on C10 but gated on that amendment. |
+| 2026-12-25 | C4 | Floats stay in the calculation services. Cents are used only at storage for new tables, converted at the persistence boundary. | Slice 1 ADR-5 stands for the engine. Existing outputs and tests do not change. New tables need an explicit float-to-cents rounding rule in their own spec. |
+| 2026-12-25 | C13 | Run the Phase 1 to 5 acceptance (e2e) suite first, before new platform work starts. | The owner runs it with servers stopped and a temp database. No platform implementation starts until it passes. Specs may be written meanwhile only if the owner says so. |
+| 2026-12-25 | C5 | New routes follow the current API: snake_case, `ResponseEnvelope`, `expected_revision`. | camelCase, `If-Match` and `X-Org-Id` are dropped for the local product. They return only if hosting is approved. |
+| 2026-12-25 | C7 | No dependency is pre-approved. Each scoped spec names what it needs, with alternatives. | Nuxt, MapLibre, Capacitor and the job queue belong to parked tracks. Charting and the MCP SDK are decided in their own specs. |
+| 2026-12-25 | C14 | No organization concept now. User ownership stays. | No migration. Alembic head stays `0001_initial_schema`. Revisit at the hosting gate. |
+| 2026-12-25 | C2 | The package is not approved as a whole. It stays a proposed reference. Each module gets its own scoped spec with REQ IDs, then a plan. | SDD gate stays meaningful. The "proposed, not yet reconciled" banner stays until a module's spec supersedes its section. |
+| 2026-12-25 | C9 | Current routes stay. New screens get routes beside them in the existing scheme. | No redirects. `/portal/**` and public routes are parked with hosting. |
+| 2026-12-25 | C8 | The calculation package keeps Python 3.9+. The backend stays on 3.13. | New code in `rental_platform/` avoids newer-only syntax. |
+| 2026-12-25 | C12 | The reference-repository claims are `[Assumption]` until each scoped spec re-verifies the ones it relies on. | No separate audit task. |
+| 2026-12-25 | C6, C11 | Answered through C3: local credential only, no remote exposure of deal data. | A local stdio MCP server stays possible; a remote OAuth server is parked. |
+
+All 14 conflicts are answered as of 2026-12-25. New questions raised: the north-star amendment for Flip, Wholesale and short-term rental (from C10); the acceptance run (from C13).
+| 2026-12-25 | C9 (supersedes the C9 row above), C15 | The platform features are additive. Nothing that exists today is removed or replaced. UI changes may add or change routes and sub-navigation. | New screens may use new routes and sub-navs, and existing routes may be reorganized. Open sub-question: whether old URLs redirect. Existing behavior, outputs and tests stay the baseline (see C13). |
+| 2026-12-25 | C16 | PDF export uses a print-optimized report view and the browser's Save as PDF. No server renderer. | No new dependency. A server renderer can be added later without changing the report view. |
+| 2026-12-25 | C17 | No scheduler. Refresh and reminder checks run when the app opens or on a button click. | Nothing runs while the app is closed. No new dependency. Features that assumed nightly jobs become on-demand. |
+| 2026-12-25 | C18 | Share links are parked. Sharing is by PDF (C16) or file export. | Returns with the hosting gate. |
+| 2026-12-25 | C19 | Multifamily is in scope, as its own later spec after Flip, Wholesale and short-term. | Same north-star amendment as C10 must cover it. |
+| 2026-12-25 | C20 | Quick mode prefills suggested defaults visibly, tagged Suggested and editable, and marks the verdict as based on assumptions. | Each default value needs its own requirement ID in the Quick mode spec. Defaults must not silently change existing outputs. |
+| 2026-12-25 | C21, C22, C23, C24 | Existing engine conventions win. Half-up rounding applies only where new cents storage converts. `sq_ft` stays. Verdicts stay `pass`, `investigate`, `fail`, and the package's new states are mapped onto them in each spec. New enum values are lower-case. | The scoped specs document each mapping. The verdict-state mapping must be checked against `verdict_service.py` before any spec relies on it. |
+| 2026-12-25 | C25, C26 | Estimated vs actual uses manually entered monthly actuals (unknown shown as Unknown, not zero). Decisions stay tied to the base case until the scenarios spec amends them. | A manual-actuals table needs its own spec and Alembic migration. |
+| 2026-12-25 | C27 | Verified by reading `frontend/package.json` and the backend. Installed: PrimeVue 4.5.5, `@primeuix/themes` 2.0.3, Pinia. Not installed: ECharts or any chart library, Nuxt, MapLibre. Snapshots carry `engine_version` (`evaluation_service.py`). | The package's claim that ECharts is already used is wrong for this repo. A chart library is a new dependency, decided in the sensitivity spec per C7. The engine-version banner is feasible. |
+
+### Additional features from the platform package (additive)
+
+Source: reviewer reports on `goals-and-build-spec.md` and `ux-routes-flows-spec.md`, not yet spot-checked against the specs. Each item needs its own scoped spec.
+
+- Financing options: PMI, points, interest-only, seller finance, hard money, HELOC.
+- `InvestmentCriteria` per strategy (cash-flow target, DSCR, minimum CoC and cap rate, flip profit and ROI).
+- Comps and ARV rules: median and percentile range, confidence, radius defaults, accept-ARV step.
+- Engine extras: CapEx reserve, 30-year horizon, "recalculate with latest engine".
+- Saved work: `CompareSet`, saved views, follow-up tasks on deals.
+- Import dry-run with row-level error reporting.
+- In-app notification inbox with snooze and de-duplication.
+- Estimated vs actual with manually entered actuals and an expense-group mapping.
+- `GET /evaluations/capabilities` driving "Coming soon" strategy cards.
+- UX: Start screen, Quick mode, KPI tiles per strategy, results dashboard, scenarios and sensitivity screens, pipeline board and table views, report and PDF, command palette and shortcuts, 8-second undo toast.
+- UX rules: unknown is not zero, suggest then confirm, show the math, autosave status, money and percent formats, WCAG 2.2 AA, responsive rules.
+
+### Conflicts raised by the package read (C15 to C27)
+
+All answered on 2026-12-25 (see the decisions table). Remaining open items before any spec: the north-star amendment for Flip, Wholesale, short-term and multifamily; the old-URL redirect question from C9; the e2e acceptance run (C13).
+
 ### Task 2: P0 Foundation (placeholder)
 
 - Needs its own scoped spec before any code. Gated on Task 1 answers C1, C3, C14.
