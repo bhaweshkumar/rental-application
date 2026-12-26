@@ -1,5 +1,7 @@
 # Institutional Underwriting Engine - Development Plan
 
+> Historical. Superseded by docs/plans/ and docs/specs/.
+
 ## 1. Guiding Principles
 
 This document outlines the development plan for the Passive Real Estate Underwriting Engine. All development will adhere to the following principles:
