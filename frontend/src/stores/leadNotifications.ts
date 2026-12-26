@@ -15,11 +15,14 @@ export const useLeadNotificationsStore = defineStore('leadNotifications', () => 
   let loaded = false
   let timer: ReturnType<typeof setInterval> | null = null
   let running = false
+  let seq = 0
 
   async function refresh() {
     if (stopped.value) return
+    const mine = ++seq
     try {
       const { unread: next } = await getLeadNotifications()
+      if (mine !== seq) return // a newer request superseded this one
       const gained = next - unread.value
       announcement.value = loaded && gained > 0 ? `${gained} new ${gained === 1 ? 'lead' : 'leads'}` : ''
       unread.value = next
@@ -50,6 +53,7 @@ export const useLeadNotificationsStore = defineStore('leadNotifications', () => 
   function start() {
     if (running) return
     running = true
+    stopped.value = false // a remount retries after an earlier 401/403
     document.addEventListener('visibilitychange', onVisibility)
     if (visible()) void refresh()
     schedule()
@@ -76,10 +80,10 @@ export const useLeadNotificationsStore = defineStore('leadNotifications', () => 
     }
   }
 
-  async function markAllSeen(): Promise<number> {
-    const { marked } = await markAllLeadsSeen()
+  async function markAllSeen(): Promise<{ marked: number; failed: number }> {
+    const { marked, failed } = await markAllLeadsSeen()
     await refresh()
-    return marked
+    return { marked, failed: failed ?? 0 }
   }
 
   return { unread, announcement, stopped, refresh, start, stop, markOpened, markAllSeen }

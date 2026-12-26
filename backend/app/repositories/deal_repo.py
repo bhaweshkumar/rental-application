@@ -636,6 +636,7 @@ class DealRepository(BaseRepository[Deal]):
                     update(Deal)
                     .where(
                         Deal.id == deal_id, Deal.user_id == user_id, Deal.archived == False,  # noqa: E712
+                        Deal.status != DealStatus.deleted,
                         Deal.revision == deal.revision, Deal.updated_at == deal.updated_at,
                     )
                     .values(deal_data=data, updated_at=deal.updated_at)
@@ -750,6 +751,16 @@ class DealRepository(BaseRepository[Deal]):
         # calculated by the database so two sessions cannot both win.
         with db.begin_nested():
             values = dict(updates)
+            if isinstance(values.get("deal_data"), dict):
+                # seen_at is stamped without a revision bump, so a stale edit must not drop it.
+                current = db.execute(
+                    select(Deal.deal_data).where(Deal.id == deal_id, Deal.user_id == user_id)
+                ).scalar_one_or_none()
+                seen = (((current or {}).get("other_details") or {}).get("lead") or {}).get("seen_at")
+                new_lead = (values["deal_data"].get("other_details") or {}).get("lead")
+                if seen and isinstance(new_lead, dict) and not new_lead.get("seen_at"):
+                    values["deal_data"] = copy.deepcopy(values["deal_data"])
+                    values["deal_data"]["other_details"]["lead"]["seen_at"] = seen
             # bump_revision False: a step-only or no-op PUT keeps the revision (ADR-3).
             values.update(
                 revision=Deal.revision + 1 if bump_revision else Deal.revision,

@@ -61,9 +61,12 @@ Rulings I made, open to correction:
   archived evaluation returns 409 `EVALUATION_ARCHIVED`. Another owner's id
   returns the usual 404. It does not change `revision`, status, snapshots or
   decisions. It uses the lost-update retry pattern of the status route
-  (up to 3 attempts), so a concurrent edit is never overwritten.
+  (up to 3 attempts), so a concurrent edit is never overwritten. After 3 lost
+  races it returns 409 `SEEN_CONFLICT` (the lead stays unread). The edit write also
+  preserves an existing `seen_at`, so a stale edit never drops it.
 - REQ-543 (seen, all): `POST /api/v1/evaluations/lead-notifications/seen-all`
-  sets `seen_at` on every unread active lead, returns `{marked: <int>}`, and is
+  sets `seen_at` on every unread active lead, returns `{marked: <int>, failed: <int>}`
+  (`failed` counts leads that could not be marked and stay unread; the UI reports them), and is
   idempotent. A failure on one evaluation does not stop the others.
 - REQ-544 (list): each list item gains `lead_unread: bool` (false when there is
   no lead). `counts` gains `unread_leads`. The list order is unchanged by

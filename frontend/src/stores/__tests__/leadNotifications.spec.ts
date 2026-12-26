@@ -111,7 +111,33 @@ describe('leadNotifications store', () => {
     vi.mocked(markAllLeadsSeen).mockResolvedValue({ marked: 3 })
     get.mockResolvedValue({ unread: 0 })
     const s = useLeadNotificationsStore()
-    expect(await s.markAllSeen()).toBe(3)
+    expect(await s.markAllSeen()).toEqual({ marked: 3, failed: 0 })
     expect(s.unread).toBe(0)
+  })
+
+  it('ignores a stale response that lands after a newer one', async () => {
+    let slow!: (v: { unread: number }) => void
+    get.mockReturnValueOnce(new Promise((r) => (slow = r))).mockResolvedValueOnce({ unread: 5 })
+    const s = useLeadNotificationsStore()
+    const first = s.refresh()
+    await s.refresh()
+    slow({ unread: 1 })
+    await first
+    expect(s.unread).toBe(5)
+    expect(s.announcement).toBe('')
+  })
+
+  it('start() after a 401 retries (stopped resets)', async () => {
+    get.mockRejectedValueOnce(new ApiError(401, 'A', 'a')).mockResolvedValue({ unread: 2 })
+    const s = useLeadNotificationsStore()
+    s.start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(s.stopped).toBe(true)
+    s.stop()
+    s.start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(s.stopped).toBe(false)
+    expect(s.unread).toBe(2)
+    s.stop()
   })
 })

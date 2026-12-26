@@ -25,6 +25,7 @@ async function duplicate(id: string) {
   busyId.value = id
   try {
     await store.duplicate(id)
+    void leads.refresh()
   } catch (e) {
     actionError.value = e instanceof ApiError ? e.message : 'Could not duplicate.'
   } finally {
@@ -49,6 +50,7 @@ async function changeStatus(item: EvaluationSummary, ev: Event) {
   busyId.value = item.id
   try {
     await store.setStatus(item.id, status)
+    void leads.refresh()
     // The PATCH succeeded; if the reload failed, the load-error message below is shown instead.
     if (store.error) return
     announcement.value = `${item.name} moved from ${statusLabel(statusOf(item))} to ${statusLabel(status)}.`
@@ -70,9 +72,13 @@ async function markAllSeen() {
   announcement.value = ''
   markingAll.value = true
   try {
-    const marked = await leads.markAllSeen()
+    const { marked, failed } = await leads.markAllSeen()
+    // Announce first: a failed reload shows its own load error and must not hide that marking worked.
+    announcement.value =
+      `${marked} ${marked === 1 ? 'lead' : 'leads'} marked seen.` +
+      (failed > 0 ? ` ${failed} could not be marked and stay new. Try again.` : '')
+    if (failed > 0) actionError.value = `${failed} ${failed === 1 ? 'lead' : 'leads'} could not be marked seen.`
     await store.load(store.archived)
-    announcement.value = `${marked} ${marked === 1 ? 'lead' : 'leads'} marked seen.`
   } catch (e) {
     actionError.value = e instanceof ApiError ? e.message : 'Could not mark leads seen.'
   } finally {
@@ -91,6 +97,7 @@ async function setArchived(id: string, name: string, value: boolean) {
   busyId.value = id
   try {
     await store.setArchived(id, value)
+    void leads.refresh()
     announcement.value = value ? `${name} archived.` : `${name} restored to your active evaluations.`
   } catch (e) {
     actionError.value = e instanceof ApiError ? e.message : `Could not ${value ? 'archive' : 'unarchive'}.`
@@ -147,7 +154,8 @@ async function setArchived(id: string, name: string, value: boolean) {
     <template v-else>
       <section v-for="sec in sections" :key="sec.status" :data-testid="`section-${sec.status}`">
         <h3>{{ statusLabel(sec.status) }} ({{ sec.items.length }})</h3>
-        <p v-if="sec.items.length === 0">No evaluations in {{ statusLabel(sec.status) }}.</p>
+        <p v-if="sec.items.length === 0 && newOnly">No new leads in {{ statusLabel(sec.status) }}.</p>
+        <p v-else-if="sec.items.length === 0">No evaluations in {{ statusLabel(sec.status) }}.</p>
         <ul v-else>
       <li v-for="item in sec.items" :key="item.id">
         <strong>{{ item.name }}</strong>

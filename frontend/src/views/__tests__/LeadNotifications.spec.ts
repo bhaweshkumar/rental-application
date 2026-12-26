@@ -14,9 +14,10 @@ vi.mock('@/api/client', async (orig) => ({
   getEvaluation: vi.fn<typeof import('@/api/client').getEvaluation>(),
   getLeadNotifications: vi.fn<typeof import('@/api/client').getLeadNotifications>(),
   markLeadSeen: vi.fn<typeof import('@/api/client').markLeadSeen>(),
+  archiveEvaluation: vi.fn<typeof import('@/api/client').archiveEvaluation>(),
   markAllLeadsSeen: vi.fn<typeof import('@/api/client').markAllLeadsSeen>(),
 }))
-import { getEvaluation, getLeadNotifications, listEvaluations, markAllLeadsSeen, markLeadSeen } from '@/api/client'
+import { getEvaluation, getLeadNotifications, listEvaluations, markAllLeadsSeen, markLeadSeen, archiveEvaluation } from '@/api/client'
 
 const row = (id: string, lead: 'new' | 'seen' | 'none'): EvaluationSummary => ({
   id, name: `N-${id}`, address: null, current_step: 'income', complete: false, updated_at: null, revision: 1, status: 'analysis',
@@ -76,7 +77,7 @@ describe('PropertiesView lead notifications', () => {
 
   it('Mark all seen shows busy, announces the result, reloads, and keeps focus', async () => {
     vi.mocked(listEvaluations).mockResolvedValueOnce(list(row('a', 'new'), row('c', 'new'))).mockResolvedValue(list(row('a', 'seen'), row('c', 'seen')))
-    let done!: (v: { marked: number }) => void
+    let done!: (v: { marked: number; failed?: number }) => void
     vi.mocked(markAllLeadsSeen).mockReturnValue(new Promise((r) => (done = r)))
     const w = await renderList()
     const btn = w.get('[data-testid="mark-all-seen"]')
@@ -84,7 +85,7 @@ describe('PropertiesView lead notifications', () => {
     await btn.trigger('click')
     expect(btn.attributes('aria-busy')).toBe('true')
     expect(btn.text()).toContain('Marking')
-    done({ marked: 2 })
+    done({ marked: 2, failed: 0 })
     await flushPromises()
     expect(w.get('[data-testid="archive-announcement"]').text()).toBe('2 leads marked seen.')
     expect(w.findAll('[data-testid="new-marker"]')).toHaveLength(0)
@@ -99,6 +100,36 @@ describe('PropertiesView lead notifications', () => {
     await w.get('[data-testid="mark-all-seen"]').trigger('click')
     await flushPromises()
     expect(w.get('[role="alert"]').text()).toContain('Boom')
+  })
+})
+
+describe('PropertiesView lead notifications, partial failure and empty state', () => {
+  it('reports failures honestly and keeps unread rows unread', async () => {
+    vi.mocked(listEvaluations).mockResolvedValue(list(row('a', 'new'), row('c', 'new')))
+    vi.mocked(markAllLeadsSeen).mockResolvedValue({ marked: 1, failed: 1 })
+    const w = await renderList()
+    await w.get('[data-testid="mark-all-seen"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="archive-announcement"]').text()).toContain('1 could not be marked and stay new')
+    expect(w.get('[role="alert"]').text()).toContain('1 lead could not be marked seen.')
+    expect(w.findAll('[data-testid="new-marker"]')).toHaveLength(2)
+  })
+
+  it('shows a no-new-leads message when the New filter matches nothing', async () => {
+    vi.mocked(listEvaluations).mockResolvedValue(list(row('b', 'seen')))
+    const w = await renderList()
+    await w.get('[data-testid="new-filter"]').trigger('click')
+    expect(w.get('[data-testid="section-analysis"]').text()).toContain('No new leads in Analysis.')
+  })
+
+  it('refreshes the badge count after an archive', async () => {
+    vi.mocked(listEvaluations).mockResolvedValue(list(row('a', 'new')))
+    vi.mocked(archiveEvaluation).mockResolvedValue({} as never)
+    const w = await renderList()
+    vi.mocked(getLeadNotifications).mockClear()
+    await w.get('[data-testid="archive-a"]').trigger('click')
+    await flushPromises()
+    expect(getLeadNotifications).toHaveBeenCalled()
   })
 })
 

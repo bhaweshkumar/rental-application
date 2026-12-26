@@ -124,8 +124,8 @@ def test_seen_all_idempotent_and_counts(client, lead):
     d = client.get(EVAL).json()["data"]
     assert d["counts"]["unread_leads"] == 1
     r = client.post(f"{NOTE}/seen-all")
-    assert r.status_code == 200 and r.json()["data"] == {"marked": 1}
-    assert client.post(f"{NOTE}/seen-all").json()["data"] == {"marked": 0}
+    assert r.status_code == 200 and r.json()["data"] == {"marked": 1, "failed": 0}
+    assert client.post(f"{NOTE}/seen-all").json()["data"] == {"marked": 0, "failed": 0}
     assert _unread(client) == 0 and client.get(EVAL).json()["data"]["counts"]["unread_leads"] == 0
     assert _row(client, b)["lead_unread"] is False
 
@@ -147,7 +147,7 @@ def test_seen_all_partial_failure(client, lead, monkeypatch):
         return real(db, deal_id=deal_id, user_id=user_id)
 
     monkeypatch.setattr(deal_repo, "set_lead_seen", flaky)
-    assert client.post(f"{NOTE}/seen-all").json()["data"] == {"marked": 1}
+    assert client.post(f"{NOTE}/seen-all").json()["data"] == {"marked": 1, "failed": 1}
     assert _row(client, a)["lead_unread"] is True and _row(client, b)["lead_unread"] is False
 
 
@@ -178,3 +178,35 @@ def test_requires_local_credential_and_origin(client, lead, monkeypatch):
     assert client.get(NOTE).status_code == 401
     assert client.post(f"{NOTE}/seen-all").status_code == 401
     assert client.post(f"{EVAL}/{eid}/lead/seen").status_code == 401
+
+
+def test_stale_edit_keeps_seen_at(client, lead, db):
+    """An edit that read before the seen stamp (same revision) must not drop seen_at."""
+    import copy
+    from app.repositories.deal_repo import deal_repo
+    eid = lead()
+    deal = db.get(Deal, eid)
+    stale, rev = copy.deepcopy(deal.deal_data), deal.revision
+    assert client.post(f"{EVAL}/{eid}/lead/seen").status_code == 200
+    stale["property_details"]["address"] = "9 Edited Way"
+    deal_repo.update_assessment_with_revision(db, deal_id=eid, user_id=deal.user_id, expected_revision=rev, updates={"deal_data": stale})
+    d = client.get(f"{EVAL}/{eid}").json()["data"]
+    assert d["inputs"]["lead"]["seen_at"] and _row(client, eid)["lead_unread"] is False
+
+
+def test_seen_conflict_is_409_not_500(client, lead, monkeypatch):
+    from app.repositories.deal_repo import deal_repo
+
+    def boom(*a, **k):
+        raise RuntimeError("lost")
+    monkeypatch.setattr(deal_repo, "set_lead_seen", boom)
+    r = client.post(f"{EVAL}/{lead()}/lead/seen")
+    assert r.status_code == 409 and r.json()["error"]["detail"][0]["code"] == "SEEN_CONFLICT"
+
+
+def test_seen_all_runtime_error_counts_failed(client, lead, monkeypatch):
+    from app.repositories.deal_repo import deal_repo
+    lead()
+    monkeypatch.setattr(deal_repo, "set_lead_seen", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("x")))
+    assert client.post(f"{NOTE}/seen-all").json()["data"] == {"marked": 0, "failed": 1}
+    assert _unread(client) == 1

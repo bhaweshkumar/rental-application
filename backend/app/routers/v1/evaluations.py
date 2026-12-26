@@ -241,14 +241,15 @@ def lead_notifications_seen_all(
 ) -> dict:
     """Mark every unread active lead seen (REQ-543); one failure does not stop the rest."""
     owner_id = _deal_owner_id(db, current_user, create=False)
-    marked = 0
+    marked = failed = 0
     for deal in _unread_leads(db, owner_id) if owner_id else []:
         try:
             deal_repo.set_lead_seen(db, deal_id=deal.id, user_id=owner_id)
             marked += 1
         except Exception:  # noqa: BLE001 - per-item isolation; no contact data is logged
             db.rollback()
-    return _envelope({"marked": marked})
+            failed += 1
+    return _envelope({"marked": marked, "failed": failed})
 
 
 @router.get("/{evaluation_id}")
@@ -327,6 +328,9 @@ def mark_lead_seen(
         seen_at = deal_repo.set_lead_seen(db, deal_id=evaluation_id, user_id=owner_id)
     except LeadArchivedError:
         raise _archived_error()
+    except RuntimeError:  # lost 3 races in a row; the lead stays unread
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "SEEN_CONFLICT"})
     except ValueError as exc:
         db.rollback()
         if str(exc) == "Not a lead":

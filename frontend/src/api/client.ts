@@ -105,7 +105,7 @@ export const listEvaluations = (archived = false) =>
 export const getLeadNotifications = () => request<{ unread: number }>('GET', '/evaluations/lead-notifications')
 export const markLeadSeen = (id: string) =>
   request<{ seen_at: string }>('POST', `/evaluations/${encodeURIComponent(id)}/lead/seen`)
-export const markAllLeadsSeen = () => request<{ marked: number }>('POST', '/evaluations/lead-notifications/seen-all')
+export const markAllLeadsSeen = () => request<{ marked: number; failed?: number }>('POST', '/evaluations/lead-notifications/seen-all')
 export const archiveEvaluation = (id: string) =>
   request<EvaluationDetail>('POST', `/evaluations/${encodeURIComponent(id)}/archive`)
 export const unarchiveEvaluation = (id: string) =>
