@@ -210,3 +210,30 @@ def test_seen_all_runtime_error_counts_failed(client, lead, monkeypatch):
     monkeypatch.setattr(deal_repo, "set_lead_seen", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("x")))
     assert client.post(f"{NOTE}/seen-all").json()["data"] == {"marked": 0, "failed": 1}
     assert _unread(client) == 1
+
+
+def test_seen_on_row_soft_deleted_mid_race_is_404_and_untouched(client, lead, engine, monkeypatch):
+    """Row is soft-deleted after the route's load but before the guarded UPDATE: no resurrect, no edit, 404."""
+    from app.models.db.deal import DealStatus
+    from app.repositories import deal_repo as mod
+    eid = lead()
+    real_update, calls, keep = mod.update, [], []
+
+    def racing(table):
+        calls.append(1)
+        if len(calls) == 1:
+            # StaticPool shares one connection, so write through its raw cursor: no commit/rollback
+            # that would invalidate the repo's savepoint; the repo's own commit persists it.
+            raw = engine.raw_connection()  # keep referenced: releasing it to the pool would roll back
+            keep.append(raw)
+            raw.driver_connection.execute(
+                f"UPDATE {Deal.__tablename__} SET status = ? WHERE id = ?", (DealStatus.deleted.value, eid))
+        return real_update(table)
+
+    monkeypatch.setattr(mod, "update", racing)
+    r = client.post(f"{EVAL}/{eid}/lead/seen")
+    assert r.status_code == 404 and r.json()["detail"] == "Evaluation not found"
+    with Session(engine) as s:
+        deal = s.get(Deal, eid)
+        assert deal.status == DealStatus.deleted
+        assert "seen_at" not in deal.deal_data["other_details"]["lead"]
