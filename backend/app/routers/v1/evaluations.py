@@ -151,7 +151,7 @@ def list_evaluations(
             "archived": bool(d.archived),
             "status": _pipeline_status(d),
             "lead_received_at": _lead(d).get("received_at"),
-            "lead_unread": _lead_unread(d),
+            "lead_unread": not d.archived and _lead_unread(d),
         })
     incomplete = sum(1 for i in items if not i["complete"])
     by_status = {s: sum(1 for i in items if i["status"] == s) for s in PIPELINE_STATUSES}

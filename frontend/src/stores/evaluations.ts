@@ -11,6 +11,7 @@ import {
   unarchiveEvaluation,
   type EvaluationCreate,
   type EvaluationDetail,
+  type EvaluationList,
   type EvaluationSummary,
   type PipelineStatus,
 } from '@/api/client'
@@ -25,7 +26,7 @@ const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something 
 
 export const useEvaluationsStore = defineStore('evaluations', () => {
   const items = ref<EvaluationSummary[]>([])
-  const counts = ref({ total: 0, incomplete: 0 })
+  const counts = ref<EvaluationList['counts']>({ total: 0, incomplete: 0 })
   const loading = ref(false)
   const loaded = ref(false)
   const error = ref<string | null>(null)

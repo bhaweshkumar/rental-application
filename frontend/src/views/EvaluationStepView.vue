@@ -6,6 +6,7 @@ import Button from 'primevue/button'
 import { RouterLink } from 'vue-router'
 
 import { ApiError, getEvaluation } from '@/api/client'
+import { useLeadNotificationsStore } from '@/stores/leadNotifications'
 import SaveStatus from '@/components/SaveStatus.vue'
 import StepNav from '@/components/StepNav.vue'
 import AnalysisStep from '@/components/steps/AnalysisStep.vue'
@@ -23,6 +24,7 @@ const route = useRoute()
 const store = useEvaluationStore()
 const loading = ref(true)
 const loadError = ref('')
+const leadNotifications = useLeadNotificationsStore()
 const heading = useTemplateRef<HTMLElement>('heading')
 
 const step = computed(() => (isStep(route.params.step) ? route.params.step : 'property'))
@@ -38,7 +40,10 @@ async function load() {
   if (store.id !== null && store.id !== wanted && store.status === 'dirty') await store.flush()
   try {
     const d = await getEvaluation(wanted)
-    if (mine === token) store.load(d)
+    if (mine === token) {
+      store.load(d)
+      void leadNotifications.markOpened(d) // REQ-546: never blocks or fails the page
+    }
   } catch (e) {
     if (mine === token) {
       loadError.value =

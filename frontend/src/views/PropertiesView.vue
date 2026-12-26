@@ -8,8 +8,13 @@ import { ApiError, PIPELINE_STATUSES, type EvaluationSummary, type PipelineStatu
 import CrmImport from '@/components/CrmImport.vue'
 import { statusLabel } from '@/format'
 import { useEvaluationsStore } from '@/stores/evaluations'
+import { useLeadNotificationsStore } from '@/stores/leadNotifications'
 
 const store = useEvaluationsStore()
+const leads = useLeadNotificationsStore()
+const newOnly = ref(false)
+const markingAll = ref(false)
+const unreadLeads = computed(() => store.counts.unread_leads ?? 0)
 const actionError = ref<string | null>(null)
 const busyId = ref<string | null>(null)
 const announcement = ref('')
@@ -29,7 +34,10 @@ async function duplicate(id: string) {
 
 const statusOf = (i: EvaluationSummary): PipelineStatus => i.status ?? 'analysis'
 const sections = computed(() =>
-  PIPELINE_STATUSES.map((status) => ({ status, items: store.items.filter((i) => statusOf(i) === status) })),
+  PIPELINE_STATUSES.map((status) => ({
+    status,
+    items: store.items.filter((i) => statusOf(i) === status && (!newOnly.value || i.lead_unread)),
+  })),
 )
 
 // The select is controlled by the item's status, so a failed change leaves the old value (reset below for the DOM).
@@ -53,6 +61,23 @@ async function changeStatus(item: EvaluationSummary, ev: Event) {
   // The row moved sections, so its select was re-created: put keyboard focus back on it.
   await nextTick()
   document.querySelector<HTMLElement>(`[data-testid="status-${item.id}"]`)?.focus()
+}
+
+// aria-disabled (not disabled) so keyboard focus stays on the button through the busy state.
+async function markAllSeen() {
+  if (markingAll.value || unreadLeads.value === 0) return
+  actionError.value = null
+  announcement.value = ''
+  markingAll.value = true
+  try {
+    const marked = await leads.markAllSeen()
+    await store.load(store.archived)
+    announcement.value = `${marked} ${marked === 1 ? 'lead' : 'leads'} marked seen.`
+  } catch (e) {
+    actionError.value = e instanceof ApiError ? e.message : 'Could not mark leads seen.'
+  } finally {
+    markingAll.value = false
+  }
 }
 
 const showArchived = (v: boolean) => {
@@ -96,6 +121,25 @@ async function setArchived(id: string, name: string, value: boolean) {
         @click="showArchived(!store.archived)"
       />
     </p>
+    <p v-if="!store.archived" class="lead-actions">
+      <Button
+        :label="`New (${unreadLeads})`"
+        size="small"
+        severity="secondary"
+        data-testid="new-filter"
+        :aria-pressed="newOnly"
+        @click="newOnly = !newOnly"
+      />
+      <Button
+        :label="markingAll ? 'Marking...' : 'Mark all seen'"
+        size="small"
+        severity="secondary"
+        data-testid="mark-all-seen"
+        :aria-disabled="markingAll || unreadLeads === 0"
+        :aria-busy="markingAll ? 'true' : undefined"
+        @click="markAllSeen"
+      />
+    </p>
     <p><RouterLink to="/compare">Compare evaluations</RouterLink></p>
     <h2>{{ store.archived ? 'Archived evaluations (read-only)' : 'Active evaluations' }}</h2>
     <p v-if="store.items.length === 0 && store.archived">No archived evaluations.</p>
@@ -108,6 +152,7 @@ async function setArchived(id: string, name: string, value: boolean) {
       <li v-for="item in sec.items" :key="item.id">
         <strong>{{ item.name }}</strong>
         <span v-if="item.lead_received_at" class="lead-tag" data-testid="lead-tag"> [Lead]</span>
+        <strong v-if="item.lead_unread" class="new-marker" data-testid="new-marker"> New</strong>
         <span v-if="item.address"> - {{ item.address }}</span>
         - <template v-if="store.archived"><strong>Archived</strong> - </template>{{ item.complete ? 'Complete' : 'Incomplete' }}
         <template v-if="store.archived"> - Status: {{ statusLabel(statusOf(item)) }}</template>

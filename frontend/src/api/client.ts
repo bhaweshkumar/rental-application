@@ -19,10 +19,11 @@ export interface EvaluationSummary {
   archived?: boolean
   status?: PipelineStatus // always sent by the server; a missing value reads as analysis
   lead_received_at?: string | null // set for webhook leads; never carries contact data
+  lead_unread?: boolean // active lead not yet seen (Phase 5e)
 }
 export interface EvaluationList {
   items: EvaluationSummary[]
-  counts: { total: number; incomplete: number; by_status?: Record<PipelineStatus, number> }
+  counts: { total: number; incomplete: number; by_status?: Record<PipelineStatus, number>; unread_leads?: number }
 }
 export interface EvaluationDetail {
   id: string
@@ -100,6 +101,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 // The server default is archived=false, so the query is sent only for the archived view.
 export const listEvaluations = (archived = false) =>
   request<EvaluationList>('GET', archived ? '/evaluations?archived=true' : '/evaluations')
+// Phase 5e lead notifications; the count never carries contact data.
+export const getLeadNotifications = () => request<{ unread: number }>('GET', '/evaluations/lead-notifications')
+export const markLeadSeen = (id: string) =>
+  request<{ seen_at: string }>('POST', `/evaluations/${encodeURIComponent(id)}/lead/seen`)
+export const markAllLeadsSeen = () => request<{ marked: number }>('POST', '/evaluations/lead-notifications/seen-all')
 export const archiveEvaluation = (id: string) =>
   request<EvaluationDetail>('POST', `/evaluations/${encodeURIComponent(id)}/archive`)
 export const unarchiveEvaluation = (id: string) =>

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { isStep, STEP_LABELS } from '@/steps'
+import { useLeadNotificationsStore } from '@/stores/leadNotifications'
 
 type Section = 'home' | 'evaluate' | 'properties' | 'settings'
 
@@ -16,6 +17,14 @@ const LIVE: { label: string; to: string; section: Section; name?: string }[] = [
 const SOON = [ 'Portfolio', 'Market Research', 'Reports']
 
 const route = useRoute()
+const leads = useLeadNotificationsStore()
+onMounted(leads.start)
+onBeforeUnmount(leads.stop)
+const badge = computed(() => (leads.unread > 99 ? '99+' : String(leads.unread)))
+const linkName = (item: { section: Section; name?: string }) =>
+  item.section === 'properties' && !item.name && leads.unread > 0
+    ? `My Properties, ${leads.unread} new ${leads.unread === 1 ? 'lead' : 'leads'}`
+    : undefined
 const menuOpen = ref(false)
 watch(() => route.fullPath, () => (menuOpen.value = false))
 
@@ -59,8 +68,10 @@ const crumbs = computed(() => {
             class="nav-item"
             :class="{ active: isActive(item) }"
             :aria-current="isActive(item) ? 'page' : undefined"
+            :aria-label="linkName(item)"
           >
             {{ item.label }}
+            <span v-if="linkName(item)" class="lead-badge" data-testid="lead-badge" aria-hidden="true">{{ badge }}</span>
           </RouterLink>
         </li>
         <li v-for="label in SOON" :key="label">
@@ -70,6 +81,8 @@ const crumbs = computed(() => {
         </li>
       </ul>
     </nav>
+
+    <p class="sr-only" role="status" aria-live="polite" data-testid="lead-announcement">{{ leads.announcement }}</p>
 
     <div class="content">
       <nav class="crumbs" aria-label="Breadcrumb">
@@ -157,6 +170,18 @@ a.nav-item:hover {
   color: var(--p-surface-600);
   cursor: not-allowed;
 }
+.lead-badge {
+  display: inline-block;
+  min-width: 1.4rem;
+  margin-left: 0.5rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .soon {
   display: block;
   font-size: 0.75rem;

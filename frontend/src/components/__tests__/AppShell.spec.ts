@@ -1,12 +1,20 @@
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+vi.mock('@/api/client', async (orig) => ({
+  ...(await orig<typeof import('@/api/client')>()),
+  getLeadNotifications: vi.fn<typeof import('@/api/client').getLeadNotifications>(),
+}))
+import { getLeadNotifications } from '@/api/client'
 import AppShell from '../AppShell.vue'
+
 
 const Stub = { template: '<p>view</p>' }
 
-async function shell(path: string, slots = {}) {
+async function shell(path: string, slots = {}, unread = 0) {
+  vi.mocked(getLeadNotifications).mockResolvedValue({ unread })
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -19,7 +27,9 @@ async function shell(path: string, slots = {}) {
   })
   await router.push(path)
   await router.isReady()
-  return mount(AppShell, { global: { plugins: [router] }, slots })
+  const w = mount(AppShell, { global: { plugins: [router, createPinia()] }, slots })
+  await flushPromises()
+  return w
 }
 
 describe('AppShell', () => {
@@ -63,5 +73,43 @@ describe('AppShell', () => {
     expect(button.attributes('aria-expanded')).toBe('false')
     await button.trigger('click')
     expect(button.attributes('aria-expanded')).toBe('true')
+  })
+
+  it('hides the badge at 0 and keeps the plain link name', async () => {
+    const w = await shell('/', {}, 0)
+    expect(w.find('[data-testid="lead-badge"]').exists()).toBe(false)
+    const link = w.findAll('nav[aria-label="Primary"] a').find((a) => a.text() === 'My Properties')!
+    expect(link.attributes('aria-label')).toBeUndefined()
+  })
+
+  it('shows the count and includes it in the accessible name', async () => {
+    const w = await shell('/', {}, 3)
+    expect(w.get('[data-testid="lead-badge"]').text()).toBe('3')
+    const link = w.get('[data-testid="lead-badge"]').element.closest('a')!
+    expect(link.getAttribute('aria-label')).toBe('My Properties, 3 new leads')
+    expect(w.findAll('[data-testid="lead-badge"]')).toHaveLength(1) // Compare has none
+  })
+
+  it('uses the singular and caps at 99+', async () => {
+    const one = await shell('/', {}, 1)
+    expect(one.get('a[aria-label]').attributes('aria-label')).toBe('My Properties, 1 new lead')
+    const many = await shell('/', {}, 150)
+    expect(many.get('[data-testid="lead-badge"]').text()).toBe('99+')
+    expect(many.get('a[aria-label]').attributes('aria-label')).toBe('My Properties, 150 new leads')
+  })
+
+  it('announces an increase in a polite live region', async () => {
+    vi.useFakeTimers()
+    try {
+      const w = await shell('/', {}, 1)
+      const region = w.get('[data-testid="lead-announcement"]')
+      expect(region.attributes('aria-live')).toBe('polite')
+      expect(region.text()).toBe('')
+      vi.mocked(getLeadNotifications).mockResolvedValue({ unread: 2 })
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(region.text()).toBe('1 new lead')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

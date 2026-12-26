@@ -75,6 +75,8 @@ def test_count_mixed_archived_and_other_owner(client, lead, engine):
         s.add(deal)
         s.commit()
     assert _unread(client) == 1  # only c
+    arch = client.get(f"{EVAL}?archived=true").json()["data"]
+    assert [i["lead_unread"] for i in arch["items"]] == [False] and arch["counts"]["unread_leads"] == 0
     assert "Zed" not in client.get(NOTE).text
 
 
