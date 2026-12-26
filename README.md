@@ -64,11 +64,14 @@ rental-application/
 │   └── utils/
 │       └── coercion.py             # Type-safe input helpers
 ├── tests/                          # Calculation-package Pytest suite (mirrors services/)
-├── docs/
-│   ├── specs/                      # Product and process specifications
-│   ├── requirements/               # Original product requirements
-│   └── plans/                      # Implementation planning documents
-└── research/                       # Market research and reference material
+└── docs/                           # See docs/README.md
+    ├── product/                    # North star
+    ├── requirements/               # Original product requirements
+    ├── specs/                      # Specifications (platform/ = proposed platform package)
+    ├── plans/                      # Implementation plans
+    ├── research/                   # Market research and reference material
+    └── archive/                    # Superseded documents
+
 ```
 
 ---
@@ -309,7 +312,7 @@ All business logic in `rental_platform/services/` and `backend/app/services/` ha
 
 ### Spec-Driven Development
 
-- Find originating requests in [requirements](docs/requirements/README.md), product behavior in [specifications](docs/specs/README.md), and implementation tasks in [plans](docs/plans/README.md).
+- Start from the [documentation index](docs/README.md). Find originating requests in [requirements](docs/requirements/README.md), product behavior in [specifications](docs/specs/README.md), and implementation tasks in [plans](docs/plans/README.md).
 - For behavior changes, approve a specification before writing a requirement-traced implementation plan.
 - Start new artifacts from the [specification template](docs/specs/templates/spec-template.md) and [plan template](docs/plans/templates/plan-template.md).
 - Classify every pull request. Behavior changes need spec and plan paths; other changes need an exemption reason.

@@ -2,6 +2,9 @@
 
 ## Product direction
 
+- [Platform package](platform/README.md): proposed, not yet reconciled with the
+  current app; see the [platform roadmap](../plans/2026-12-25-platform-roadmap.md).
+
 - [Vue redesign slice 1](2026-12-21-vue-redesign-slice-1-spec.md): approved
   specification; removes Streamlit; Vue shell, guided home, and persistent
   property evaluation through Financial Analysis.

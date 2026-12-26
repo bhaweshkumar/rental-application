@@ -11,7 +11,7 @@ This file is the shared project guide. `AGENTS.md` points here. Claude Code impo
 - `backend/app/` contains the FastAPI application, SQLModel persistence, auth, and repositories.
 - `backend/alembic/` contains backend database migrations.
 - `tests/` covers the `rental_platform/` calculation package. `backend/tests/` covers the API and persistence layer.
-- `docs/specs/`, `docs/requirements/`, and `docs/plans/` contain product and implementation references. Read the relevant spec before changing a workflow.
+- `docs/README.md` indexes all documentation (north star in `docs/product/`, research in `docs/research/`, superseded files in `docs/archive/`). `docs/specs/`, `docs/requirements/`, and `docs/plans/` contain product and implementation references. Read the relevant spec before changing a workflow.
 
 ## Change guidance
 

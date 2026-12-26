@@ -2,6 +2,9 @@
 
 ## Current direction
 
+- [Platform roadmap reconciliation](2026-12-25-platform-roadmap.md): draft, not
+  approved; maps the platform package to existing phases and lists conflicts to resolve.
+
 - [Vue redesign slice 1](2026-12-21-vue-redesign-slice-1.md): approved plan for
   the slice 1 specification; Tasks 1-15 implemented and merged.
 - [Vue redesign slice 2](2026-12-22-vue-redesign-slice-2.md): approved 2026-12-22;
