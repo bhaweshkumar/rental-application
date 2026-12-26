@@ -19,6 +19,8 @@
   2026-12-24 (subproject 5b, REQ-521 to REQ-529); implemented, pending acceptance.
 - [Phase 5 Property CSV import](phase-5-property-csv-import-spec.md): approved
   2026-12-24 (subproject 5c, REQ-501 to REQ-507); implemented, pending acceptance.
+- [Phase 5 Lead notifications](phase-5-lead-notifications-spec.md): proposed
+  2026-12-25 (subproject 5e, REQ-541 to REQ-548); implemented, pending acceptance.
 - [Phase 5 Webhook lead intake](phase-5-webhook-lead-intake-spec.md): proposed
   2026-12-24 (subproject 5d, REQ-531 to REQ-539); implemented, pending acceptance.
 - [Phase 4 Portfolio and lead management](2026-12-20-phase-4-portfolio-lead-management-spec.md):

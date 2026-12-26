@@ -195,6 +195,17 @@ root `README.md`. The e2e backends use `LOCAL_AUTH_DISABLED=true` and need no fi
 - `e2e/phase5-property-csv.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
   (throwaway database, no other server on ports 8000 and 5173).
 
+## Phase 5e lead notifications
+
+- The My Properties nav link shows a badge with the unread lead count (99+ above 99; accessible name "My Properties,
+  3 new leads"; a polite live region announces increases). The count loads on start, refreshes when the tab becomes
+  visible and polls every 60 seconds while it is visible; it stops after a 401 or 403 and keeps the last count on a
+  failed poll.
+- Opening an unread active lead marks it seen. My Properties has a "New" filter, a "New" marker on unread rows and a
+  "Mark all seen" button. Seen state is `other_details.lead.seen_at`; it never changes revision, `updated_at` or list order.
+- `e2e/phase5-lead-notifications.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
+  (throwaway database, no other server on ports 8000 and 5173).
+
 ## Phase 5d webhook lead intake
 
 - Settings has a Webhook section: generate or rotate a secret (shown once, with a copy button), delete it, and the
