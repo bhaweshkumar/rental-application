@@ -124,7 +124,7 @@ def test_list_counts_order_and_exclusions(client, h):
     assert [s["name"] for s in body["items"]] == ["A", "B"]
     assert body["counts"] == {"total": 2, "incomplete": 1, "by_status": {"analysis": 2, "under_contract": 0, "closed": 0, "rejected": 0}, "unread_leads": 0}
     assert [s["complete"] for s in body["items"]] == [True, False]
-    assert set(body["items"][0]) == {"id", "name", "address", "current_step", "complete", "updated_at", "revision", "archived", "status", "lead_received_at"}
+    assert set(body["items"][0]) == {"id", "name", "address", "current_step", "complete", "updated_at", "revision", "archived", "status", "lead_received_at", "lead_unread"}
     # soft-deleted and archived deals are not listed
     # ADR-9: /deals refuses evaluation deals, so archive directly in the test database.
     from sqlmodel import Session
