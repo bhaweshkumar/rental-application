@@ -232,7 +232,7 @@ def test_seen_on_row_soft_deleted_mid_race_is_404_and_untouched(client, lead, en
 
     monkeypatch.setattr(mod, "update", racing)
     r = client.post(f"{EVAL}/{eid}/lead/seen")
-    assert r.status_code == 404 and r.json()["detail"] == "Evaluation not found"
+    assert r.status_code == 404 and r.json()["error"]["message"] == "Evaluation not found"
     with Session(engine) as s:
         deal = s.get(Deal, eid)
         assert deal.status == DealStatus.deleted
