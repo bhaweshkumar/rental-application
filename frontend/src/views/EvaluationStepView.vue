@@ -14,6 +14,8 @@ import FlipAnalysisStep from '@/components/steps/FlipAnalysisStep.vue'
 import FlipPlanStep from '@/components/steps/FlipPlanStep.vue'
 import WholesaleAnalysisStep from '@/components/steps/WholesaleAnalysisStep.vue'
 import WholesalePlanStep from '@/components/steps/WholesalePlanStep.vue'
+import StrAnalysisStep from '@/components/steps/StrAnalysisStep.vue'
+import StrPlanStep from '@/components/steps/StrPlanStep.vue'
 import DecisionStep from '@/components/steps/DecisionStep.vue'
 import EvaluationTabs from '@/components/EvaluationTabs.vue'
 import ExpensesStep from '@/components/steps/ExpensesStep.vue'
@@ -112,8 +114,10 @@ onBeforeRouteLeave(async () => {
     <ValueAddStep v-else-if="step === 'value_add'" />
     <FlipPlanStep v-else-if="step === 'flip'" />
     <WholesalePlanStep v-else-if="step === 'wholesale'" />
+    <StrPlanStep v-else-if="step === 'str'" />
     <FlipAnalysisStep v-else-if="step === 'analysis' && store.strategy === 'flip'" />
     <WholesaleAnalysisStep v-else-if="step === 'analysis' && store.strategy === 'wholesale'" />
+    <StrAnalysisStep v-else-if="step === 'analysis' && store.strategy === 'str'" />
     <AnalysisStep v-else-if="step === 'analysis'" />
     <DecisionStep v-else />
     </fieldset>

@@ -287,6 +287,22 @@ treats `GET /` returning 200 as healthy. It does not run `npm install`.
 - `e2e/phase9-wholesale.spec.ts` and the Wholesale additions to `e2e/a11y.spec.ts` are written but not run. Run them
   after stopping the servers on :8000 and :5173, as for the earlier specs.
 
+## Phase 11 Short-term rental strategy
+
+- Short-term rental is the fourth enabled strategy (`docs/specs/phase-11-str-strategy-spec.md`, REQ-1201 to REQ-1211).
+  Its steps are Property, Financing, STR plan, Analysis and Decision on the existing `/app/deals/:id/:step` route
+  (`stepsFor('str')` in `src/steps.ts`). Deep links to steps the strategy lacks, and `/str` on another strategy,
+  redirect with `replace` to the first step. Change strategy and the New analysis card need no code change.
+- `StrPlanStep.vue` (revenue with an optional, collapsed 12-month table of real `<table>` cells that show the flat
+  value as placeholder text, per-stay and per-revenue costs, monthly costs, furnishing, criteria with labeled defaults)
+  and `StrAnalysisStep.vue` (six `MetricCard` tiles in `KpiGrid`, verdict, criteria, breakdown, warnings) use the
+  Phase 10 primitives. On an STR deal the Property step hides Rent-ready repairs. Every figure is computed by the backend
+  (`str_service.py`); the frontend only formats it (ADR-6). DSCR reads "Not applicable" for a cash purchase.
+- Saved STR snapshots render the STR figures they recorded. Compare still excludes non-LTR rows.
+- No migration; engine version 2026.12.10. `src/api/schema.d.ts` was regenerated with `npm run gen:api`.
+- `e2e/phase11-str.spec.ts` and the STR additions to `e2e/a11y.spec.ts` are written but not run. Run them after
+  stopping the servers on :8000 and :5173, as for the earlier specs.
+
 ## Phase 10 UI polish: tokens and primitives
 
 - `src/assets/tokens.css` holds the design tokens: spacing `--space-1` to `--space-6` (4, 8, 12, 16, 24, 32 px), type

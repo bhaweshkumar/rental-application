@@ -42,9 +42,15 @@ interface WholesalePayload {
   net_wholesale_profit: Num; end_buyer_profit_estimate: Num
   costs: Record<string, Num>
 }
+interface StrPayload {
+  revenue: Num; noi: Num; annual_debt_service: Num; annual_cash_flow: Num; monthly_cash_flow: Num; total_cash_needed: Num
+  cash_on_cash_pct: Num; cap_rate_pct: Num; dscr: Num; break_even_occupancy_pct: Num
+  costs: Record<string, Num>
+}
 interface RecordPayload {
   strategy?: string
-  results: { evaluation: EvalPayload; flip?: FlipPayload; wholesale?: WholesalePayload }
+  assumptions?: { purchase_mode?: string | null }
+  results: { evaluation: EvalPayload; flip?: FlipPayload; wholesale?: WholesalePayload; str?: StrPayload }
   warnings: WarningItem[]
 }
 const payload = computed(() => (analysis.value?.payload ?? decision.value?.payload ?? null) as RecordPayload | null)
@@ -74,6 +80,24 @@ const WHOLESALE_FIGURES = computed(() => {
   ] as [string, string | null][]
 })
 const WHOLESALE_COST_LABELS: Record<string, string> = { assignment_fee: 'Assignment fee', marketing: 'Marketing cost', closing: 'Closing costs', total: 'Total costs' }
+// A Short-term rental record renders the STR figures it stored (REQ-1210).
+const str = computed(() => payload.value?.results.str ?? null)
+const STR_FIGURES = computed(() => {
+  const s = str.value
+  if (!s) return []
+  return [
+    ['Monthly cash flow', formatCurrency(s.monthly_cash_flow)], ['Annual revenue', formatCurrency(s.revenue)],
+    ['Occupancy break-even', formatPercent(s.break_even_occupancy_pct)], ['Cash-on-cash', formatPercent(s.cash_on_cash_pct)],
+    ['Cap rate', formatPercent(s.cap_rate_pct)],
+    ['DSCR', payload.value?.assumptions?.purchase_mode === 'cash' ? 'Not applicable' : formatRatio(s.dscr)],
+    ['Net operating income', formatCurrency(s.noi)], ['Total cash needed', formatCurrency(s.total_cash_needed)],
+  ] as [string, string | null][]
+})
+const STR_COST_LABELS: Record<string, string> = {
+  platform_fees: 'Platform fees', management: 'Management', str_tax: 'STR tax (assumption)', cleaning: 'Cleaning', supplies: 'Supplies',
+  utilities: 'Utilities', insurance: 'Insurance', property_taxes: 'Property taxes', hoa: 'HOA dues', software: 'Software and subscriptions',
+  other_fixed: 'Other fixed costs', operating_expenses: 'Operating expenses',
+}
 const COST_LABELS: Record<string, string> = {
   purchase: 'Purchase price', closing: 'Closing costs', rehab_base: 'Rehab base', contingency: 'Contingency', rehab_total: 'Rehab total',
   holding: 'Holding costs', points: 'Loan points', interest: 'Loan interest', financing_total: 'Financing total', selling: 'Selling costs', all_in: 'All-in cost',
@@ -117,6 +141,16 @@ const title = computed(() => (kind === 'decision' ? `Decision: ${DECISION_LABELS
       <h2>Cost breakdown</h2>
       <ul class="metrics" data-testid="wholesale-snapshot-costs">
         <li v-for="(label, key) in WHOLESALE_COST_LABELS" :key="key">{{ label }}: {{ formatCurrency(wholesale.costs[key]) ?? 'Unknown' }}</li>
+      </ul>
+    </template>
+    <template v-else-if="str">
+      <p data-testid="snapshot-strategy">Strategy when recorded: Short-term rental</p>
+      <ul class="metrics" data-testid="str-figures">
+        <li v-for="[label, value] in STR_FIGURES" :key="label">{{ label }}: {{ value ?? 'Unknown' }}</li>
+      </ul>
+      <h2>Cost breakdown</h2>
+      <ul class="metrics" data-testid="str-snapshot-costs">
+        <li v-for="(label, key) in STR_COST_LABELS" :key="key">{{ label }}: {{ formatCurrency(str.costs[key]) ?? 'Unknown' }}</li>
       </ul>
     </template>
     <ul v-else class="metrics">

@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by the owner on 2026-12-27. It is spec 4 of 4 under roadmap Task 4
+Implemented, pending acceptance (e2e not run). Approved by the owner on 2026-12-27. It is spec 4 of 4 under roadmap Task 4
 (`docs/plans/2026-12-25-platform-roadmap.md`, scoping answers of 2026-12-27). It builds on
 the strategy foundation (`phase-6-strategy-foundation-spec.md`), the workspace shell
 (`phase-7-workspace-shell-spec.md`), the Flip and Wholesale specs (`phase-8-...`,
@@ -77,6 +77,7 @@ My calls in this spec (the owner can overturn any of them):
 | D6 | The Property step hides "Rent-ready repairs" for STR (the furnishing cost is the setup input). Price, address and state are required; square feet, year built and market phase are not. | Same reasoning as the Wholesale Property step. |
 | D7 | `ENGINE_VERSION` becomes `2026.12.10`. LTR, Flip and Wholesale results are unchanged. Snapshot `schema_version` stays 2. | STR adds calculations. |
 | D8 | Create returns 200; API shapes follow the Flip spec (REQ-902, REQ-910, REQ-911). | Consistency. |
+| D9 | `avg_stay_nights` is 0.5 to 365; stays over a year are not meaningful. | Upper bound added in implementation. |
 
 ## Functional Requirements
 
@@ -97,7 +98,7 @@ My calls in this spec (the owner can overturn any of them):
 - Behavior: `EvaluationInputs` gets two optional groups, `str` and `str_criteria`. Only sent
   values are stored. Explicit null removes a value. Unknown and explicit 0 stay distinct.
   `occupancy_pct`, `platform_fee_pct`, `management_pct` and `str_tax_pct` are 0 to 100.
-  `avg_stay_nights` is 0.5 or more. Each month entry in `occupancy_by_month` is null or 0 to
+  `avg_stay_nights` is 0.5 to 365 (D9). Each month entry in `occupancy_by_month` is null or 0 to
   100; each entry in `adr_by_month` is null or 0 or more. Both lists have exactly 12 entries.
 - The existing `property` group and the `financing` group are reused unchanged.
 - Acceptance criteria:

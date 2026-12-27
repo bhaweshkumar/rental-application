@@ -42,6 +42,16 @@ export const METRIC_FORMULAS: Record<string, string> = {
   wh_net_profit: 'Assignment fee minus marketing cost minus closing costs, in dollars. Earnest money is not counted as a cost.',
   wh_end_buyer_profit:
     'ARV minus the end-buyer price (contract price plus assignment fee) minus the repair estimate, in dollars. It is before the buyer\'s own holding and selling costs.',
+  // Phase 11 STR (spec "Financial Constraints"); backend/app/services/calc/str_service.py is the source of truth.
+  str_monthly_cash_flow: 'NOI minus annual debt service, divided by 12, in dollars per month. Debt service is 0 for a cash purchase.',
+  str_revenue:
+    'For each month, ADR times the nights in the month times occupancy divided by 100, added up over a 365-night year, in dollars per year. A blank month uses the flat ADR or occupancy.',
+  str_break_even:
+    'Fixed costs plus annual debt service, divided by what each booked night contributes (ADR after the percent fees, minus cleaning per night of stay), divided by 365, times 100, in percent. Not available when a night contributes 0 or less.',
+  str_cash_on_cash:
+    'NOI minus annual debt service, divided by total cash needed, times 100, in percent per year. Total cash needed is the down payment (the price for cash) plus closing costs plus furnishing. Not available unless it is above 0.',
+  str_cap_rate: 'NOI divided by the purchase price, times 100, in percent per year. NOI is revenue minus operating expenses.',
+  str_dscr: 'NOI divided by annual debt service, shown as a ratio (x). Not applicable to cash purchases.',
 }
 
 export const ESTIMATE_NOTE = 'These are estimates for decision support, not guaranteed returns or advice.'

@@ -6,6 +6,7 @@ from typing import Optional
 from app.models.domain import DealProfile, VersionedAssessment
 from app.models.domain.serialization import deal_from_record as _deal_from_record
 from app.services.calc.flip_service import calculate_flip, flip_inputs_from_profile
+from app.services.calc.str_service import calculate_str, str_inputs_from_profile
 from app.services.calc.wholesale_service import calculate_wholesale, wholesale_inputs_from_profile
 from app.services.calc.results_blocks import (
     build_depreciation_block, build_market_block, build_profit_first_block, build_projection_block, build_refinance_block,
@@ -48,6 +49,8 @@ def build_snapshot_payload(
         return _flip_snapshot_payload(deal, origin, revision, engine_version, evaluation_inputs)
     if strategy == "wholesale":
         return _wholesale_snapshot_payload(deal, origin, revision, engine_version, evaluation_inputs)
+    if strategy == "str":
+        return _str_snapshot_payload(deal, origin, revision, engine_version, evaluation_inputs)
     working = copy.deepcopy(deal)
     refresh_deal_calculations(working)
     assessment = build_assessment(working)
@@ -136,6 +139,33 @@ def _wholesale_snapshot_payload(deal: DealProfile, origin: str, revision: int, e
                 "missing_fields": block["missing_fields"], "criteria_results": block["criteria_results"],
             },
             "wholesale": block,
+        },
+        "availability": {},
+        "warnings": block["warnings"],
+        "missing_fields": list(block["missing_fields"]),
+    }
+
+
+def _str_snapshot_payload(deal: DealProfile, origin: str, revision: int, engine_version: str, evaluation_inputs: Optional[dict]) -> dict:
+    """Schema v2 payload for a Short-term rental evaluation (REQ-1210): inputs, criteria, the STR block and its own missing list."""
+    block = calculate_str(str_inputs_from_profile(deal), engine_version)
+    return {
+        "schema_version": SNAPSHOT_SCHEMA_VERSION,
+        "engine_version": engine_version,
+        "origin": origin,
+        "strategy": "str",
+        "source_revision": revision,
+        "inputs": {"evaluation": evaluation_inputs},
+        "assumptions": {
+            "criteria": {name: c["value"] for name, c in block["criteria"].items()},
+            "purchase_mode": deal.other_details.get("wizard_purchase_mode"),
+        },
+        "results": {
+            "evaluation": {
+                "status": block["verdict"]["status"], "reasons": block["verdict"]["reasons"],
+                "missing_fields": block["missing_fields"], "criteria_results": block["criteria_results"],
+            },
+            "str": block,
         },
         "availability": {},
         "warnings": block["warnings"],

@@ -13,9 +13,9 @@ def _profile(price=None):
     return p
 
 
-def test_ltr_flip_wholesale_enabled_and_four_known():
+def test_all_four_strategies_enabled():
     assert [(s.name, s.enabled) for s in strategies.STRATEGIES.values()] == [
-        ("ltr", True), ("flip", True), ("wholesale", True), ("str", False),
+        ("ltr", True), ("flip", True), ("wholesale", True), ("str", True),
     ]
 
 

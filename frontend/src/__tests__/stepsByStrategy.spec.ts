@@ -13,12 +13,16 @@ describe('stepsFor', () => {
   it('returns the Wholesale list: property, wholesale plan, analysis, decision (REQ-1007)', () => {
     expect(stepsFor('wholesale')).toEqual(['property', 'wholesale', 'analysis', 'decision'])
   })
-  it('falls back to ltr for a strategy without its own list yet', () => {
-    expect(stepsFor('str')).toEqual(STEPS)
+  it('returns the STR list: property, financing, STR plan, analysis, decision (REQ-1207)', () => {
+    expect(stepsFor('str')).toEqual(['property', 'financing', 'str', 'analysis', 'decision'])
   })
-  it('knows the flip and wholesale step keys and keeps unknown keys out', () => {
+  it('falls back to ltr for a strategy without its own list', () => {
+    expect(stepsFor('unknown')).toEqual(STEPS)
+  })
+  it('knows the flip, wholesale and str step keys and keeps unknown keys out', () => {
     expect(isStep('flip')).toBe(true)
     expect(isStep('wholesale')).toBe(true)
+    expect(isStep('str')).toBe(true)
     expect(isStep('nope')).toBe(false)
   })
 })
@@ -31,6 +35,9 @@ describe('step labels per strategy', () => {
   })
   it('uses the Wholesale labels', () => {
     expect(stepsFor('wholesale').map((s) => stepLabel('wholesale', s))).toEqual(['Property', 'Wholesale plan', 'Analysis', 'Decision'])
+  })
+  it('uses the STR labels', () => {
+    expect(stepsFor('str').map((s) => stepLabel('str', s))).toEqual(['Property', 'Financing', 'STR plan', 'Analysis', 'Decision'])
   })
   it('keeps the LTR labels', () => {
     expect(stepLabel('ltr', 'financing')).toBe('Financing')

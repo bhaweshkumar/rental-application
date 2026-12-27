@@ -48,6 +48,8 @@ export const WARNING_LABELS: Record<string, string> = {
   FLIP_SELLING_COSTS_ZERO: 'Selling costs are 0%',
   WHOLESALE_REPAIRS_ZERO: 'Repair estimate is 0',
   WHOLESALE_COSTS_ZERO: 'Marketing or closing costs are 0',
+  STR_REVENUE_ZERO: 'Average daily rate or occupancy is 0',
+  STR_COSTS_ZERO: 'Platform fee, management, cleaning, supplies or utilities are 0',
 }
 export const assessmentLabel = (status: string | null | undefined) =>
   (status && ASSESSMENT_LABELS[status]) || 'Not available yet'

@@ -43,9 +43,9 @@ beforeEach(() => {
 
 describe('Deals pipeline strategy label (REQ-912)', () => {
   it('shows each row strategy, reading a missing one as Long-term rental', async () => {
-    vi.mocked(listEvaluations).mockResolvedValue(list(item('a', 'flip'), item('b', 'ltr'), item('c'), item('d', 'wholesale')) as never)
+    vi.mocked(listEvaluations).mockResolvedValue(list(item('a', 'flip'), item('b', 'ltr'), item('c'), item('d', 'wholesale'), item('e', 'str')) as never)
     const w = await mountWith(DealsView, '/x')
-    expect(w.findAll('[data-testid=strategy-label]').map((e) => e.text())).toEqual(['Flip', 'Long-term rental', 'Long-term rental', 'Wholesale'])
+    expect(w.findAll('[data-testid=strategy-label]').map((e) => e.text())).toEqual(['Flip', 'Long-term rental', 'Long-term rental', 'Wholesale', 'Short-term rental'])
   })
 })
 
@@ -144,5 +144,49 @@ describe('Snapshot view for a Wholesale record (REQ-1010)', () => {
     expect(w.get('[data-testid=snapshot-strategy]').text()).toContain('Wholesale')
     expect(w.text()).toContain('Meets criteria')
     expect(w.text()).toContain('Outdated')
+  })
+})
+
+describe('Snapshot view for a Short-term rental record (REQ-1210)', () => {
+  const payload = (purchase_mode: string) => ({
+    strategy: 'str', warnings: [], assumptions: { purchase_mode },
+    results: {
+      evaluation: { status: 'meets_criteria', reasons: [], missing_fields: [] },
+      str: {
+        revenue: 47450, noi: 13933.83, annual_debt_service: 0, annual_cash_flow: 13933.83, monthly_cash_flow: 1161.15, total_cash_needed: 334000,
+        cash_on_cash_pct: 4.17, cap_rate_pct: 4.64, dscr: null, break_even_occupancy_pct: 30.71,
+        costs: { platform_fees: 1423.5, management: 9490, str_tax: 3796, cleaning: 6326.67, operating_expenses: null },
+      },
+    },
+  })
+  async function open(p: unknown) {
+    vi.mocked(getAnalysis).mockResolvedValue({ id: 's1', origin: 'save', revision: 1, created_at: '2026-12-27T10:00:00Z', outdated: true, payload: p } as AnalysisDetail)
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/app/deals/:id/history/:kind/:recordId', component: SnapshotView }] })
+    await router.push('/app/deals/e1/history/analysis/s1')
+    const w = mount(SnapshotView, { global: { plugins: [router], stubs: { EvaluationTabs: { template: '<nav />' } } } })
+    await flushPromises()
+    return w
+  }
+
+  it('renders the STR figures stored in the payload, DSCR not applicable for cash, and the outdated mark', async () => {
+    const w = await open(payload('cash'))
+    const figures = w.get('[data-testid=str-figures]').text()
+    expect(figures).toContain('Monthly cash flow: $1,161.15')
+    expect(figures).toContain('Annual revenue: $47,450.00')
+    expect(figures).toContain('Occupancy break-even: 30.71%')
+    expect(figures).toContain('Cash-on-cash: 4.17%')
+    expect(figures).toContain('Cap rate: 4.64%')
+    expect(figures).toContain('DSCR: Not applicable')
+    expect(w.get('[data-testid=str-snapshot-costs]').text()).toContain('Cleaning: $6,326.67')
+    expect(w.get('[data-testid=str-snapshot-costs]').text()).toContain('Operating expenses: Unknown')
+    expect(w.get('[data-testid=snapshot-strategy]').text()).toContain('Short-term rental')
+    expect(w.text()).toContain('Meets criteria')
+    expect(w.text()).toContain('Outdated')
+  })
+
+  it('a financed record shows its DSCR ratio', async () => {
+    const p = payload('financed')
+    p.results.str.dscr = 1.16 as never
+    expect((await open(p)).get('[data-testid=str-figures]').text()).toContain('DSCR: 1.16x')
   })
 })
