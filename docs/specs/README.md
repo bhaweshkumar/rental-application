@@ -28,6 +28,8 @@
   2026-12-26 (REQ-701 to REQ-707); spec 1 of 4 for Flip, Wholesale and STR; implemented, pending acceptance.
 - [Phase 7 Workspace shell and route re-home](phase-7-workspace-shell-spec.md): approved
   2026-12-27 (REQ-801 to REQ-808); moves all screens under `/app/*` with redirects and builds the UX spec section 3.2 shell; must merge before the Flip spec; implemented, pending acceptance (e2e not run).
+- [Phase 9 Wholesale strategy](phase-9-wholesale-strategy-spec.md): approved 2026-12-27
+  (REQ-1001 to REQ-1011); spec 3 of 4 for Flip, Wholesale and STR; not yet implemented.
 - [Phase 8 Flip strategy](phase-8-flip-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
   (REQ-901 to REQ-912); spec 2 of 4 for Flip, Wholesale and STR; built on the Phase 6
   foundation and the Phase 7 `/app` route tree; not yet implemented.
