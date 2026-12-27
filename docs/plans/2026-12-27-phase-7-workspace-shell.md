@@ -9,8 +9,7 @@ behavior change to calculations, API or data.
 ## Source Specification
 
 - `docs/specs/phase-7-workspace-shell-spec.md` (REQ-801 to REQ-808, NFR-801,
-  NFR-802). Status: draft, awaiting owner approval. Do not start Task 1 before the
-  owner approves it.
+  NFR-802). Status: approved by the owner on 2026-12-27.
 
 ## File Map
 

@@ -2,8 +2,8 @@
 
 ## Status
 
-Draft, written 2026-12-27 for owner review. No code starts until the owner approves
-this spec and its plan.
+Approved by the owner on 2026-12-27. It is spec 1 of the Phase 7 work and must merge
+before the Flip spec. No code started yet.
 
 It implements the owner's direction of 2026-12-27: the workspace of
 `docs/specs/platform/ux-routes-flows-spec.md` section 3.2 is required, and the
