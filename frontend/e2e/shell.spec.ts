@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const PLANNED = ['Portfolio', 'Inbox', 'Reports']
+const PLANNED = ['Portfolio', 'Inbox', 'Reports', 'Listings', 'Leasing', 'Stays', 'Rent & Ledger', 'Maintenance', 'Sales']
 
 test('old bookmarks redirect to the workspace routes and keep the query', async ({ page }) => {
   await page.goto('/')
@@ -35,13 +35,14 @@ test('navigates between live routes without a full page reload', async ({ page }
   expect(await page.evaluate(() => (window as unknown as { __marker?: string }).__marker)).toBe('alive')
 })
 
-test('planned items are not links and say so', async ({ page }) => {
+test('planned modules are links to a Coming soon page', async ({ page }) => {
   await page.goto('/app')
   const nav = page.getByRole('navigation', { name: 'Primary' })
   for (const label of PLANNED) {
-    await expect(nav.getByRole('link', { name: label })).toHaveCount(0)
-    const item = nav.locator('[aria-disabled="true"]', { hasText: label })
-    await expect(item).toContainText('Not yet available')
+    await nav.getByRole('link', { name: label }).click()
+    await expect(page.getByRole('heading', { name: label })).toBeVisible()
+    await expect(page.getByTestId('module-placeholder')).toContainText('Coming soon')
+    await expect(nav.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page')
   }
 })
 

@@ -31,29 +31,27 @@ const primary = (w: Awaited<ReturnType<typeof shell>>) => w.find('nav[aria-label
 const crumbText = (w: Awaited<ReturnType<typeof shell>>) => w.findAll('nav[aria-label="Breadcrumb"] li').map((li) => li.text())
 
 describe('AppShell navigation (REQ-803)', () => {
-  it('renders live entries as links and planned ones as non-links; hidden ones are absent', async () => {
+  it('renders every module as a link; planned ones say "Coming soon"', async () => {
     const w = await shell('/app')
-    expect(primary(w).findAll('a').map((a) => a.text())).toEqual(['Home', 'Deals', 'Settings'])
-    for (const label of ['Portfolio', 'Inbox', 'Reports']) {
-      const item = w.findAll('[aria-disabled="true"]').find((el) => el.text().startsWith(label))!
-      expect(item.element.tagName).not.toBe('A')
-      expect(item.attributes('href')).toBeUndefined()
-      expect(item.attributes('tabindex')).toBeUndefined()
-      expect(item.text()).toContain('Not yet available')
-    }
-    for (const label of ['Listings', 'Leasing', 'Stays', 'Rent & Ledger', 'Maintenance', 'Sales']) {
-      expect(primary(w).text()).not.toContain(label)
-    }
+    expect(primary(w).findAll('a').map((a) => a.text().replace(' Coming soon', ''))).toEqual([
+      'Home', 'Deals', 'Portfolio', 'Inbox', 'Reports', 'Listings', 'Leasing', 'Stays', 'Rent & Ledger', 'Maintenance', 'Sales', 'Settings',
+    ])
+    expect(primary(w).findAll('.soon')).toHaveLength(9)
+    expect(primary(w).find('a[href="/app/rent"]').exists()).toBe(true)
+    expect(w.findAll('[aria-disabled="true"]')).toHaveLength(0)
+  })
+
+  it('marks the open planned module as the current page', async () => {
+    const w = await shell('/app/leasing')
+    expect(primary(w).findAll('[aria-current="page"]').map((el) => el.text())).toEqual(['Leasing Coming soon'])
+    expect(crumbText(w)).toEqual(['Home', 'Leasing'])
   })
 
   it('shows the Deals sub-entries only on a Deals route', async () => {
     expect(primary(await shell('/app')).text()).not.toContain('Pipeline')
     const w = await shell('/app/deals/compare')
     const sub = w.get('ul.sub')
-    expect(sub.findAll('a').map((a) => a.text())).toEqual(['Pipeline', 'New analysis', 'Compare', 'Import'])
-    const market = sub.findAll('[aria-disabled="true"]').find((el) => el.text().startsWith('Market'))!
-    expect(market.element.tagName).not.toBe('A')
-    expect(market.text()).toContain('Not yet available')
+    expect(sub.findAll('a').map((a) => a.text())).toEqual(['Pipeline', 'New analysis', 'Compare', 'Import', 'Market Coming soon'])
     expect(sub.findAll('[aria-current]').map((el) => el.text())).toEqual(['Compare'])
   })
 
