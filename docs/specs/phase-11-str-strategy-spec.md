@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft, 2026-12-27. Awaiting owner approval. It is spec 4 of 4 under roadmap Task 4
+Approved by the owner on 2026-12-27. It is spec 4 of 4 under roadmap Task 4
 (`docs/plans/2026-12-25-platform-roadmap.md`, scoping answers of 2026-12-27). It builds on
 the strategy foundation (`phase-6-strategy-foundation-spec.md`), the workspace shell
 (`phase-7-workspace-shell-spec.md`), the Flip and Wholesale specs (`phase-8-...`,
