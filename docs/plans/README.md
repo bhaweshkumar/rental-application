@@ -26,6 +26,7 @@
   2026-12-26, implemented, pending acceptance (a11y e2e picker assertion written, not run); plan for the Phase 6 strategy foundation spec.
 - [Phase 7 Workspace Shell](2026-12-27-phase-7-workspace-shell.md): approved
 - [Placeholder Module Routes](2026-12-27-placeholder-modules.md): approved (amends Phase 7, REQ-809)
+- [Phase 10 UI Polish](2026-12-27-phase-10-ui-polish.md): approved (5 tasks, REQ-1101 to REQ-1109)
 - [Phase 9 Wholesale Strategy](2026-12-27-phase-9-wholesale-strategy.md): approved (6 tasks, REQ-1001 to REQ-1011)
 - [Phase 8 Flip Strategy](2026-12-27-phase-8-flip-strategy.md): implemented, pending acceptance (e2e not run) (6 tasks, REQ-901 to REQ-912)
   2026-12-27, implemented, pending acceptance (e2e not run); plan for the Phase 7 workspace shell and route re-home spec.

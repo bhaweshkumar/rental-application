@@ -2,8 +2,7 @@
 
 ## Status
 
-Draft, 2026-12-27. Awaiting owner approval. No code starts until the owner approves this
-spec and its plan. It changes presentation only. It follows the owner's request of
+Approved by the owner on 2026-12-27 (decisions D1 to D10 stand as written). It changes presentation only. It follows the owner's request of
 2026-12-27 for a polished UI, using a local reference build for study.
 
 ## Problem and Goals
