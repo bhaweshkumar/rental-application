@@ -17,6 +17,7 @@ class Strategy:
     enabled: bool
     missing_fields: Optional[Callable[[DealProfile], list[str]]] = None
     compute_results: Optional[Callable[[DealProfile], dict]] = None
+    missing_by_step: Optional[Callable[[list[str]], dict]] = None  # None = the LTR step grouping
 
 
 def _ltr_missing_fields(profile: DealProfile) -> list[str]:
@@ -40,6 +41,12 @@ def _flip_missing_fields(profile: DealProfile) -> list[str]:
     return missing_fields(flip_inputs_from_profile(profile))
 
 
+def _flip_by_step(names: list[str]) -> dict:
+    from app.services.calc.flip_service import missing_fields_by_step
+
+    return missing_fields_by_step(names)
+
+
 def _flip_compute_results(profile: DealProfile) -> dict:
     from app.services.evaluation_service import compute_flip_results
 
@@ -49,7 +56,7 @@ def _flip_compute_results(profile: DealProfile) -> dict:
 STRATEGIES: dict[str, Strategy] = {
     s.name: s for s in (
         Strategy("ltr", "Long-term rental", True, _ltr_missing_fields, _ltr_compute_results),
-        Strategy("flip", "Flip", True, _flip_missing_fields, _flip_compute_results),
+        Strategy("flip", "Flip", True, _flip_missing_fields, _flip_compute_results, _flip_by_step),
         Strategy("wholesale", "Wholesale", False),
         Strategy("str", "Short-term rental", False),
     )

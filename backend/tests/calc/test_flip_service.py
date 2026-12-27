@@ -120,7 +120,8 @@ def test_warnings_for_explicit_zero_only():
     assert warnings(dataclasses.replace(FULL, rehab_rate_per_sqft=None, monthly_holding_costs=None, selling_costs_pct=None)) == []
     z = dataclasses.replace(FULL, rehab_rate_per_sqft=0, monthly_holding_costs=0, selling_costs_pct=0)
     assert [w["code"] for w in warnings(z)] == ["FLIP_REHAB_ZERO", "FLIP_HOLDING_COSTS_ZERO", "FLIP_SELLING_COSTS_ZERO"]
-    assert [w["code"] for w in warnings(dataclasses.replace(FULL, rehab_rate_per_sqft=None, rehab_level="None"))] == ["FLIP_REHAB_ZERO"]
+    assert warnings(dataclasses.replace(FULL, rehab_rate_per_sqft=None, rehab_level="None")) == []  # a preset is not an entered 0
+    assert [w["code"] for w in warnings(dataclasses.replace(FULL, sq_ft=0))] == ["FLIP_REHAB_ZERO"]
 
 
 # cash flip, price 100000, closing 0, no rehab, no holding/selling: net = arv - 100000
@@ -162,3 +163,22 @@ def test_explicit_zero_criterion_is_not_default():
     assert r["criteria"]["min_net_profit"] == {"value": 0, "is_default": False}
     assert r["criteria"]["min_roi_pct"]["is_default"] is False
     assert r["criteria"]["mao_pct"] == {"value": 100, "is_default": False}
+
+
+def test_comparisons_use_cents_not_raw_floats():
+    # selling = 330000 * 8 / 100 is 26400.000000000004 in floats; net profit 26300 is exact at cents
+    r = calc(arv=330000, selling_costs_pct=8, min_net_profit=26300)
+    assert r["net_profit"] == 26300 and r["criteria_results"][0]["status"] == "pass"
+    # raw float noise above a threshold must not flip pass to fail: 0.1 + 0.2 style drift
+    from app.services.calc.flip_service import _judge_ge
+    assert _judge_ge(26400.000000000004 - 0.000000000004, 26400) and _judge_ge(26400.000000000004, 26400)
+    assert not _judge_ge(26399.99, 26400)
+
+
+def test_cannot_evaluate_criterion_on_complete_deal_is_near():
+    from unittest import mock
+    import app.services.calc.flip_service as fs
+    with mock.patch.object(fs, "_roi", return_value=None):
+        r = calc()
+    assert r["complete"] and r["verdict"]["status"] == "near"
+    assert any(c["status"] == "cannot_evaluate" for c in r["criteria_results"])

@@ -1,13 +1,16 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
-import { ApiError, getEvaluation, updateEvaluation, type EvaluationDetail } from '@/api/client'
+import { ApiError, getEvaluation, updateEvaluation, type EvaluationDetail, type EvaluationUpdate } from '@/api/client'
 import { isStep, type Step } from '@/steps'
 
 export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'failed' | 'conflict'
 export type Inputs = Record<string, unknown>
 
 export const DEBOUNCE_MS = 800
+
+type StrategyName = NonNullable<EvaluationUpdate['strategy']>
+const isStrategyName = (v: string): v is StrategyName => ['ltr', 'flip', 'wholesale', 'str'].includes(v)
 
 const isObj = (v: unknown): v is Inputs => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -153,11 +156,11 @@ export const useEvaluationStore = defineStore('evaluation', () => {
   // REQ-911: PUT the new strategy with the current revision; all inputs stay stored on the server.
   // Returns true on success. A stale revision leaves the store in the usual conflict state.
   async function changeStrategy(next: string): Promise<boolean> {
-    if (id.value === null || archived.value) return false
+    if (id.value === null || archived.value || !isStrategyName(next)) return false
     if (status.value === 'dirty' || status.value === 'saving') await flush() // unsaved edits first, so the revision is current
     if (status.value === 'failed' || status.value === 'conflict') return false
     try {
-      const res = await updateEvaluation(id.value, { expected_revision: revision.value, strategy: next as 'ltr', inputs: {} })
+      const res = await updateEvaluation(id.value, { expected_revision: revision.value, strategy: next, inputs: {} })
       load(res)
       markSaved()
       return true

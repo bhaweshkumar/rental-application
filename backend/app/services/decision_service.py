@@ -20,6 +20,7 @@ def enforce_decision_rules(
     payload: dict,
     acknowledged: Optional[list[str]],
     missing: Optional[list[str]] = None,
+    by_step=None,
 ) -> None:
     """Pursue and pass need no missing fields and every current warning acknowledged.
 
@@ -31,9 +32,10 @@ def enforce_decision_rules(
     if missing is None:
         missing = payload["missing_fields"]
     if missing:
-        from app.services.calc.verdict_service import missing_fields_by_step
+        if by_step is None:
+            from app.services.calc.verdict_service import missing_fields_by_step as by_step
 
-        raise IncompleteDecisionError(list(missing), missing_fields_by_step(missing))
+        raise IncompleteDecisionError(list(missing), by_step(missing))
     required = {warning["code"] for warning in payload["warnings"]}
     if required - set(acknowledged or []):
         raise WarningsNotAcknowledgedError(payload["warnings"])

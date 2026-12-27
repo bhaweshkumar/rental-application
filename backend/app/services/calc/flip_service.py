@@ -60,8 +60,8 @@ def flip_inputs_from_profile(p: DealProfile) -> FlipInputs:
     return FlipInputs(
         address=p.property_details.address,
         state=p.property_details.state,
-        # the domain default sq_ft is not an entry; only a confirmed value counts
-        sq_ft=p.property_details.sq_ft if p.other_details.get("sq_ft_explicit") else None,
+        # Same rule as LTR: a new deal's default sq_ft is not an entry until confirmed; otherwise the stored value counts
+        sq_ft=p.property_details.sq_ft if p.other_details.get("sq_ft_explicit") or not p.other_details.get("property_defaults_unconfirmed") else None,
         purchase_price=p.acquisition_details.purchase_price,
         purchase_mode=p.other_details.get("wizard_purchase_mode"),
         closing_costs_pct=cap.closing_costs_pct if cap.closing_costs_explicit else None,
@@ -128,14 +128,22 @@ def missing_fields_by_step(names: list[str]) -> dict[str, list[str]]:
 def warnings(i: FlipInputs) -> list[dict]:
     """Explicit-zero warnings; non-blocking, acknowledged before Pursue or Pass (REQ-906)."""
     out = []
-    rate = _rate(i)
-    if rate is not None and i.sq_ft is not None and (rate == 0 or i.sq_ft == 0):
+    if i.rehab_rate_per_sqft == 0 or i.sq_ft == 0:  # an entered 0 only; a level preset is not
         out.append({"code": "FLIP_REHAB_ZERO", "message": "Rehab cost is 0.", "fields": ["rehab_rate_per_sqft"]})
     if i.monthly_holding_costs == 0:
         out.append({"code": "FLIP_HOLDING_COSTS_ZERO", "message": "Monthly holding costs are 0.", "fields": ["monthly_holding_costs"]})
     if i.selling_costs_pct == 0:
         out.append({"code": "FLIP_SELLING_COSTS_ZERO", "message": "Selling costs are 0%.", "fields": ["selling_costs_pct"]})
     return out
+
+
+def _judge_ge(value: float, target: float) -> bool:
+    """value >= target compared at cents, so float noise (26400.000000000004) never flips a boundary."""
+    return round_to_cents(value) >= round_to_cents(target)
+
+
+def _roi(net_profit: Optional[float], cash_needed: Optional[float]) -> Optional[float]:
+    return None if net_profit is None or cash_needed is None or cash_needed <= 0 else net_profit / cash_needed * 100
 
 
 def _c(x: Optional[float]) -> Optional[float]:
@@ -179,7 +187,7 @@ def calculate_flip(i: FlipInputs, engine_version: str) -> dict:
     all_in = _sum(price, closing, rehab_total, holding, financing)
     net_profit = None if arv is None or selling is None or all_in is None else arv - selling - all_in
     cash_needed = None if all_in is None or loan is None else all_in - loan
-    roi = None if net_profit is None or cash_needed is None or cash_needed <= 0 else net_profit / cash_needed * 100
+    roi = _roi(net_profit, cash_needed)
     annualized = None if roi is None or hold is None else roi * 12 / hold
     mao_pct = DEFAULT_MAO_PCT if i.mao_pct is None else i.mao_pct
     min_profit = DEFAULT_MIN_NET_PROFIT if i.min_net_profit is None else i.min_net_profit
@@ -192,11 +200,11 @@ def calculate_flip(i: FlipInputs, engine_version: str) -> dict:
         return ("pass", f"{label} meets the {unit(target)} target.") if ok else ("fail", f"{label} is below the {unit(target)} target.")
 
     usd, pct = (lambda v: f"${v:,.0f}"), (lambda v: f"{v:g}%")
-    prof = judge(net_profit, net_profit is not None and net_profit >= min_profit, "Net profit", min_profit, usd)
-    r = judge(roi, roi is not None and roi >= min_roi, "ROI", min_roi, pct)
+    prof = judge(net_profit, net_profit is not None and _judge_ge(net_profit, min_profit), "Net profit", min_profit, usd)
+    r = judge(roi, roi is not None and _judge_ge(roi, min_roi), "ROI", min_roi, pct)
     if mao is None or price is None:
         m = ("cannot_evaluate", "Max allowable offer is unavailable, so the purchase price cannot be checked.")
-    elif price <= mao:
+    elif _judge_ge(mao, price):
         m = ("pass", "The purchase price is at or below the max allowable offer.")
     else:
         m = ("fail", "The purchase price is above the max allowable offer.")
@@ -212,8 +220,8 @@ def calculate_flip(i: FlipInputs, engine_version: str) -> dict:
         status, reasons = "misses_criteria", ["Net profit is negative."]
     elif prof[0] == "fail":
         status, reasons = "misses_criteria", [prof[1]]
-    elif r[0] == "fail" or m[0] == "fail":
-        status, reasons = "near", [c[1] for c in (r, m) if c[0] == "fail"]
+    elif r[0] != "pass" or m[0] != "pass":  # a fail or an unknown optional criterion is never meets_criteria
+        status, reasons = "near", [c[1] for c in (r, m) if c[0] != "pass"]
     else:
         status, reasons = "meets_criteria", ["Net profit, ROI and the purchase price meet the criteria."]
 

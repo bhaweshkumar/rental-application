@@ -79,6 +79,9 @@ def test_pursue_blocked_by_missing_then_warnings_then_allowed(client, h):
     d = _create(client, h, strategy="flip").json()["data"]
     blocked = _decide(client, h, d["id"], 1)
     assert blocked.status_code == 422 and "INCOMPLETE_DECISION" in blocked.text and "arv" in blocked.text
+    by_step = blocked.json()["error"]["detail"][0]["missing_fields_by_step"]
+    assert set(by_step) == {"property", "financing", "value_add", "flip"}
+    assert "arv" in by_step["value_add"] and "hold_months" in by_step["flip"] and "state" in by_step["property"]
     assert _decide(client, h, d["id"], 1, "investigate_further").status_code == 200
 
     zero = {**FLIP_INPUTS, "flip": {**FLIP_INPUTS["flip"], "monthly_holding_costs": 0}}
@@ -129,3 +132,29 @@ def test_compare_with_flip_id_is_not_a_server_error(client, h):
     data = r.json()["data"]
     assert data["excluded"] == [{"id": f["id"], "reason": "unsupported_strategy"}]
     assert [x["id"] for x in data["rows"]] == [eid]
+
+
+def test_loan_amount_may_not_exceed_purchase_price(client, h):
+    d = _create(client, h, strategy="flip").json()["data"]
+    flip = {"loan_mode": "Loan amount $", "loan_amount": 250000}
+    r = _put(client, h, d["id"], 1, {"purchase_price": 200000, "flip": flip})
+    assert r.status_code == 422 and "loan_amount" in r.text
+    ok = _put(client, h, d["id"], 1, {"purchase_price": 200000, "flip": {**flip, "loan_amount": 200000}})
+    assert ok.status_code == 200
+    rev = ok.json()["data"]["revision"]
+    low = _put(client, h, d["id"], rev, {"purchase_price": 150000})  # price drop re-applies the check
+    assert low.status_code == 422 and "loan_amount" in low.text
+    # unknown price: the check applies once price is known
+    d2 = _create(client, h, strategy="flip").json()["data"]
+    assert _put(client, h, d2["id"], 1, {"flip": flip}).status_code == 200
+    assert _put(client, h, d2["id"], 2, {"purchase_price": 100000}).status_code == 422
+
+
+def test_sq_ft_from_unconfirmed_free_deal_counts_when_shown(client, h, db):
+    from app.services import evaluation_service as svc
+    from app.services.calc.flip_service import flip_inputs_from_profile
+    p = svc.build_new_profile("n", "1 Main St")
+    p.property_details.sq_ft = 1800  # as a lead or provider import would store it
+    assert flip_inputs_from_profile(p).sq_ft is None  # new deals still need an explicit value
+    p.other_details.pop("property_defaults_unconfirmed")
+    assert flip_inputs_from_profile(p).sq_ft == 1800
