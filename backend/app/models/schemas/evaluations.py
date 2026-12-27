@@ -10,8 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.constants import ASSET_TYPE_OPTIONS, MARKET_PHASE_OPTIONS, US_STATES
 
-STEPS = ("property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "analysis", "decision")
-Step = Literal["property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "analysis", "decision"]
+STEPS = ("property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "str", "analysis", "decision")
+Step = Literal["property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "str", "analysis", "decision"]
 
 # Finite only; 1e12 cap keeps sums finite and JSON-storable.
 Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
@@ -160,6 +160,39 @@ class WholesaleCriteriaInputs(_Strict):
     min_net_profit: Optional[Money] = None
 
 
+# Phase 11 12-month tables (REQ-1202): exactly 12 entries, each null (use the flat value) or in range.
+_Months12 = dict(min_length=12, max_length=12)
+
+
+class StrInputs(_Strict):
+    """Short-term rental inputs. Only sent values are stored; explicit null removes a value."""
+
+    adr: Optional[Money] = None
+    occupancy_pct: Optional[Pct] = None
+    avg_stay_nights: Optional[float] = Field(default=None, ge=0.5, le=365, allow_inf_nan=False)
+    cleaning_cost_per_turn: Optional[Money] = None
+    platform_fee_pct: Optional[Pct] = None
+    management_pct: Optional[Pct] = None
+    str_tax_pct: Optional[Pct] = None
+    monthly_supplies: Optional[Money] = None
+    monthly_utilities: Optional[Money] = None
+    monthly_insurance: Optional[Money] = None
+    monthly_property_taxes: Optional[Money] = None
+    monthly_hoa: Optional[Money] = None
+    monthly_software: Optional[Money] = None
+    monthly_other_fixed: Optional[Money] = None
+    furnishing_cost: Optional[Money] = None
+    occupancy_by_month: Optional[Annotated[list[Optional[Pct]], Field(**_Months12)]] = None
+    adr_by_month: Optional[Annotated[list[Optional[Money]], Field(**_Months12)]] = None
+
+
+class StrCriteriaInputs(_Strict):
+    """STR benchmarks. Explicit 0 is valid and not a default; explicit null reverts to the default."""
+
+    monthly_cash_flow_target: Optional[Money] = None
+    dscr_target: Optional[Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]] = None
+
+
 class ProjectionInputs(_Strict):
     """Proforma/DCF assumptions. Only sent values are stored; explicit null reverts to the default."""
 
@@ -275,6 +308,8 @@ class EvaluationInputs(_Strict):
     depreciation: Optional[DepreciationInputs] = None
     profit_first: Optional[ProfitFirstTaps] = None
     provider_sources: Optional[ProviderSourcesInputs] = None
+    str_criteria: Optional[StrCriteriaInputs] = None
+    str: Optional[StrInputs] = None  # last: the name shadows the builtin inside this class body
 
 
 class EvaluationUpdate(_Strict):
