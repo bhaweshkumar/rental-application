@@ -19,13 +19,16 @@ const apiFieldErrors = ref<Record<string, string>>({})
 const submitted = ref(false)
 const strategies = ref<StrategyInfo[]>([])
 const strategy = ref('ltr')
+const strategiesLoaded = ref(false)
 
-// The enabled list comes from the API. If it cannot load, the picker is hidden and the server default (ltr) applies.
+// The enabled list comes from the API. If it cannot load, a notice shows and the server default (ltr) applies.
 onMounted(async () => {
   try {
     strategies.value = await listStrategies()
   } catch {
     strategies.value = []
+  } finally {
+    strategiesLoaded.value = true
   }
 })
 
@@ -95,6 +98,9 @@ async function submit() {
       <small v-if="submitted && errors.address" id="eval-address-err" role="alert">{{ errors.address }}</small>
     </p>
     <StrategyPicker v-if="strategies.length" v-model="strategy" :strategies="strategies" />
+    <p v-if="strategiesLoaded && !strategies.length" role="status" data-testid="strategy-notice">
+      Strategy list unavailable. Creating a long-term rental.
+    </p>
     <Button type="submit" label="Start evaluation" :loading="submitting" />
   </form>
 </template>
