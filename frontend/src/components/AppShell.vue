@@ -2,7 +2,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
+import CommandPalette from '@/components/CommandPalette.vue'
+import ShortcutHelp from '@/components/ShortcutHelp.vue'
 import UndoToast from '@/components/UndoToast.vue'
+import { useShortcuts } from '@/composables/useShortcuts'
 import { isStep, STEP_LABELS } from '@/steps'
 import { useLeadNotificationsStore } from '@/stores/leadNotifications'
 
@@ -18,6 +21,7 @@ const LIVE: { label: string; to: string; section: Section; name?: string }[] = [
 const SOON = [ 'Portfolio', 'Market Research', 'Reports']
 
 const route = useRoute()
+useShortcuts()
 const leads = useLeadNotificationsStore()
 onMounted(leads.start)
 onBeforeUnmount(leads.stop)
@@ -102,6 +106,8 @@ const crumbs = computed(() => {
       </main>
     </div>
     <UndoToast />
+    <CommandPalette />
+    <ShortcutHelp />
   </div>
 </template>
 

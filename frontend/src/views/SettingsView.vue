@@ -16,6 +16,7 @@ import {
   type ProviderState,
   type WebhookState,
 } from '@/api/client'
+import { setShortcutsEnabled, shortcutsEnabled } from '@/composables/useShortcuts'
 import { formatCurrencyWhole, formatNumber } from '@/format'
 
 const state = ref<ProviderState | null>(null)
@@ -155,6 +156,14 @@ const PROP_ROWS = [
 
 <template>
   <h1>Settings</h1>
+  <section aria-labelledby="shortcuts-h">
+    <h2 id="shortcuts-h">Keyboard shortcuts</h2>
+    <label class="shortcut-toggle">
+      <input type="checkbox" data-testid="shortcuts-toggle" :checked="shortcutsEnabled" @change="setShortcutsEnabled(($event.target as HTMLInputElement).checked)" />
+      Single-key shortcuts (g then a letter, n, ?)
+    </label>
+    <p>Stored on this device only. Cmd or Ctrl+K always works.</p>
+  </section>
   <p v-if="hosted" role="status">Provider settings are available only when the app runs locally on your computer.</p>
   <p v-else-if="loadError" role="alert">{{ loadError }}</p>
   <template v-else-if="state">
@@ -253,6 +262,8 @@ const PROP_ROWS = [
 </template>
 
 <style scoped>
+.shortcut-toggle { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.shortcut-toggle input { width: 1.5rem; height: 1.5rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 section { margin-bottom: 1.5rem; }
 </style>
