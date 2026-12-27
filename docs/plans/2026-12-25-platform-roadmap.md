@@ -149,7 +149,13 @@ All answered on 2026-12-25 (see the decisions table). Remaining open items befor
   - **Wholesaler costs:** net wholesale profit = assignment fee - marketing cost - closing costs. Earnest money is not a cost.
   - **Criteria defaults (labeled assumptions, editable per evaluation):** investor target 70% of ARV, minimum net wholesale profit $10,000, and the spread must cover the fee.
   - Wholesale reuses the 70% rule from the Flip spec and the strategy registry, the `/app/deals/:id/:step` route and the Change strategy control. It adds no top-level route.
-- Status: foundation (spec 1, Phase 6), Flip (spec 2, Phase 8) and the workspace shell (Phase 7) are merged, pending owner acceptance. Wholesale (spec 3) is scoped. Next step: draft the Wholesale spec.
+- STR scoping answers from the owner on 2026-12-27 (spec 4):
+  - **Occupancy:** a flat occupancy percent and average daily rate (ADR) by default, with an optional 12-month table to override each month. When monthly values exist, results use them. Seasonality is optional, so a quick check stays fast.
+  - **Financing:** reuse the LTR Financing step and inputs (cash or one mortgage: LTV or down payment, rate, term, closing costs), with DSCR on net operating income. A strategy switch keeps them.
+  - **Operating expenses:** STR cost lines on a new STR step: platform fee percent, cleaning cost per turn, supplies, utilities, management percent, STR tax percent, and fixed monthly costs (insurance, taxes, HOA, software). The LTR Expenses step is not used.
+  - **Furnishing and setup cost:** a one-time input added to total cash invested, so cash-on-cash return is honest. It does not reduce net operating income.
+  - STR reuses the strategy registry, the `/app/deals/:id/:step` route, the Financing step and Change strategy, and the Phase 10 design system. It adds no top-level route.
+- Status: foundation (spec 1, Phase 6), Flip (spec 2, Phase 8), Wholesale (spec 3, Phase 9), the workspace shell (Phase 7) and the UI polish (Phase 10) are merged, pending owner acceptance. STR (spec 4) is scoped. Next step: draft the STR spec.
 
 ### Task 5: P-D3 Market data and wholesale (placeholder)
 
