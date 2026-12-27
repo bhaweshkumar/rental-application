@@ -16,6 +16,7 @@ import {
   type ProviderState,
   type WebhookState,
 } from '@/api/client'
+import { formatCurrencyWhole, formatNumber } from '@/format'
 
 const state = ref<ProviderState | null>(null)
 const hosted = ref(false)
@@ -143,8 +144,8 @@ const copy = async () => {
 const ready = computed(() => !!state.value?.configured && !!state.value?.consent)
 // Unknown is null and reads "Unavailable", never 0.
 const show = (v: number | string | null, fmt: (n: number) => string = String) => (v === null || v === undefined ? 'Unavailable' : typeof v === 'number' ? fmt(v) : v)
-const money = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
-const num = (n: number) => n.toLocaleString('en-US')
+const money = (n: number) => formatCurrencyWhole(n) ?? ''
+const num = (n: number) => formatNumber(n) ?? ''
 const range = (lo: number | null, hi: number | null) => (lo === null || hi === null ? 'Unavailable' : `${money(lo)} to ${money(hi)}`)
 const PROP_ROWS = [
   ['formatted_address', 'Address'], ['property_type', 'Property type'], ['bedrooms', 'Bedrooms'], ['bathrooms', 'Bathrooms'],

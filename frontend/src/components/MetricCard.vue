@@ -1,5 +1,7 @@
 <script setup lang="ts">
-defineProps<{
+import { computed } from 'vue'
+
+const props = defineProps<{
   id: string
   label: string
   unit: string // period or unit text, e.g. "per year"
@@ -11,12 +13,14 @@ defineProps<{
   updating?: boolean
   note?: string // extra text meaning, e.g. negative cash flow
 }>()
+// The minus sign stays in the text, so color is never the only signal.
+const negative = computed(() => props.value?.startsWith('-') === true && !props.updating)
 </script>
 
 <template>
   <article :aria-labelledby="`m-${id}-h`" :aria-busy="updating" class="metric-card" :data-testid="`metric-${id}`">
     <h3 :id="`m-${id}-h`">{{ label }} <small>({{ unit }})</small></h3>
-    <p class="value" :data-testid="`value-${id}`">
+    <p class="value" :class="{ negative }" :data-testid="`value-${id}`">
       <template v-if="updating">Updating…</template>
       <template v-else-if="value !== null">{{ value }}</template>
       <template v-else>{{ unavailableText ?? 'Not available yet' }}</template>
@@ -38,5 +42,6 @@ defineProps<{
 .metric-card h3 { margin: 0 0 0.25rem; font-size: 1rem; }
 .metric-card small { font-weight: 400; color: #475569; }
 .value { font-size: 1.5rem; font-weight: 700; margin: 0.25rem 0; }
+.value.negative { color: #b91c1c; } /* 6.5:1 on white */
 .note, .inputs, .missing { color: #334155; margin: 0.25rem 0; }
 </style>
