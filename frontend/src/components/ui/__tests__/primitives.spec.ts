@@ -8,7 +8,7 @@ import KpiGrid from '../KpiGrid.vue'
 import KpiTile from '../KpiTile.vue'
 import PageSection from '../PageSection.vue'
 
-const source = (name: string) => readFileSync(new URL(`../${name}.vue`, import.meta.url), 'utf8')
+const source = (name: string) => readFileSync(`${process.cwd()}/src/components/ui/${name}.vue`, 'utf8')
 
 describe('layout primitives', () => {
   it('CardGrid and KpiGrid render their slot in an overflow-safe auto-fit grid', () => {
