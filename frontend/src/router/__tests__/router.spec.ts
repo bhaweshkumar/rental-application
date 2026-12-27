@@ -23,6 +23,17 @@ describe('workspace routes (REQ-801)', () => {
     ['/app/deals/d1/activity', 'deal-activity'],
     ['/app/deals/d1/income', 'deal-step'],
     ['/app/settings/integrations', 'settings-integrations'],
+    ['/app/portfolio', 'module-portfolio'],
+    ['/app/inbox', 'module-inbox'],
+    ['/app/reports', 'module-reports'],
+    ['/app/listings', 'module-listings'],
+    ['/app/leasing', 'module-leasing'],
+    ['/app/stays', 'module-stays'],
+    ['/app/rent', 'module-rent-ledger'],
+    ['/app/maintenance', 'module-maintenance'],
+    ['/app/sales', 'module-sales'],
+    ['/app/market', 'module-deals-market'],
+    ['/app/unknown', 'not-found'],
     ['/nowhere', 'not-found'],
   ])('%s resolves to %s', async (path, name) => {
     const router = make()

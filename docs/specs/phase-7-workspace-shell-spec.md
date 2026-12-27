@@ -51,12 +51,13 @@ Goals:
 
 - Organizations, roles and the org switcher (roadmap C14), and role-based
   navigation. Navigation visibility is a code-level registry, not a permission.
-- Navigation entries for Listings, Leasing, Stays, Rent & Ledger, Maintenance and
-  Sales. They have no spec and no code, and the UX spec says nav items appear only
-  for capabilities the user holds.
+- Any behavior for Listings, Leasing, Stays, Rent & Ledger, Maintenance, Sales,
+  Portfolio, Inbox, Reports and Market. Amended 2026-12-27: they show in the sidebar
+  and open a placeholder page only (REQ-809). Each module's real screens arrive
+  with its own spec.
 - New deal routes: `/app/deals/:id` (the redirect), `quick`, `results`,
-  `scenarios`, `sensitivity`, `projections`, `comps`, `report`, `/app/deals/settings`
-  and `/app/market`. Each arrives with its own spec.
+  `scenarios`, `sensitivity`, `projections`, `comps`, `report` and
+  `/app/deals/settings`. Each arrives with its own spec.
 - Collapsing the sidebar to icons at the `lg` breakpoint. It needs an icon set and
   no icon library is installed (roadmap C7). The mobile drawer stays.
 - The optional right rail, dark mode, a chart library and any new dependency.
@@ -139,22 +140,23 @@ filtered to new leads.
 
 - Behavior: One registry module lists the navigation entries. Each entry has an id,
   label, target path, section and a status of `live`, `planned` or `hidden`. The
-  sidebar renders from it. `live` entries are links, `planned` entries are
-  non-links marked "Not yet available" (as today), `hidden` entries do not render.
+  sidebar renders from it. `live` entries are links, `planned` entries are links to
+  a "Coming soon" placeholder page (amended 2026-12-27, REQ-809), `hidden` entries do
+  not render.
 
   | Entry | Status now |
   | --- | --- |
   | Home | live |
   | Deals | live, with sub-entries Pipeline, New analysis, Compare, Import (live) and Market (planned) |
   | Portfolio, Inbox, Reports | planned |
-  | Listings, Leasing, Stays, Rent & Ledger, Maintenance, Sales | hidden |
+  | Listings, Leasing, Stays, Rent & Ledger, Maintenance, Sales | planned (amended 2026-12-27; were hidden) |
   | Settings | live |
 
   The sub-entries of Deals show only while a Deals route is active. The current
   section link carries `aria-current="page"`. The unread-lead badge and its
   accessible name move from "My Properties" to "Deals".
-- Acceptance criteria: nav labels and states match the table. The planned items are
-  not links. Hidden items are absent from the DOM. The lead badge and its
+- Acceptance criteria: nav labels and states match the table. Planned items are
+  links to their placeholder route (REQ-809). Hidden items are absent from the DOM. The lead badge and its
   `aria-label` ("Deals, N new leads") still appear when unread leads exist.
 
 ### REQ-804: Top bar
@@ -218,6 +220,23 @@ filtered to new leads.
   A sub-navigation inside Settings is not built until a second section exists.
 - Acceptance criteria: the provider settings, webhook and shortcut toggle work at
   the new path and the old `/settings` redirects.
+
+### REQ-809: Placeholder module routes (amendment, 2026-12-27)
+
+- Behavior: Each `planned` registry entry has a route that renders one shared
+  "Coming soon" page inside the shell. Routes: `/app/portfolio`, `/app/inbox`,
+  `/app/reports`, `/app/listings`, `/app/leasing`, `/app/stays`, `/app/rent`,
+  `/app/maintenance`, `/app/sales` and `/app/market`. The page has an `h1` with the
+  module name and one sentence saying it is not built yet. It has no data, no
+  actions and no API calls. Breadcrumbs read `Home › <module>`; Market reads
+  `Home › Deals › Market` and keeps the Deals sub-navigation. The sidebar entry is a
+  link marked with a "Coming soon" label, and carries `aria-current="page"` on its
+  route. Unknown `/app/*` paths still render Not found.
+- Acceptance criteria: every route above renders its module name as the `h1`. The
+  nine top-level entries and the Market sub-entry are links. No request goes to the
+  API from these pages. Adding a module later means changing its entry to `live`
+  and its route to a real view.
+- Traces to: the owner's request of 2026-12-27 to see all modules in the route tree.
 
 ## Non-Functional Requirements
 

@@ -31,7 +31,8 @@ watch(() => route.fullPath, () => (menuOpen.value = false))
 const inSection = (item: NavEntry) => item.section !== undefined && route.meta.section === item.section
 const isCurrent = (item: NavEntry) => item.routes?.includes(String(route.name)) ?? false
 // The section link is the page marker; a matching sub-entry is marked "true" so only one link says "page".
-const current = (item: NavEntry, child = false) => (child ? (isCurrent(item) ? 'true' : undefined) : inSection(item) ? 'page' : undefined)
+const current = (item: NavEntry, child = false) =>
+  child ? (isCurrent(item) ? 'true' : undefined) : inSection(item) || (item.status === 'planned' && isCurrent(item)) ? 'page' : undefined
 
 type Crumb = { label: string } | { label: string; to: string }
 const crumbs = computed<Crumb[]>(() => {
@@ -61,33 +62,27 @@ const crumbs = computed<Crumb[]>(() => {
       <ul>
         <li v-for="item in entries" :key="item.id">
           <RouterLink
-            v-if="item.status === 'live'"
             :to="item.path"
             class="nav-item"
-            :class="{ active: inSection(item) }"
+            :class="{ active: inSection(item) || isCurrent(item) }"
             :aria-current="current(item)"
             :aria-label="linkName(item)"
           >
             {{ item.label }}
             <span v-if="linkName(item)" class="lead-badge" data-testid="lead-badge" aria-hidden="true">{{ badge }}</span>
+            <span v-if="item.status === 'planned'" class="soon">Coming soon</span>
           </RouterLink>
-          <span v-else class="nav-item disabled" aria-disabled="true">
-            {{ item.label }} <span class="soon">Not yet available</span>
-          </span>
           <ul v-if="item.children && inSection(item)" class="sub" :aria-label="`${item.label} pages`">
             <li v-for="child in item.children" :key="child.id">
               <RouterLink
-                v-if="child.status === 'live'"
                 :to="child.path"
                 class="nav-item sub-item"
                 :class="{ active: isCurrent(child) }"
                 :aria-current="current(child, true)"
               >
                 {{ child.label }}
+                <span v-if="child.status === 'planned'" class="soon">Coming soon</span>
               </RouterLink>
-              <span v-else class="nav-item sub-item disabled" aria-disabled="true">
-                {{ child.label }} <span class="soon">Not yet available</span>
-              </span>
             </li>
           </ul>
         </li>
@@ -164,10 +159,6 @@ a.nav-item:hover {
   color: var(--p-primary-color);
   font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--p-primary-color);
-}
-.nav-item.disabled {
-  color: var(--p-surface-600);
-  cursor: not-allowed;
 }
 .lead-badge {
   display: inline-block;

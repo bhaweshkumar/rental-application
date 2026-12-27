@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import { isStep } from '@/steps'
+import { PLANNED_ENTRIES } from '@/workspaceNav'
 import { legacyRedirectRoutes } from './legacyRedirects'
 
 declare module 'vue-router' {
@@ -32,6 +33,13 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/SettingsView.vue'),
     meta: { section: 'settings', title: 'Settings' },
   },
+  // REQ-809: planned modules open one shared placeholder until their own spec ships.
+  ...PLANNED_ENTRIES.map((e) => ({
+    path: e.path,
+    name: `module-${e.id}`,
+    component: () => import('@/views/ModulePlaceholderView.vue'),
+    meta: { title: e.label, ...(e.id === 'deals-market' ? { section: 'deals' as const } : {}) },
+  })),
   ...legacyRedirectRoutes,
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue'), meta: { title: 'Not found' } },
 ]
