@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft, 2026-12-27. Awaiting owner approval. It is spec 2 of 4 under roadmap Task 4
+Approved by the owner on 2026-12-27 (decisions D1 to D8 stand as written). It is spec 2 of 4 under roadmap Task 4
 (`docs/plans/2026-12-25-platform-roadmap.md`) and builds on the strategy foundation
 (`phase-6-strategy-foundation-spec.md`, REQ-701 to REQ-707) and the workspace shell
 (`phase-7-workspace-shell-spec.md`, REQ-801 to REQ-809). Wholesale and short-term
