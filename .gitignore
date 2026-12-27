@@ -41,6 +41,9 @@ frontend/dist
 frontend/test-results
 frontend/playwright-report
 
+# Local UI reference material (third-party build output, never commit)
+docs/Fiduciary Manager*/
+
 # Preserved CRM import source files (real financial data)
 imports/
 backend/imports/
