@@ -1,107 +1,148 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { createPinia } from 'pinia'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createPinia, setActivePinia } from 'pinia'
+import PrimeVue from 'primevue/config'
+import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 
 vi.mock('@/api/client', async (orig) => ({
   ...(await orig<typeof import('@/api/client')>()),
   getLeadNotifications: vi.fn<typeof import('@/api/client').getLeadNotifications>(),
 }))
 import { getLeadNotifications } from '@/api/client'
+import { routes } from '@/router'
+import { useEvaluationStore } from '@/stores/evaluation'
 import AppShell from '../AppShell.vue'
-
 
 const Stub = { template: '<p>view</p>' }
 
-async function shell(path: string, slots = {}, unread = 0) {
+async function shell(path: string, slots = {}, unread = 0, deal?: { id: string; name: string }) {
   vi.mocked(getLeadNotifications).mockResolvedValue({ unread })
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [
-      { path: '/', component: Stub, meta: { section: 'home', title: 'Home' } },
-      { path: '/evaluate/new', component: Stub, meta: { section: 'evaluate', title: 'Evaluate Property' } },
-      { path: '/properties', component: Stub, meta: { section: 'properties', title: 'My Properties' } },
-      { path: '/compare', name: 'compare', component: Stub, meta: { section: 'properties', title: 'Compare' } },
-      { path: '/evaluations/:id/:step', name: 'evaluation', component: Stub, meta: { section: 'properties' } },
-    ],
-  })
+  const router = createRouter({ history: createMemoryHistory(), routes: routes.map((r) => ('component' in r ? { ...r, component: Stub } : r)) as RouteRecordRaw[] })
   await router.push(path)
   await router.isReady()
-  const w = mount(AppShell, { global: { plugins: [router, createPinia()] }, slots })
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  if (deal) Object.assign(useEvaluationStore(), deal)
+  const w = mount(AppShell, { global: { plugins: [router, pinia, PrimeVue] }, slots })
   await flushPromises()
   return w
 }
+const primary = (w: Awaited<ReturnType<typeof shell>>) => w.find('nav[aria-label="Primary"]')
+const crumbText = (w: Awaited<ReturnType<typeof shell>>) => w.findAll('nav[aria-label="Breadcrumb"] li').map((li) => li.text())
 
-describe('AppShell', () => {
-  it('renders live items as links and unavailable items as non-links', async () => {
-    const wrapper = await shell('/')
-    const live = wrapper.findAll('nav[aria-label="Primary"] a')
-    expect(live.map((a) => a.text())).toEqual(['Home', 'Evaluate Property', 'My Properties', 'Compare', 'Settings'])
-    for (const label of ['Portfolio', 'Market Research', 'Reports']) {
-      const item = wrapper.findAll('[aria-disabled="true"]').find((el) => el.text().startsWith(label))!
+describe('AppShell navigation (REQ-803)', () => {
+  it('renders live entries as links and planned ones as non-links; hidden ones are absent', async () => {
+    const w = await shell('/app')
+    expect(primary(w).findAll('a').map((a) => a.text())).toEqual(['Home', 'Deals', 'Settings'])
+    for (const label of ['Portfolio', 'Inbox', 'Reports']) {
+      const item = w.findAll('[aria-disabled="true"]').find((el) => el.text().startsWith(label))!
       expect(item.element.tagName).not.toBe('A')
       expect(item.attributes('href')).toBeUndefined()
       expect(item.attributes('tabindex')).toBeUndefined()
       expect(item.text()).toContain('Not yet available')
     }
+    for (const label of ['Listings', 'Leasing', 'Stays', 'Rent & Ledger', 'Maintenance', 'Sales']) {
+      expect(primary(w).text()).not.toContain(label)
+    }
   })
 
-  it('marks only the active section with aria-current', async () => {
-    const wrapper = await shell('/evaluate/new')
-    const current = wrapper.findAll('nav[aria-label="Primary"] [aria-current="page"]')
-    expect(current.map((el) => el.text())).toEqual(['Evaluate Property'])
+  it('shows the Deals sub-entries only on a Deals route', async () => {
+    expect(primary(await shell('/app')).text()).not.toContain('Pipeline')
+    const w = await shell('/app/deals/compare')
+    const sub = w.get('ul.sub')
+    expect(sub.findAll('a').map((a) => a.text())).toEqual(['Pipeline', 'New analysis', 'Compare', 'Import'])
+    const market = sub.findAll('[aria-disabled="true"]').find((el) => el.text().startsWith('Market'))!
+    expect(market.element.tagName).not.toBe('A')
+    expect(market.text()).toContain('Not yet available')
+    expect(sub.findAll('[aria-current]').map((el) => el.text())).toEqual(['Compare'])
   })
 
-  it('keeps My Properties active on an evaluation route and shows breadcrumbs', async () => {
-    const wrapper = await shell('/evaluations/abc/income')
-    expect(wrapper.find('nav[aria-label="Primary"] [aria-current="page"]').text()).toBe('My Properties')
-    expect(wrapper.find('nav[aria-label="Breadcrumb"]').text()).toContain('Evaluation: Income')
+  it('marks only the active section link with aria-current="page"', async () => {
+    const w = await shell('/app/deals/new')
+    expect(primary(w).findAll('[aria-current="page"]').map((el) => el.text())).toEqual(['Deals'])
+    expect(primary(await shell('/app/settings/integrations')).findAll('[aria-current="page"]').map((el) => el.text())).toEqual(['Settings'])
   })
 
-  it('shows the evaluation header only when provided', async () => {
-    expect((await shell('/')).find('.evaluation-header').exists()).toBe(false)
-    const wrapper = await shell('/evaluations/abc/income', { 'evaluation-header': 'Maple St duplex' })
-    expect(wrapper.find('.evaluation-header').text()).toBe('Maple St duplex')
+  it('keeps Deals active on a deal route', async () => {
+    const w = await shell('/app/deals/abc/income')
+    expect(primary(w).find('[aria-current="page"]').text()).toBe('Deals')
   })
 
   it('has landmarks, skip link and a menu toggle', async () => {
-    const wrapper = await shell('/')
-    expect(wrapper.find('header').exists()).toBe(true)
-    expect(wrapper.find('main#main').exists()).toBe(true)
-    expect(wrapper.find('a.skip-link').attributes('href')).toBe('#main')
-    const button = wrapper.find('button.menu-button')
+    const w = await shell('/app')
+    expect(w.find('header').exists()).toBe(true)
+    expect(w.find('main#main').exists()).toBe(true)
+    expect(w.find('a.skip-link').attributes('href')).toBe('#main')
+    const button = w.find('button.menu-button')
     expect(button.attributes('aria-expanded')).toBe('false')
     await button.trigger('click')
     expect(button.attributes('aria-expanded')).toBe('true')
+    expect(w.get('#primary-nav').classes()).toContain('open')
   })
 
+  it('shows the page-header slot only when provided', async () => {
+    expect((await shell('/app')).find('.page-header-slot').exists()).toBe(false)
+    const w = await shell('/app/deals/abc/income', { 'page-header': 'Maple St duplex' })
+    expect(w.find('.page-header-slot').text()).toBe('Maple St duplex')
+  })
+})
+
+describe('AppShell breadcrumbs (REQ-805)', () => {
+  it.each([
+    ['/app', ['Home']],
+    ['/app/deals', ['Home', 'Deals']],
+    ['/app/deals/compare', ['Home', 'Deals', 'Compare']],
+    ['/app/deals/new', ['Home', 'Deals', 'New analysis']],
+    ['/app/deals/import', ['Home', 'Deals', 'Import']],
+    ['/app/settings/integrations', ['Home', 'Settings']],
+  ])('%s', async (path, expected) => {
+    expect(crumbText(await shell(path))).toEqual(expected)
+  })
+
+  it.each([
+    ['/app/deals/e1/income', 'Income'],
+    ['/app/deals/e1/history', 'History'],
+    ['/app/deals/e1/history/analysis/r1', 'Saved record'],
+    ['/app/deals/e1/activity', 'Activity'],
+  ])('deal route %s ends with %s and names the deal', async (path, last) => {
+    const w = await shell(path, {}, 0, { id: 'e1', name: 'Maple St duplex' })
+    expect(crumbText(w)).toEqual(['Home', 'Deals', 'Maple St duplex', last])
+    expect(w.findAll('nav[aria-label="Breadcrumb"] a')[2]!.attributes('href')).toBe('/app/deals/e1/property')
+  })
+
+  it('shows "Deal" while the name has not loaded, never an id', async () => {
+    expect(crumbText(await shell('/app/deals/e1/income'))[2]).toBe('Deal')
+    expect(crumbText(await shell('/app/deals/e1/income', {}, 0, { id: 'other', name: 'Other' }))[2]).toBe('Deal')
+  })
+})
+
+describe('AppShell lead badge', () => {
   it('hides the badge at 0 and keeps the plain link name', async () => {
-    const w = await shell('/', {}, 0)
+    const w = await shell('/app', {}, 0)
     expect(w.find('[data-testid="lead-badge"]').exists()).toBe(false)
-    const link = w.findAll('nav[aria-label="Primary"] a').find((a) => a.text() === 'My Properties')!
+    const link = primary(w).findAll('a').find((a) => a.text() === 'Deals')!
     expect(link.attributes('aria-label')).toBeUndefined()
   })
 
   it('shows the count and includes it in the accessible name', async () => {
-    const w = await shell('/', {}, 3)
+    const w = await shell('/app', {}, 3)
     expect(w.get('[data-testid="lead-badge"]').text()).toBe('3')
-    const link = w.get('[data-testid="lead-badge"]').element.closest('a')!
-    expect(link.getAttribute('aria-label')).toBe('My Properties, 3 new leads')
-    expect(w.findAll('[data-testid="lead-badge"]')).toHaveLength(1) // Compare has none
+    expect(w.get('[data-testid="lead-badge"]').element.closest('a')!.getAttribute('aria-label')).toBe('Deals, 3 new leads')
+    expect(w.findAll('[data-testid="lead-badge"]')).toHaveLength(1)
   })
 
   it('uses the singular and caps at 99+', async () => {
-    const one = await shell('/', {}, 1)
-    expect(one.get('a[aria-label]').attributes('aria-label')).toBe('My Properties, 1 new lead')
-    const many = await shell('/', {}, 150)
+    const one = await shell('/app', {}, 1)
+    expect(primary(one).get('a[aria-label]').attributes('aria-label')).toBe('Deals, 1 new lead')
+    const many = await shell('/app', {}, 150)
     expect(many.get('[data-testid="lead-badge"]').text()).toBe('99+')
-    expect(many.get('a[aria-label]').attributes('aria-label')).toBe('My Properties, 150 new leads')
+    expect(primary(many).get('a[aria-label]').attributes('aria-label')).toBe('Deals, 150 new leads')
   })
 
   it('announces an increase in a polite live region', async () => {
     vi.useFakeTimers()
     try {
-      const w = await shell('/', {}, 1)
+      const w = await shell('/app', {}, 1)
       const region = w.get('[data-testid="lead-announcement"]')
       expect(region.attributes('aria-live')).toBe('polite')
       expect(region.text()).toBe('')
