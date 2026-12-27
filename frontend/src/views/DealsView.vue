@@ -182,17 +182,17 @@ async function setArchived(id: string, name: string, value: boolean) {
     <p v-else-if="store.items.length === 0">No evaluations yet. <RouterLink to="/app/deals/new">Evaluate a property</RouterLink>.</p>
     <template v-else>
       <section v-for="sec in sections" :key="sec.status" :data-testid="`section-${sec.status}`">
-        <h3 class="num">{{ statusLabel(sec.status) }} ({{ sec.items.length }})</h3>
+        <h3 class="section-heading">{{ statusLabel(sec.status) }} ({{ sec.items.length }})</h3>
         <p v-if="sec.items.length === 0 && newOnly">No new leads in {{ statusLabel(sec.status) }}.</p>
         <p v-else-if="sec.items.length === 0">No evaluations in {{ statusLabel(sec.status) }}.</p>
-        <ul v-else class="deal-list">
+        <ul v-else class="dense-list">
       <li v-for="item in sec.items" :key="item.id">
         <strong>{{ item.name }}</strong>
         <span v-if="item.lead_received_at" class="lead-tag" data-testid="lead-tag"> [Lead]</span>
         <strong v-if="item.lead_unread" class="new-marker" data-testid="new-marker"> New</strong>
-        <span v-if="item.address" class="address"><span class="sep" aria-hidden="true"> - </span>{{ item.address }}</span>
-        <span class="sep" aria-hidden="true"> - </span><span class="chip chip-info" data-testid="strategy-label">{{ STRATEGY_LABELS[item.strategy ?? 'ltr'] ?? item.strategy }}</span>
-        <span class="sep" aria-hidden="true"> - </span><template v-if="store.archived"><strong class="chip chip-neutral">Archived</strong><span class="sep" aria-hidden="true"> - </span></template><span class="chip" :class="item.complete ? 'chip-success' : 'chip-warning'">{{ item.complete ? 'Complete' : 'Incomplete' }}</span>
+        <span v-if="item.address" class="address">{{ item.address }}</span>
+        <span class="chip chip-info" data-testid="strategy-label">{{ STRATEGY_LABELS[item.strategy ?? 'ltr'] ?? item.strategy }}</span>
+        <template v-if="store.archived"><strong class="chip chip-neutral">Archived</strong></template><span class="chip" :class="item.complete ? 'chip-success' : 'chip-warning'">{{ item.complete ? 'Complete' : 'Incomplete' }}</span>
         <span v-if="store.archived">Status: {{ statusLabel(statusOf(item)) }}</span>
         <label v-else>
           Status
@@ -235,35 +235,22 @@ async function setArchived(id: string, name: string, value: boolean) {
 
 <style scoped>
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.sep {
-  display: none;
-}
-.deal-list {
-  list-style: none;
-  margin: 0 0 var(--space-5);
-  padding: 0;
-  border-top: var(--border);
-  font-size: var(--text-sm);
-}
-.deal-list > li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  min-height: var(--row-height);
-  padding: var(--space-1) var(--space-2);
-  border-bottom: var(--border);
-}
-.deal-list > li:hover {
-  background: var(--color-hover);
-}
-.deal-list .address {
+.dense-list .address {
   color: var(--color-text-muted);
 }
-.deal-list label {
+.dense-list label {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+}
+.section-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: var(--space-2) 0;
+  background: var(--p-surface-50);
+  font-size: var(--text-md);
 }
 .new-marker {
   color: var(--status-danger-text);

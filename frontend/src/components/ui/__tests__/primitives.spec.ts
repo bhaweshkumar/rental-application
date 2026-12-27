@@ -82,3 +82,12 @@ describe('KpiGrid list mode and KpiTile attributes', () => {
     expect(w.classes()).toContain('has-action')
   })
 })
+
+describe('FieldRow error slot', () => {
+  it('keeps a fixed error slot so an error does not shift the layout', () => {
+    const w = mount(FieldRow, { props: { id: 'f9', label: 'X' } })
+    expect(w.find('.field-row-error').exists()).toBe(true)
+    expect(w.find('.field-error').exists()).toBe(false)
+    expect(source('FieldRow')).toMatch(/\.field-row-error \{\s*min-height: var\(--space-5\)/)
+  })
+})

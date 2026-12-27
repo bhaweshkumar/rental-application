@@ -49,9 +49,19 @@ h3 {
   select,
   [role='row'] {
     transition:
-      background-color var(--motion-base) var(--ease),
+      background-color var(--motion-fast) var(--ease),
       border-color var(--motion-base) var(--ease),
       color var(--motion-base) var(--ease);
+  }
+}
+
+/* Reduced motion: neutralize transitions and animations everywhere, including PrimeVue's own. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }
 

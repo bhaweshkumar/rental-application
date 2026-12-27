@@ -96,6 +96,7 @@ describe('CompareView', () => {
     expect(w.find('[data-testid="direction"]').text()).toContain('Lower is better')
     expect(w.find('[data-testid="excluded"]').text()).toContain('zz (Not found)')
     expect(w.find('caption').exists()).toBe(true)
+    expect(w.get('table').element.parentElement!.classList.contains('table-wrap')).toBe(true) // scrolls on its own at 320px
     expect(listEvaluations).toHaveBeenCalledTimes(2) // active + archived GETs only
   })
 

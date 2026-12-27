@@ -201,6 +201,24 @@ test.describe('axe at 320px and 1280px', () => {
     expect(put.ok()).toBeTruthy()
   })
 
+  // The populated Compare table must scroll inside its own wrapper, never the page (REQ-1109).
+  test('compare results at 320px', async ({ page, request }) => {
+    const stamp = Date.now()
+    for (const name of [`Cmp A ${stamp}`, `Cmp B ${stamp}`]) {
+      const res = await request.post('/api/v1/evaluations', { data: { name, address: '5 Oak St' } })
+      const evalId = (await res.json()).data.id as string
+      expect((await request.put(`/api/v1/evaluations/${evalId}`, { data: { expected_revision: 1, inputs: FILLED } })).ok()).toBeTruthy()
+    }
+    await page.setViewportSize({ width: 320, height: 900 })
+    await page.goto('/app/deals/compare')
+    await page.getByLabel(new RegExp(`Cmp A ${stamp}`)).check()
+    await page.getByLabel(new RegExp(`Cmp B ${stamp}`)).check()
+    await page.getByRole('button', { name: 'Compare', exact: true }).click()
+    await expect(page.locator('.table-wrap table')).toBeVisible()
+    await scan(page)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  })
+
   for (const width of [320, 1280]) {
     for (const [name, path] of [['home', '/app'], ['deals', '/app/deals'], ['compare', '/app/deals/compare'], ['settings', '/app/settings/integrations'], ['property step', 'STEP:property'], ['analysis', 'STEP:analysis']]) {
       test(`${name} at ${width}px`, async ({ page }) => {

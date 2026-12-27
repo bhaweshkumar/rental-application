@@ -11,7 +11,7 @@ const describedBy = () => [props.hint && `${props.id}-help`, props.error && `${p
       <slot :described-by="describedBy()" />
       <small v-if="hint" :id="`${id}-help`" class="field-help">{{ hint }}</small>
       <slot name="aside" />
-      <small v-if="error" :id="`${id}-err`" class="field-error">{{ error }}</small>
+      <div class="field-row-error"><small v-if="error" :id="`${id}-err`" class="field-error">{{ error }}</small></div>
     </div>
   </div>
 </template>
@@ -22,7 +22,7 @@ const describedBy = () => [props.hint && `${props.id}-help`, props.error && `${p
   grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
   gap: var(--space-1) var(--space-4);
   align-items: start;
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-1);
 }
 .field-row-label {
   font-weight: 600;
@@ -34,6 +34,10 @@ const describedBy = () => [props.hint && `${props.id}-help`, props.error && `${p
   gap: var(--space-1);
   min-width: 0;
   max-width: 32rem;
+}
+/* Fixed slot: an error appearing does not shift the layout. */
+.field-row-error {
+  min-height: var(--space-5);
 }
 .field-help {
   color: var(--color-text-muted);

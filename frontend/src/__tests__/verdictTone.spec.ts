@@ -12,7 +12,7 @@ const EXPECTED: Record<string, string> = {
 describe('verdictTone', () => {
   it('has an expected tone for every LTR and Flip verdict state', () => {
     expect(Object.keys(EXPECTED).sort()).toEqual(Object.keys(ASSESSMENT_LABELS).sort())
-    for (const [status, tone] of Object.entries(EXPECTED)) expect(verdictTone(status), status).toBe(tone)
+    for (const [status, tone] of Object.entries(EXPECTED)) expect(`${status}:${verdictTone(status)}`).toBe(`${status}:${tone}`)
   })
 
   it('is neutral when there is no verdict', () => {

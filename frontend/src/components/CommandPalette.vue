@@ -98,7 +98,7 @@ function onKey(e: KeyboardEvent) {
 </template>
 
 <style scoped>
-.backdrop { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; align-items: flex-start; background: rgb(15 23 42 / 0.5); }
+.backdrop { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; align-items: flex-start; background: var(--overlay-backdrop); }
 .panel { position: relative; top: 10vh; width: min(32rem, calc(100vw - 2rem)); padding: var(--space-3); border-radius: var(--radius); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-overlay); }
 input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 var(--space-3); font: inherit; }
 ul { max-height: 50vh; margin: var(--space-2) 0 0; padding: 0; overflow-y: auto; list-style: none; }

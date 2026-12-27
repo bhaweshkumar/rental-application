@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageSection from '@/components/ui/PageSection.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import {
@@ -156,22 +157,20 @@ const PROP_ROWS = [
 
 <template>
   <h1>Settings</h1>
-  <section aria-labelledby="shortcuts-h">
-    <h2 id="shortcuts-h">Keyboard shortcuts</h2>
+  <PageSection title="Keyboard shortcuts" id="shortcuts">
     <label class="shortcut-toggle">
       <input type="checkbox" data-testid="shortcuts-toggle" :checked="shortcutsEnabled" @change="setShortcutsEnabled(($event.target as HTMLInputElement).checked)" />
       Single-key shortcuts (g then a letter, n, ?)
     </label>
     <p>Stored on this device only. Cmd or Ctrl+K always works.</p>
-  </section>
+  </PageSection>
   <p v-if="hosted" role="status">Provider settings are available only when the app runs locally on your computer.</p>
   <p v-else-if="loadError" role="alert">{{ loadError }}</p>
   <template v-else-if="state">
     <p class="sr-only" role="status" aria-live="polite">{{ announce }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
 
-    <section aria-labelledby="key-h">
-      <h2 id="key-h">RentCast API key</h2>
+    <PageSection title="RentCast API key" id="key">
       <p v-if="state.configured">Key saved, ending {{ state.key_hint }}.</p>
       <p v-else>No key saved.</p>
       <form data-testid="key-form" @submit.prevent="save">
@@ -181,10 +180,9 @@ const PROP_ROWS = [
         <button v-if="state.configured" type="button" data-testid="remove-key" :disabled="busy" @click="remove">Remove key</button>
       </form>
       <p>The key is stored in a file on this computer that only you can read. It is never shown again or sent anywhere except RentCast.</p>
-    </section>
+    </PageSection>
 
-    <section aria-labelledby="consent-h">
-      <h2 id="consent-h">Consent</h2>
+    <PageSection title="Consent" id="consent">
       <label>
         <input type="checkbox" data-testid="consent" :checked="state.consent" :disabled="busy" @change="toggleConsent" />
         Allow sending property addresses to RentCast
@@ -194,17 +192,15 @@ const PROP_ROWS = [
         against your RentCast quota and may be billed by RentCast. Nothing is sent while this is off. Results are shown
         only; they are not saved into any evaluation.
       </p>
-    </section>
+    </PageSection>
 
-    <section aria-labelledby="test-h">
-      <h2 id="test-h">Test connection</h2>
+    <PageSection title="Test connection" id="test">
       <p>A test uses one request from your RentCast quota.</p>
       <button type="button" data-testid="test-connection" :disabled="busy || !ready" @click="test">Test connection</button>
       <p v-if="testResult" data-testid="test-result">{{ testResult }}</p>
-    </section>
+    </PageSection>
 
-    <section aria-labelledby="lookup-h">
-      <h2 id="lookup-h">Lookup preview</h2>
+    <PageSection title="Lookup preview" id="lookup">
       <p>This lookup sends this address to RentCast and uses up to 3 requests.</p>
       <form data-testid="lookup-form" @submit.prevent="lookup">
         <label for="rc-address">Property address</label>
@@ -238,11 +234,10 @@ const PROP_ROWS = [
         </template>
         <p>The range is the provider's stated confidence interval, not a guarantee. Values are estimates for decision support, not appraisals. Source: RentCast.</p>
       </div>
-    </section>
+    </PageSection>
 
     <p v-if="hookError" role="alert" data-testid="webhook-error">{{ hookError }}</p>
-    <section v-if="hook" aria-labelledby="hook-h" data-testid="webhook-section">
-      <h2 id="hook-h">Webhook lead intake</h2>
+    <PageSection v-if="hook" title="Webhook lead intake" id="hook" data-testid="webhook-section">
       <p data-testid="webhook-state">
         <template v-if="hook.configured">Intake is on. Secret ending {{ hook.key_hint }}.</template>
         <template v-else>Intake is off. No secret is set.</template>
@@ -257,7 +252,7 @@ const PROP_ROWS = [
       <button type="button" ref="genBtn" data-testid="webhook-generate" :disabled="busy" @click="generate">{{ hook.configured ? 'Rotate secret' : 'Generate secret' }}</button>
       <button v-if="hook.configured" type="button" data-testid="webhook-delete" :disabled="busy" @click="removeSecret">Delete secret</button>
       <p>This app does not expose itself publicly. It listens on this computer only. To receive leads from a service such as Zapier or Make.com you must open your own tunnel, and then the secret is the only protection. Rotating the secret stops the old one at once.</p>
-    </section>
+    </PageSection>
   </template>
 </template>
 
@@ -265,6 +260,4 @@ const PROP_ROWS = [
 .shortcut-toggle { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
 .shortcut-toggle input { width: 1.5rem; height: 1.5rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-section { margin-bottom: var(--space-5); }
-section > h2 { margin: 0 0 var(--space-3); padding-bottom: var(--space-2); border-bottom: var(--border); font-size: var(--text-lg); }
 </style>

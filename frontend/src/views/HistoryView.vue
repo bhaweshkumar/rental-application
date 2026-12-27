@@ -54,7 +54,7 @@ watch(() => route.params.id, (v) => {
       <router-link :to="{ name: 'deal-snapshot', params: { id, kind: item.kind, recordId: item.id } }">
         {{ label(item) }}
       </router-link>
-      <span> · {{ formatTimestamp(item.created_at) }} · {{ assessmentLabel(item.status) }}</span>
+      <span> · <span class="num">{{ formatTimestamp(item.created_at) }}</span> · {{ assessmentLabel(item.status) }}</span>
       <span v-if="item.outdated" class="outdated"> · Outdated: inputs changed since this record was made</span>
     </li>
   </ul>

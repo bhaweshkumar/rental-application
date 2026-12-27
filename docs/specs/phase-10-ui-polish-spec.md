@@ -88,7 +88,7 @@ My calls in this spec (the owner can overturn any of them):
 | D4 | Spacing tokens `1`=4px, `2`=8px, `3`=12px, `4`=16px, `5`=24px, `6`=32px. No other spacing values in components. | The measured 4 and 8 point rhythm. |
 | D5 | Radius 4px for controls and cards, 999px only for chips and badges. Cards use a 1px border, no shadow. Shadow only on menus, dialogs and toasts. | Crisp, flat surfaces. 4px reads softer than 2px and suits PrimeVue controls. |
 | D6 | Status tokens `success`, `warning`, `danger`, `info` each with a text and a surface variant, checked for 4.5:1 contrast on their surface. | Color carries meaning only. |
-| D7 | Grid primitives use `minmax(0, 1fr)` and `auto-fit` with `min(100%, <rem>)`. Media queries only at 600, 768 and 1000 px. | Overflow-safe layouts with few breakpoints. |
+| D7 | Grid primitives use `minmax(0, 1fr)` and `auto-fit` with `min(100%, <rem>)`. Media queries only at 600 and 768 px; form columns fit their container (see Rulings). | Overflow-safe layouts with few breakpoints. |
 | D8 | Motion tokens 100, 150 and 250 ms with one easing. Every transition sits inside `@media (prefers-reduced-motion: no-preference)`. | Accessible motion. |
 | D9 | The focus ring is a 2px primary outline with a 1px white inner ring, one rule in `base.css` and the preset. | Visible on any background. |
 | D10 | Visual checks are manual by the owner plus existing unit and accessibility tests. No screenshot-diff tool is added. | No new dependency (C7). |
@@ -173,7 +173,7 @@ My calls in this spec (the owner can overturn any of them):
 
 - Behavior: all step forms (property, income, expenses, financing, value-add, Flip plan,
   Wholesale plan) lay out fields with `FieldRow` in `PageSection` blocks, two columns of
-  fields at 1000px and wider and one column below. Source labels and "Suggested" tags sit
+  fields when the container is wide enough (`auto-fit`, 28rem minimum) and one column below. Source labels and "Suggested" tags sit
   in a fixed slot. Errors show in the error slot with the existing association.
 - Acceptance criteria: field names, ids, labels and error association are unchanged;
   existing form tests pass; no horizontal scroll at 320px.
@@ -189,15 +189,16 @@ My calls in this spec (the owner can overturn any of them):
 ### REQ-1108: Motion and focus
 
 - Behavior: transitions use the motion tokens and live inside the reduced-motion
-  `no-preference` query. Collapsible regions animate `grid-template-rows` from 0fr to
-  1fr. The focus ring (D9) applies to every interactive element.
+  `no-preference` query. The navigation submenu is rendered by route section, not toggled, so it does not
+  animate; the nav chevron rotates with the motion tokens. Collapsible regions elsewhere
+  would animate `grid-template-rows` from 0fr to 1fr. The focus ring (D9) applies to every interactive element.
 - Acceptance criteria: with reduced motion on, no transition or animation runs
   (checked by a stylesheet test); tabbing shows the ring on links, buttons, inputs,
   rows and menu items.
 
 ### REQ-1109: Responsive behavior
 
-- Behavior: layouts change only at 600, 768 and 1000px. Content never forces horizontal
+- Behavior: layouts change only at 600 and 768px, plus container-fit grids. Content never forces horizontal
   scroll at 320px except inside a data table wrapper, which scrolls on its own.
 - Acceptance criteria: the e2e accessibility specs gain a 320px and a 1280px viewport
   pass; the owner runs e2e.
@@ -264,3 +265,22 @@ My calls in this spec (the owner can overturn any of them):
 **Confidence:** Medium. The principles are measured from the reference. The exact token
 values and how far PrimeVue density can go are my proposals and need the owner's eye on a
 first slice.
+
+## Rulings (implementation, 2026-12-27)
+
+- R1, breakpoints and form columns: the 1000px query was not needed. `.form-grid` uses
+  `repeat(auto-fit, minmax(min(100%, 28rem), 1fr))`, so two columns appear only when the
+  container has room (about 960px of content). At a 1000px viewport the sidebar leaves about
+  680px, which stays one column. Supersedes the "1000px" wording in D7, REQ-1106 and REQ-1109.
+- R2, reduced motion: a global `prefers-reduced-motion: reduce` rule disables transitions and
+  animations (this also covers PrimeVue's own). All authored transitions sit inside the
+  `no-preference` query. The submenu collapse animation is not built (the submenu is not a
+  toggle); the chevron rotation is.
+- R3, KpiTile: `MetricCard` composes `KpiTile` and keeps its math popover, ids and test ids.
+  `KpiGrid as="ul"` gives the metric lists list semantics. `CardGrid` has no caller yet because
+  Home and Deals use no card grid; it stays for later screens.
+- R4, lists: Deals, History and Activity are lists, not tables. They get 36px rows, hairlines
+  and hover tint; Deals section headings are sticky. Money columns exist only in Compare, whose
+  numeric cells are right-aligned with `.num` inside a self-scrolling wrapper.
+- R5, token-use check: it scans every `.vue` file; legacy files not restyled in this phase keep
+  their violations frozen in `src/__tests__/tokenUse.baseline.json` (new violations fail).
