@@ -25,9 +25,13 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+StrategyName = Literal["ltr", "flip", "wholesale", "str"]
+
+
 class EvaluationCreate(_Strict):
     name: str = Field(min_length=1, max_length=120)
     address: str = Field(min_length=1, max_length=300)
+    strategy: StrategyName = "ltr"
 
 
 class EvaluationStatusUpdate(_Strict):
@@ -235,6 +239,7 @@ class EvaluationInputs(_Strict):
 class EvaluationUpdate(_Strict):
     expected_revision: int = Field(ge=1)
     current_step: Optional[Step] = None
+    strategy: Optional[StrategyName] = None
     inputs: EvaluationInputs
 
 
@@ -263,6 +268,7 @@ class EvaluationDetail(BaseModel):
     name: str
     current_step: str
     revision: int
+    strategy: str = "ltr"
     inputs: dict
     results: dict
 

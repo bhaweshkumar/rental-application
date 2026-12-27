@@ -24,6 +24,7 @@ from app.repositories.deal_repo import (
 )
 from app.routers.v1.deals import _deal_owner_id, _envelope
 from app.services import evaluation_service as svc
+from app.services import strategies
 from app.services.decision_service import (
     IncompleteDecisionError,
     WarningsNotAcknowledgedError,
@@ -83,10 +84,11 @@ def _detail(deal: Deal) -> dict:
         "name": meta["name"],
         "current_step": meta["current_step"],
         "revision": deal.revision,
+        "strategy": deal.strategy,
         "archived": bool(deal.archived),
         "status": _pipeline_status(deal),
         "inputs": svc.detail_inputs_view(profile) | ({"lead": lead} if (lead := profile.other_details.get("lead")) else {}),
-        "results": svc.compute_results(profile),
+        "results": svc.compute_results(profile, deal.strategy),
     }
 
 
@@ -94,7 +96,21 @@ def _store(profile) -> dict:
     return asdict(profile)
 
 
-def _create_deal(db: Session, owner_id: str, profile) -> Deal:
+def _require_enabled(strategy: str) -> None:
+    """Known but not enabled strategies are 422 `strategy_not_available` (REQ-702)."""
+    if not strategies.STRATEGIES[strategy].enabled:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "strategy_not_available", "strategy": strategy},
+        )
+
+
+def _with_strategy(payload: dict) -> dict:
+    """Snapshots written before the strategy key existed read as ltr (REQ-704); the stored row is untouched."""
+    return {**payload, "strategy": payload.get("strategy", "ltr")}
+
+
+def _create_deal(db: Session, owner_id: str, profile, strategy: str = "ltr") -> Deal:
     deal_id = str(uuid.uuid4())
     profile.id = deal_id
     return deal_repo.create(
@@ -104,6 +120,7 @@ def _create_deal(db: Session, owner_id: str, profile) -> Deal:
             user_id=owner_id,
             address=profile.property_details.address,
             asset_type=profile.property_details.asset_type,
+            strategy=strategy,
             deal_data=_store(profile),
         ),
     )
@@ -115,9 +132,10 @@ def create_evaluation(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
+    _require_enabled(request.strategy)
     owner_id = _deal_owner_id(db, current_user)
     profile = svc.build_new_profile(request.name, request.address)
-    return _envelope(_detail(_create_deal(db, owner_id, profile)))
+    return _envelope(_detail(_create_deal(db, owner_id, profile, request.strategy)))
 
 
 @router.get("")
@@ -145,7 +163,7 @@ def list_evaluations(
             "name": meta["name"],
             "address": d.address,
             "current_step": meta["current_step"],
-            "complete": svc.is_complete(deal_from_record(d.deal_data)),
+            "complete": svc.is_complete(deal_from_record(d.deal_data), d.strategy),
             "updated_at": d.updated_at or d.created_at,
             "revision": d.revision,
             "archived": bool(d.archived),
@@ -198,7 +216,7 @@ def compare_evaluations(
     rows = []
     for deal, meta in loaded:
         try:
-            results = svc.compute_results(deal_from_record(deal.deal_data))
+            results = svc.compute_results(deal_from_record(deal.deal_data), deal.strategy)
             complete, metrics = results["complete"], _compare_metrics(results)
         except Exception:  # REQ-013: unreadable saved data is an Unknown row, never a 500
             complete, metrics = False, dict.fromkeys(METRIC_LABELS)
@@ -250,6 +268,14 @@ def lead_notifications_seen_all(
             db.rollback()
             failed += 1
     return _envelope({"marked": marked, "failed": failed})
+
+
+@router.get("/strategies")
+def list_strategies(current_user: User | LocalPrincipal = Depends(get_current_user)) -> dict:
+    """Declared before `/{evaluation_id}` so it is not shadowed. `enabled` drives the picker."""
+    return _envelope([
+        {"name": s.name, "label": s.label, "enabled": s.enabled} for s in strategies.STRATEGIES.values()
+    ])
 
 
 @router.get("/{evaluation_id}")
@@ -369,6 +395,9 @@ def update_evaluation(
     deal, _ = _load(db, evaluation_id, owner_id)
     if deal.archived:
         raise _archived_error()
+    new_strategy = request.strategy if request.strategy not in (None, deal.strategy) else None
+    if new_strategy is not None:
+        _require_enabled(new_strategy)
     before = svc.editable_view(deal_from_record(deal.deal_data))
     try:
         profile = svc.apply_inputs(deal_from_record(deal.deal_data), request.inputs)
@@ -377,7 +406,7 @@ def update_evaluation(
     if request.current_step is not None:
         profile.other_details["evaluation"]["current_step"] = request.current_step
     # ADR-3: only a change to a user-editable input bumps revision; step-only and no-op PUTs do not.
-    bump = svc.editable_view(profile) != before
+    bump = svc.editable_view(profile) != before or new_strategy is not None
     try:
         updated = deal_repo.update_assessment_with_revision(
             db,
@@ -389,6 +418,7 @@ def update_evaluation(
                 "address": profile.property_details.address,
                 "asset_type": profile.property_details.asset_type,
                 "deal_data": _store(profile),
+                **({"strategy": new_strategy} if new_strategy is not None else {}),
             },
         )
     except RevisionConflictError as exc:
@@ -417,7 +447,7 @@ def duplicate_evaluation(
     profile = deal_from_record(copy.deepcopy(deal.deal_data))
     profile.other_details["evaluation"] = {**meta, "name": f"{meta['name']} (copy)"}
     profile.other_details.pop("lead", None)  # a copy is not a delivery; keeps contact data on the original only
-    return _envelope(_detail(_create_deal(db, owner_id, profile)))
+    return _envelope(_detail(_create_deal(db, owner_id, profile, deal.strategy)))
 
 
 def _snapshot_builder(origin: str, revision: int, decision_type: str | None = None, acknowledged=None):
@@ -431,9 +461,11 @@ def _snapshot_builder(origin: str, revision: int, decision_type: str | None = No
             revision=revision,
             engine_version=svc.ENGINE_VERSION,
             evaluation_inputs=svc.inputs_view(profile),
+            strategy=deal_row.strategy,
         )
         if decision_type is not None:
-            enforce_decision_rules(decision_type, payload, acknowledged)
+            missing = strategies.get(deal_row.strategy).missing_fields(profile)
+            enforce_decision_rules(decision_type, payload, acknowledged, missing=missing)
         return payload
 
     return build
@@ -449,7 +481,7 @@ def _snapshot_detail(snapshot: AnalysisSnapshot) -> dict:
         "origin": snapshot.payload.get("origin"),
         "revision": snapshot.assessment_revision,
         "created_at": _iso(snapshot.created_at),
-        "payload": snapshot.payload,
+        "payload": _with_strategy(snapshot.payload),
     }
 
 
@@ -511,7 +543,7 @@ def decision_readiness(
 ) -> dict:
     deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user, create=False))
     profile = deal_from_record(deal.deal_data)
-    results = svc.compute_results(profile)
+    results = svc.compute_results(profile, deal.strategy)
     missing = results["missing_fields"]
     latest = db.exec(
         select(DealVerdict)
@@ -684,7 +716,7 @@ def get_decision(
     snapshot = db.get(AnalysisSnapshot, decision.analysis_snapshot_id)
     data = _decision_detail(decision, snapshot, deal.revision)
     data["created_at"] = _utc_z(decision.computed_at)
-    data["payload"] = snapshot.payload if snapshot is not None else None
+    data["payload"] = _with_strategy(snapshot.payload) if snapshot is not None else None
     return _envelope(data)
 
 

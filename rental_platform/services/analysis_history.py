@@ -33,6 +33,7 @@ def build_snapshot_payload(
     revision: int,
     engine_version: str,
     evaluation_inputs: Optional[dict] = None,
+    strategy: str = "ltr",
 ) -> dict:
     """Schema v2 payload (ADR-6): deterministic for one deal_data, engine version, and revision.
 
@@ -50,6 +51,7 @@ def build_snapshot_payload(
         "schema_version": SNAPSHOT_SCHEMA_VERSION,
         "engine_version": engine_version,
         "origin": origin,
+        "strategy": strategy,  # additive; a payload without it reads as "ltr"
         "source_revision": revision,
         "inputs": {"evaluation": evaluation_inputs, "assessment": asdict(assessment)},
         "assumptions": {
