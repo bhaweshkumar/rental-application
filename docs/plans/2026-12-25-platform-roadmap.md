@@ -143,7 +143,13 @@ All answered on 2026-12-25 (see the decisions table). Remaining open items befor
   - **Flip financing (spec 2):** cash, or one hard-money loan (loan amount or LTV, rate, points, interest-only during the hold). No conventional amortizing loan in the first version.
   - **Why this order:** Flip reuses `rehab_service` and the 70% rule maximum allowable offer; Wholesale reuses Flip's maximum allowable offer; STR is the largest (12-month occupancy) and goes last.
   - Platform spec P-D2 lists the proposed inputs and formulas (goals-and-build-spec.md M25). They stay `[Assumption]` until each strategy spec re-verifies them (C12).
-- Status: no strategy spec is written yet. Next step: draft the foundation spec.
+- Wholesale scoping answers from the owner on 2026-12-27 (spec 3):
+  - **Repairs:** a single repair estimate in dollars. No rehab level, rate per square foot or contingency, and square feet are not required.
+  - **Assignment fee:** an input. The user enters the contract price and the target assignment fee. Results show the end-buyer maximum allowable offer (ARV x target % - repairs - fee), the spread versus the contract price, and whether the fee is achievable.
+  - **Wholesaler costs:** net wholesale profit = assignment fee - marketing cost - closing costs. Earnest money is not a cost.
+  - **Criteria defaults (labeled assumptions, editable per evaluation):** investor target 70% of ARV, minimum net wholesale profit $10,000, and the spread must cover the fee.
+  - Wholesale reuses the 70% rule from the Flip spec and the strategy registry, the `/app/deals/:id/:step` route and the Change strategy control. It adds no top-level route.
+- Status: foundation (spec 1, Phase 6), Flip (spec 2, Phase 8) and the workspace shell (Phase 7) are merged, pending owner acceptance. Wholesale (spec 3) is scoped. Next step: draft the Wholesale spec.
 
 ### Task 5: P-D3 Market data and wholesale (placeholder)
 
