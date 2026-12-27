@@ -2,7 +2,8 @@
 import { computed, onMounted } from 'vue'
 
 import MetricCard from '@/components/MetricCard.vue'
-import { assessmentLabel, formatCurrency, formatNumber, formatPercent, WARNING_LABELS } from '@/format'
+import KpiGrid from '@/components/ui/KpiGrid.vue'
+import { assessmentLabel, verdictTone, formatCurrency, formatNumber, formatPercent, WARNING_LABELS } from '@/format'
 import { FIELDS, MISSING_LABELS } from '@/stepFields'
 import { stepLabel, type Step } from '@/steps'
 import { useAnalysisStore } from '@/stores/analysis'
@@ -83,7 +84,7 @@ onMounted(() => {
       <h2 id="verdict-h">Verdict</h2>
       <p v-if="updating">Updating…</p>
       <template v-else-if="verdict?.status">
-        <p data-testid="verdict-status"><strong>Status:</strong> {{ assessmentLabel(verdict.status) }}</p>
+        <p data-testid="verdict-status"><strong>Status:</strong> <span class="chip" :class="`chip-${verdictTone(verdict.status)}`">{{ assessmentLabel(verdict.status) }}</span></p>
         <ul v-if="verdict.reasons?.length">
           <li v-for="reason in verdict.reasons" :key="reason">{{ reason }}</li>
         </ul>
@@ -107,7 +108,7 @@ onMounted(() => {
     <section v-if="r.warnings?.length" aria-labelledby="warn-h" data-testid="flip-warnings">
       <h2 id="warn-h">Warnings</h2>
       <ul>
-        <li v-for="w in r.warnings" :key="w.code">{{ WARNING_LABELS[w.code] ?? w.message }}. You acknowledge these on the Decision step.</li>
+        <li v-for="w in r.warnings" :key="w.code" class="callout-warning">{{ WARNING_LABELS[w.code] ?? w.message }}. You acknowledge these on the Decision step.</li>
       </ul>
     </section>
 
@@ -123,11 +124,11 @@ onMounted(() => {
 
     <section aria-labelledby="key-h">
       <h2 id="key-h">Key figures</h2>
-      <ul class="cards">
+      <KpiGrid as="ul">
         <li v-for="m in TILES" :key="m.id">
           <MetricCard :id="m.id" :label="m.label" :unit="m.unit" :value="m.value" unavailable-text="Unknown" :explanation="m.explanation" :inputs="m.inputs" :missing="m.missing" :updating="updating" />
         </li>
-      </ul>
+      </KpiGrid>
     </section>
 
     <section aria-labelledby="cost-h">
@@ -138,7 +139,7 @@ onMounted(() => {
         <tbody>
           <tr v-for="row in ROWS" :key="row.key">
             <th scope="row">{{ row.label }}</th>
-            <td :data-testid="`cost-${row.key}`">{{ updating ? 'Updating…' : (formatCurrency(r.costs?.[row.key]) ?? 'Unknown') }}</td>
+            <td class="num" :data-testid="`cost-${row.key}`">{{ updating ? 'Updating…' : (formatCurrency(r.costs?.[row.key]) ?? 'Unknown') }}</td>
           </tr>
         </tbody>
       </table>
@@ -152,10 +153,10 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
-table { border-collapse: collapse; min-width: min(28rem, 100%); }
-th, td { text-align: left; padding: 0.25rem 0.75rem; border-bottom: 1px solid #cbd5e1; }
-.disclaimer { margin-top: 1.5rem; padding: 0.75rem 1rem; border: 1px solid #94a3b8; border-radius: 6px; }
-.engine { color: #475569; }
+table { border-collapse: collapse; min-width: min(28rem, 100%); font-size: var(--text-sm); }
+th, td { text-align: left; padding: var(--space-1) var(--space-3); border-bottom: var(--border); }
+td { text-align: right; }
+.disclaimer { margin-top: var(--space-5); padding: var(--space-3) var(--space-4); border: var(--border); border-radius: var(--radius); font-size: var(--text-sm); }
+.engine { color: var(--color-text-muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

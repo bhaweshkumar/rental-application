@@ -1,0 +1,64 @@
+/* Phase 10 design tokens (docs/specs/phase-10-ui-polish-spec.md, D3 to D9). */
+:root {
+  /* Spacing, 4 and 8 point scale (D4) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Type scale, ratio 1.2 anchored at 1rem (D3) */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 1.728rem;
+  --leading-tight: 1.25;
+  --leading-body: 1.5;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Radius, border, shadow (D5) */
+  --radius: 4px;
+  --radius-pill: 999px;
+  --border-width: 1px;
+  --border: var(--border-width) solid var(--p-surface-200);
+  --shadow-overlay: 0 2px 4px rgb(0 0 0 / 20%);
+
+  /* Text and surface colors beyond the PrimeVue palette */
+  --color-text: var(--p-surface-900);
+  --color-text-muted: var(--p-surface-600);
+  --color-surface: #ffffff;
+  --color-hover: var(--p-surface-100);
+
+  /* Status pairs (D6): text on its own surface, each at least 4.5:1 */
+  --status-success-text: #166534;
+  --status-success-surface: #dcfce7;
+  --status-warning-text: #92400e;
+  --status-warning-surface: #fef3c7;
+  --status-danger-text: #b91c1c;
+  --status-danger-surface: #fee2e2;
+  --status-info-text: #1e40af;
+  --status-info-surface: #dbeafe;
+
+  /* Motion (D8) */
+  --motion-fast: 100ms;
+  --motion-base: 150ms;
+  --motion-slow: 250ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Focus ring (D9): 2px primary outline over a 1px white inner ring */
+  --focus-width: 2px;
+  --focus-color: var(--p-primary-color);
+  --focus-inner: 0 0 0 1px var(--color-surface);
+
+  /* Layout sizes */
+  --sidebar-width: 16rem;
+  --topbar-height: 3rem;
+  --content-max-width: 80rem;
+  --drawer-width: 20rem;
+  --row-height: 36px;
+  --nav-row-height: 40px;
+  --overlay-backdrop: rgb(15 23 42 / 50%);
+}

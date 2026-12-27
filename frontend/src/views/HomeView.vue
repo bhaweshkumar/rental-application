@@ -5,6 +5,7 @@ import Button from 'primevue/button'
 import Message from 'primevue/message'
 
 import LocalMetricsPanel from '@/components/LocalMetricsPanel.vue'
+import KpiGrid from '@/components/ui/KpiGrid.vue'
 import { useEvaluationsStore } from '@/stores/evaluations'
 
 const store = useEvaluationsStore()
@@ -14,7 +15,7 @@ const stepPath = (id: string, step: string) => `/app/deals/${id}/${step}`
 
 <template>
   <h1>Home</h1>
-  <p>
+  <p class="actions">
     <RouterLink to="/app/deals/new" custom v-slot="{ navigate, href }">
       <Button as="a" :href="href" label="Evaluate a property" @click="navigate" />
     </RouterLink>
@@ -36,19 +37,16 @@ const stepPath = (id: string, step: string) => `/app/deals/${id}/${step}`
       ({{ store.resumable.name }})
     </p>
 
-    <dl aria-label="Evaluation counts">
-      <dt>Total evaluations</dt>
-      <dd data-testid="count-total">{{ store.counts.total }}</dd>
-      <dt>In progress</dt>
-      <dd data-testid="count-incomplete">{{ store.counts.incomplete }}</dd>
-      <dt>Complete</dt>
-      <dd data-testid="count-complete">{{ store.complete }}</dd>
-    </dl>
+    <KpiGrid as="dl" aria-label="Evaluation counts" class="counts">
+      <div><dt>Total evaluations</dt><dd class="num" data-testid="count-total">{{ store.counts.total }}</dd></div>
+      <div><dt>In progress</dt><dd class="num" data-testid="count-incomplete">{{ store.counts.incomplete }}</dd></div>
+      <div><dt>Complete</dt><dd class="num" data-testid="count-complete">{{ store.complete }}</dd></div>
+    </KpiGrid>
 
     <p v-if="store.counts.total === 0">No evaluations yet. Start by evaluating a property.</p>
     <section v-else aria-labelledby="recent-h">
       <h2 id="recent-h">Recent evaluations</h2>
-      <ul>
+      <ul class="dense-list">
         <li v-for="item in store.items.slice(0, 5)" :key="item.id">
           <RouterLink :to="stepPath(item.id, item.current_step)">{{ item.name }}</RouterLink>
           <span v-if="item.address"> - {{ item.address }}</span>
@@ -60,3 +58,11 @@ const stepPath = (id: string, step: string) => `/app/deals/${id}/${step}`
 
   <LocalMetricsPanel />
 </template>
+
+<style scoped>
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.counts { margin: 0 0 var(--space-4); }
+.counts > div { padding: var(--space-3) var(--space-4); border: var(--border); border-radius: var(--radius); background: var(--color-surface); }
+.counts dt { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-muted); }
+.counts dd { margin: 0 0 var(--space-2); font-size: var(--text-xl); font-weight: 700; }
+</style>

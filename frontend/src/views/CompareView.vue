@@ -137,6 +137,7 @@ async function run() {
         <p v-if="result.excluded.length" data-testid="excluded">
           Could not be compared: <span v-for="(e, i) in result.excluded" :key="e.id">{{ i ? ', ' : '' }}{{ e.id }} ({{ e.reason === 'unsupported_strategy' ? NOT_LTR : 'Not found' }})</span>.
         </p>
+        <div class="table-wrap">
         <table>
           <caption>Evaluations ranked by {{ LABELS[result.metric] }}</caption>
           <thead>
@@ -155,16 +156,27 @@ async function run() {
                 {{ row.name }}<template v-if="row.address"> - {{ row.address }}</template>
                 <strong v-if="row.archived"> (Archived)</strong>
               </th>
-              <td v-for="m in COMPARE_METRICS" :key="m" :class="{ chosen: m === result.metric }">{{ cell(row.metrics[m], m) ?? 'Unknown' }}</td>
+              <td v-for="m in COMPARE_METRICS" :key="m" class="num" :class="{ chosen: m === result.metric }">{{ cell(row.metrics[m], m) ?? 'Unknown' }}</td>
             </tr>
           </tbody>
         </table>
+        </div>
       </template>
     </section>
   </template>
 </template>
 
 <style scoped>
-.chosen { font-weight: 700; background: rgb(0 0 0 / 6%); }
+.chosen { font-weight: 700; background: var(--color-hover); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* The wrapper scrolls on its own, so the page never scrolls sideways. */
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; font-size: var(--text-sm); }
+th, td { padding: var(--space-1) var(--space-3); border-bottom: var(--border); text-align: right; }
+th[scope='row'], th:nth-child(2) { text-align: left; }
+tbody tr { min-height: var(--row-height); }
+tbody tr:hover { background: var(--color-hover); }
+caption { text-align: left; padding: var(--space-2) 0; font-weight: 600; }
+fieldset ul { list-style: none; padding: 0; margin: 0; }
+fieldset li { min-height: var(--row-height); display: flex; align-items: center; gap: var(--space-2); }
 </style>

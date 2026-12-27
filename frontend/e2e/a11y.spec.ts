@@ -189,3 +189,45 @@ test.describe('axe', () => {
     expect(violations.map((v) => v.id)).toEqual(expect.arrayContaining(['image-alt', 'button-name']))
   })
 })
+
+// Phase 10 (REQ-1109): the same axe scan at a narrow and a wide viewport, plus no page-level horizontal scroll.
+test.describe('axe at 320px and 1280px', () => {
+  let id = ''
+
+  test.beforeAll(async ({ request }) => {
+    const res = await request.post('/api/v1/evaluations', { data: { name: 'A11y viewport', address: '4 Oak St' } })
+    id = (await res.json()).data.id
+    const put = await request.put(`/api/v1/evaluations/${id}`, { data: { expected_revision: 1, inputs: FILLED } })
+    expect(put.ok()).toBeTruthy()
+  })
+
+  // The populated Compare table must scroll inside its own wrapper, never the page (REQ-1109).
+  test('compare results at 320px', async ({ page, request }) => {
+    const stamp = Date.now()
+    for (const name of [`Cmp A ${stamp}`, `Cmp B ${stamp}`]) {
+      const res = await request.post('/api/v1/evaluations', { data: { name, address: '5 Oak St' } })
+      const evalId = (await res.json()).data.id as string
+      expect((await request.put(`/api/v1/evaluations/${evalId}`, { data: { expected_revision: 1, inputs: FILLED } })).ok()).toBeTruthy()
+    }
+    await page.setViewportSize({ width: 320, height: 900 })
+    await page.goto('/app/deals/compare')
+    await page.getByLabel(new RegExp(`Cmp A ${stamp}`)).check()
+    await page.getByLabel(new RegExp(`Cmp B ${stamp}`)).check()
+    await page.getByRole('button', { name: 'Compare', exact: true }).click()
+    await expect(page.locator('.table-wrap table')).toBeVisible()
+    await scan(page)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  })
+
+  for (const width of [320, 1280]) {
+    for (const [name, path] of [['home', '/app'], ['deals', '/app/deals'], ['compare', '/app/deals/compare'], ['settings', '/app/settings/integrations'], ['property step', 'STEP:property'], ['analysis', 'STEP:analysis']]) {
+      test(`${name} at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(path!.startsWith('STEP:') ? `/app/deals/${id}/${path!.slice(5)}` : path!)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await scan(page)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+      })
+    }
+  }
+})

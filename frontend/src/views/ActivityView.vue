@@ -54,15 +54,12 @@ onMounted(() => load())
     <Button type="button" label="Try again" severity="secondary" @click="load()" />
   </div>
   <p v-else-if="!items.length">No activity yet.</p>
-  <ul v-else class="events">
+  <ul v-else class="dense-list">
     <li v-for="e in items" :key="e.id">
-      {{ LABELS[e.event_type] }}<template v-if="e.event_type === 'status_changed'">: {{ statusLabel(e.old_status) }} to {{ statusLabel(e.new_status) }}</template> · {{ formatTimestamp(e.created_at) }}
+      {{ LABELS[e.event_type] }}<template v-if="e.event_type === 'status_changed'">: {{ statusLabel(e.old_status) }} to {{ statusLabel(e.new_status) }}</template> · <span class="num">{{ formatTimestamp(e.created_at) }}</span>
       <router-link v-if="linkFor(e)" :to="linkFor(e)!">Open</router-link>
     </li>
   </ul>
   <Button v-if="next !== null" type="button" label="Load more" severity="secondary" :disabled="loading" @click="load(next!)" />
 </template>
 
-<style scoped>
-.events { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
-</style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageSection from '@/components/ui/PageSection.vue'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -27,28 +28,30 @@ const choose = (v: string) => store.setInput('financing', 'purchase_mode', v)
       Conventional mortgage financing only. Financing availability depends on the property and the borrower;
       this tool does not check eligibility.
     </p>
-    <fieldset class="mode">
-      <legend>How will you buy this property?</legend>
-      <label v-for="o in OPTIONS" :key="o.value" class="radio">
-        <input type="radio" name="purchase_mode" :value="o.value" :checked="purchaseMode === o.value" @change="choose(o.value)" />
-        {{ o.label }}
-      </label>
-      <small v-if="!purchaseMode" class="hint">Required. Choose cash or financed.</small>
-    </fieldset>
-    <template v-if="purchaseMode === 'financed' && !isFlip">
-      <FieldInput :field="mode!" />
-      <FieldInput v-if="byLtv" :field="ltv!" />
-      <FieldInput v-else :field="down!" />
-      <FieldInput :field="rate!" />
-      <FieldInput :field="term!" />
-    </template>
-    <FieldInput v-if="purchaseMode" :field="closing!" />
+    <PageSection title="Purchase and financing" id="financing">
+        <fieldset class="mode">
+          <legend>How will you buy this property?</legend>
+          <label v-for="o in OPTIONS" :key="o.value" class="radio">
+            <input type="radio" name="purchase_mode" :value="o.value" :checked="purchaseMode === o.value" @change="choose(o.value)" />
+            {{ o.label }}
+          </label>
+          <small v-if="!purchaseMode" class="hint">Required. Choose cash or financed.</small>
+        </fieldset>
+        <div class="form-grid"><template v-if="purchaseMode === 'financed' && !isFlip">
+          <FieldInput :field="mode!" />
+          <FieldInput v-if="byLtv" :field="ltv!" />
+          <FieldInput v-else :field="down!" />
+          <FieldInput :field="rate!" />
+          <FieldInput :field="term!" />
+        </template>
+        <FieldInput v-if="purchaseMode" :field="closing!" /></div>
+    </PageSection>
   </section>
 </template>
 
 <style scoped>
-.mode { border: 0; padding: 0; margin: 0 0 1rem; }
+.mode { border: 0; padding: 0; margin: 0 0 var(--space-4); }
 legend { font-weight: 600; }
-.radio { display: block; margin: 0.25rem 0; }
-.hint { color: #475569; }
+.radio { display: block; margin: var(--space-1) 0; }
+.hint { color: var(--color-text-muted); }
 </style>

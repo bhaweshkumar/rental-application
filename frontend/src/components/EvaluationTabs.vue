@@ -15,7 +15,7 @@ defineProps<{ current: string; id: string }>()
 </template>
 
 <style scoped>
-.tabs ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; padding: 0; margin: 0 0 1rem; border-bottom: 1px solid #cbd5e1; }
-.tabs a { display: inline-block; padding: 0.5rem 0.25rem; color: inherit; }
-.tabs a[aria-current='page'] { font-weight: 700; border-bottom: 3px solid var(--p-primary-color, #0f766e); }
+.tabs ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); list-style: none; padding: 0; margin: 0 0 var(--space-4); border-bottom: var(--border); }
+.tabs a { display: inline-block; padding: var(--space-2) var(--space-1); color: inherit; font-size: var(--text-sm); }
+.tabs a[aria-current='page'] { font-weight: 700; border-bottom: 3px solid var(--p-primary-color); }
 </style>

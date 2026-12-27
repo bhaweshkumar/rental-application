@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by the owner on 2026-12-27 (decisions D1 to D10 stand as written). It changes presentation only. It follows the owner's request of
+Implemented, pending acceptance (e2e and visual review not done). Approved by the owner on 2026-12-27 (decisions D1 to D10 stand as written). It changes presentation only. It follows the owner's request of
 2026-12-27 for a polished UI, using a local reference build for study.
 
 ## Problem and Goals
@@ -60,9 +60,9 @@ Goals:
 
 ### Out of scope
 
-- Dark mode, a collapsing icon sidebar and any icon set (roadmap C7 needs its own
-  decision), a chart library, a font download or webfont (system fonts only), and any
-  rebrand.
+- Dark mode, a collapsing icon sidebar and any external icon library or icon font
+  (roadmap C7; the owner chose inline SVG on 2026-12-27, see REQ-1104), a chart library,
+  a font download or webfont (system fonts only), and any rebrand.
 - Any reference asset: fonts, images, logos, colors, class names or component code.
 - Any change to routes, API, calculations, copy or behavior.
 - New screens and the pipeline board (a later spec).
@@ -88,7 +88,7 @@ My calls in this spec (the owner can overturn any of them):
 | D4 | Spacing tokens `1`=4px, `2`=8px, `3`=12px, `4`=16px, `5`=24px, `6`=32px. No other spacing values in components. | The measured 4 and 8 point rhythm. |
 | D5 | Radius 4px for controls and cards, 999px only for chips and badges. Cards use a 1px border, no shadow. Shadow only on menus, dialogs and toasts. | Crisp, flat surfaces. 4px reads softer than 2px and suits PrimeVue controls. |
 | D6 | Status tokens `success`, `warning`, `danger`, `info` each with a text and a surface variant, checked for 4.5:1 contrast on their surface. | Color carries meaning only. |
-| D7 | Grid primitives use `minmax(0, 1fr)` and `auto-fit` with `min(100%, <rem>)`. Media queries only at 600, 768 and 1000 px. | Overflow-safe layouts with few breakpoints. |
+| D7 | Grid primitives use `minmax(0, 1fr)` and `auto-fit` with `min(100%, <rem>)`. Media queries only at 600 and 768 px; form columns fit their container (see Rulings). | Overflow-safe layouts with few breakpoints. |
 | D8 | Motion tokens 100, 150 and 250 ms with one easing. Every transition sits inside `@media (prefers-reduced-motion: no-preference)`. | Accessible motion. |
 | D9 | The focus ring is a 2px primary outline with a 1px white inner ring, one rule in `base.css` and the preset. | Visible on any background. |
 | D10 | Visual checks are manual by the owner plus existing unit and accessibility tests. No screenshot-diff tool is added. | No new dependency (C7). |
@@ -137,8 +137,27 @@ My calls in this spec (the owner can overturn any of them):
   width), consistent nav item padding and radius, `aria-current` styling by token color,
   and the "Coming soon" label as a quiet secondary tag. Below 768px the drawer behavior
   is unchanged.
-- Acceptance criteria: no existing nav, shortcut or accessibility test changes; the
-  sidebar and content align to the token grid.
+- Amendment, 2026-12-27 (owner decision, option B): navigation icons and a clear menu
+  versus submenu hierarchy.
+  - Icons are inline SVG in one `NavIcon.vue`, with no dependency, font or image file.
+    Each registry entry in `workspaceNav.ts` gets an `icon` key; the icon is
+    decorative (`aria-hidden="true"`, `focusable="false"`), uses `currentColor` and
+    scales with the type. The paths are drawn for this app, not copied from a library or
+    from the reference. Icons: Home, Deals, Portfolio, Inbox, Reports, Listings, Leasing,
+    Stays, Rent and Ledger, Maintenance, Sales, Settings, and the Market sub-entry gets
+    none.
+  - Top-level entries: icon plus label, medium weight, 40px rows. Sub-entries: no icon,
+    smaller text from the type scale, indented 24px under a 1px left rule. A parent with
+    children shows a chevron that rotates when open (motion tokens, reduced-motion
+    gated). The open parent keeps a tinted background while its children show.
+  - The accessible names, `aria-current` rules, link targets and the "Deals, N new
+    leads" label are unchanged. The chevron is decorative.
+- Acceptance criteria: no existing nav, shortcut or accessibility test changes except
+  where a selector names a restyled class; the sidebar and content align to the token
+  grid; a unit test asserts every `live` and `planned` top-level entry has an icon that
+  renders `aria-hidden` SVG with `currentColor`; a test asserts sub-entries render no
+  icon and carry the indent class; a test asserts the chevron has `aria-hidden` and the
+  parent's accessible name is unchanged.
 
 ### REQ-1105: Lists and tables
 
@@ -154,7 +173,7 @@ My calls in this spec (the owner can overturn any of them):
 
 - Behavior: all step forms (property, income, expenses, financing, value-add, Flip plan,
   Wholesale plan) lay out fields with `FieldRow` in `PageSection` blocks, two columns of
-  fields at 1000px and wider and one column below. Source labels and "Suggested" tags sit
+  fields when the container is wide enough (`auto-fit`, 28rem minimum) and one column below. Source labels and "Suggested" tags sit
   in a fixed slot. Errors show in the error slot with the existing association.
 - Acceptance criteria: field names, ids, labels and error association are unchanged;
   existing form tests pass; no horizontal scroll at 320px.
@@ -170,15 +189,16 @@ My calls in this spec (the owner can overturn any of them):
 ### REQ-1108: Motion and focus
 
 - Behavior: transitions use the motion tokens and live inside the reduced-motion
-  `no-preference` query. Collapsible regions animate `grid-template-rows` from 0fr to
-  1fr. The focus ring (D9) applies to every interactive element.
+  `no-preference` query. The navigation submenu is rendered by route section, not toggled, so it does not
+  animate; the nav chevron rotates with the motion tokens. Collapsible regions elsewhere
+  would animate `grid-template-rows` from 0fr to 1fr. The focus ring (D9) applies to every interactive element.
 - Acceptance criteria: with reduced motion on, no transition or animation runs
   (checked by a stylesheet test); tabbing shows the ring on links, buttons, inputs,
   rows and menu items.
 
 ### REQ-1109: Responsive behavior
 
-- Behavior: layouts change only at 600, 768 and 1000px. Content never forces horizontal
+- Behavior: layouts change only at 600 and 768px, plus container-fit grids. Content never forces horizontal
   scroll at 320px except inside a data table wrapper, which scrolls on its own.
 - Acceptance criteria: the e2e accessibility specs gain a 320px and a 1280px viewport
   pass; the owner runs e2e.
@@ -236,10 +256,31 @@ My calls in this spec (the owner can overturn any of them):
 - Roughly 34 components carry their own styles. Converting all of them is large; the
   plan stages it by screen and the token-use check applies only to files edited in the
   phase.
-- An icon set would add a lot of polish. It needs a separate decision (C7).
+- Hand-drawn inline SVG icons (owner decision, 2026-12-27) are simpler than a library
+  set, and each new module needs one more path. A library such as `primeicons` stays an
+  option for later through its own C7 decision.
 - Open: should the Deals list become a data table with column sorting in this phase, or
   stay as it is with only density and alignment changes? This spec assumes the second.
 
 **Confidence:** Medium. The principles are measured from the reference. The exact token
 values and how far PrimeVue density can go are my proposals and need the owner's eye on a
 first slice.
+
+## Rulings (implementation, 2026-12-27)
+
+- R1, breakpoints and form columns: the 1000px query was not needed. `.form-grid` uses
+  `repeat(auto-fit, minmax(min(100%, 28rem), 1fr))`, so two columns appear only when the
+  container has room (about 960px of content). At a 1000px viewport the sidebar leaves about
+  680px, which stays one column. Supersedes the "1000px" wording in D7, REQ-1106 and REQ-1109.
+- R2, reduced motion: a global `prefers-reduced-motion: reduce` rule disables transitions and
+  animations (this also covers PrimeVue's own). All authored transitions sit inside the
+  `no-preference` query. The submenu collapse animation is not built (the submenu is not a
+  toggle); the chevron rotation is.
+- R3, KpiTile: `MetricCard` composes `KpiTile` and keeps its math popover, ids and test ids.
+  `KpiGrid as="ul"` gives the metric lists list semantics. `CardGrid` has no caller yet because
+  Home and Deals use no card grid; it stays for later screens.
+- R4, lists: Deals, History and Activity are lists, not tables. They get 36px rows, hairlines
+  and hover tint; Deals section headings are sticky. Money columns exist only in Compare, whose
+  numeric cells are right-aligned with `.num` inside a self-scrolling wrapper.
+- R5, token-use check: it scans every `.vue` file; legacy files not restyled in this phase keep
+  their violations frozen in `src/__tests__/tokenUse.baseline.json` (new violations fail).

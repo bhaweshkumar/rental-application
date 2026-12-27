@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import CommandPalette from '@/components/CommandPalette.vue'
+import NavIcon from '@/components/NavIcon.vue'
 import ShortcutHelp from '@/components/ShortcutHelp.vue'
 import TopBar from '@/components/TopBar.vue'
 import UndoToast from '@/components/UndoToast.vue'
@@ -65,15 +66,17 @@ const crumbs = computed<Crumb[]>(() => {
           <RouterLink
             :to="item.path"
             class="nav-item"
-            :class="{ active: inSection(item) || isCurrent(item) }"
+            :class="{ active: inSection(item) || isCurrent(item), parent: item.children, expanded: item.children && inSection(item) }"
             :aria-current="current(item)"
             :aria-label="linkName(item)"
           >
+            <NavIcon v-if="item.icon" :name="item.icon" />
             {{ item.label }}
             <span v-if="linkName(item)" class="lead-badge" data-testid="lead-badge" aria-hidden="true">{{ badge }}</span>
             <span v-if="item.status === 'planned'" class="soon">Coming soon</span>
+            <NavIcon v-if="item.children" name="chevron" class="chevron" />
           </RouterLink>
-          <ul v-if="item.children && inSection(item)" class="sub" :aria-label="`${item.label} pages`">
+          <ul v-if="item.children && inSection(item)" class="sub sub-indent" :aria-label="`${item.label} pages`">
             <li v-for="child in item.children" :key="child.id">
               <RouterLink
                 :to="child.path"
@@ -119,7 +122,7 @@ const crumbs = computed<Crumb[]>(() => {
   position: absolute;
   left: -999px;
   top: 0;
-  padding: 0.5rem 1rem;
+  padding: var(--space-2) var(--space-4);
   background: var(--p-primary-color);
   color: var(--p-primary-contrast-color);
   z-index: 10;
@@ -129,16 +132,16 @@ const crumbs = computed<Crumb[]>(() => {
 }
 .shell {
   display: grid;
-  grid-template-columns: 16rem 1fr;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   grid-template-areas: 'top top' 'nav content';
   grid-template-rows: auto 1fr;
   min-height: 100vh;
 }
 .nav {
   grid-area: nav;
-  background: var(--p-surface-0);
-  border-right: 1px solid var(--p-surface-200);
-  padding: 1.5rem 0.75rem;
+  background: var(--color-surface);
+  border-right: var(--border);
+  padding: var(--space-5) var(--space-3);
 }
 .nav ul {
   list-style: none;
@@ -146,87 +149,123 @@ const crumbs = computed<Crumb[]>(() => {
   padding: 0;
 }
 .nav-item {
-  display: block;
-  padding: 0.5rem 0.75rem;
-  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--nav-row-height);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
   color: var(--p-surface-800);
+  font-size: var(--text-sm);
+  font-weight: 500;
   text-decoration: none;
 }
 a.nav-item:hover {
-  background: var(--p-surface-100);
+  background: var(--color-hover);
 }
 .nav-item.active {
   background: var(--p-primary-50);
   color: var(--p-primary-color);
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px var(--p-primary-color);
+}
+/* An open parent keeps its tint while its children show. */
+.nav-item.expanded {
+  background: var(--p-primary-50);
+}
+.nav-item[aria-current] {
+  box-shadow: inset 0 0 0 var(--border-width) var(--p-primary-color);
+}
+.nav-item[aria-current]:focus-visible {
+  box-shadow: var(--focus-inner), inset 0 0 0 var(--border-width) var(--p-primary-color);
+}
+.chevron {
+  margin-left: auto;
+}
+.expanded .chevron {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chevron {
+    transition: transform var(--motion-slow) var(--ease);
+  }
 }
 .lead-badge {
   display: inline-block;
   min-width: 1.4rem;
-  margin-left: 0.5rem;
-  padding: 0 0.4rem;
-  border-radius: 999px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
   background: var(--p-primary-color);
   color: var(--p-primary-contrast-color);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   text-align: center;
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .soon {
-  display: block;
-  font-size: 0.75rem;
+  margin-left: auto;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--color-text-muted);
 }
 .content {
   grid-area: content;
-  padding: 1rem 2rem 2rem;
+  padding: var(--space-4) var(--space-6) var(--space-6);
   min-width: 0;
+}
+.content > * {
+  max-width: var(--content-max-width);
 }
 .crumbs ol {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
   list-style: none;
-  margin: 0 0 1rem;
+  margin: 0 0 var(--space-4);
   padding: 0;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 .crumbs li + li::before {
   content: '/';
-  margin-right: 0.5rem;
-  color: var(--p-surface-500);
+  margin-right: var(--space-2);
+  color: var(--color-text-muted);
 }
 .crumbs a {
   color: var(--p-primary-color);
 }
-.sub {
+.nav ul.sub {
   list-style: none;
-  margin: 0.25rem 0 0.5rem 0.75rem;
-  padding: 0;
+  margin: var(--space-1) 0 var(--space-2) var(--space-5);
+  padding: 0 0 0 var(--space-2);
+  border-left: var(--border-width) solid var(--p-surface-300);
 }
 .sub-item {
-  font-size: 0.9375rem;
+  min-height: var(--space-6);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+.sub-item.active {
+  background: transparent;
 }
 main:focus {
   outline: none;
+  box-shadow: none;
 }
 
 @media (max-width: 768px) {
   .shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'top' 'nav' 'content';
     grid-template-rows: auto auto 1fr;
   }
   .nav {
     display: none;
     border-right: 0;
-    border-bottom: 1px solid var(--p-surface-200);
+    border-bottom: var(--border);
   }
   .nav.open {
     display: block;
   }
   .content {
-    padding: 1rem;
+    padding: var(--space-4);
   }
 }
 </style>

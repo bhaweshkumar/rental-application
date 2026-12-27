@@ -271,3 +271,19 @@ treats `GET /` returning 200 as healthy. It does not run `npm install`.
 - No migration; engine version 2026.12.8. `src/api/schema.d.ts` was regenerated with `npm run gen:api`.
 - `e2e/phase8-flip.spec.ts` and the Flip additions to `e2e/a11y.spec.ts` are written but not run. Run them after
   stopping the servers on :8000 and :5173, as for the earlier specs.
+
+## Phase 10 UI polish: tokens and primitives
+
+- `src/assets/tokens.css` holds the design tokens: spacing `--space-1` to `--space-6` (4, 8, 12, 16, 24, 32 px), type
+  `--text-xs` to `--text-2xl` (ratio 1.2), `--radius`, `--border`, `--shadow-overlay`, status pairs
+  `--status-{success,warning,danger,info}-{text,surface}`, motion `--motion-*`, the focus ring and layout sizes.
+  `src/assets/base.css` sets the system font stack, the focus rule, `.num` (tabular numerals), `.chip` and
+  `.chip-*`, `.callout-warning`, `.dense-list` (36px rows) and `.form-grid` (columns fit the container).
+  `src/theme.ts` maps the PrimeVue preset (radius, focus ring, compact field size) to the tokens.
+- Use tokens in component styles: no hex colors, font sizes from the scale, spacing from the scale. All transitions
+  go inside the `prefers-reduced-motion: no-preference` query in `base.css`. System fonts only.
+- `src/components/ui/`: `PageSection` (h2 block), `FieldRow` (label, control slot, hint and error with
+  `aria-describedby`), `CardGrid`, `KpiGrid` (overflow-safe auto-fit grids) and `KpiTile`. `MetricCard` keeps its math
+  popover and is styled like `KpiTile`; Analysis views lay it out in `KpiGrid`.
+- `src/__tests__/tokenUse.spec.ts` checks the styles of every file edited in the phase; add new files to its list.
+- Visual review and the 320px and 1280px axe pass in `e2e/a11y.spec.ts` are written but not run.

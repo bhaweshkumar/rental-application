@@ -16,19 +16,19 @@ defineProps<{ title: string }>()
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.75rem;
-  margin: 0 0 1rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--p-surface-200);
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border);
 }
 .page-title {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 .chips {
   display: inline-flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .actions {
   margin-left: auto;

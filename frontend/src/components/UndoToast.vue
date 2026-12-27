@@ -26,29 +26,30 @@ const { toast, dismiss, pause, resume, runUndo } = useUndoToast()
 <style scoped>
 .undo-toast {
   position: fixed;
-  left: 1rem;
-  bottom: 1rem;
+  left: var(--space-4);
+  bottom: var(--space-4);
   z-index: 20;
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
   max-width: calc(100vw - 2rem);
-  padding: 0.5rem 1rem;
-  border-radius: 8px;
-  background: #1e293b;
-  color: #fff;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--p-surface-800);
+  color: var(--p-surface-0);
+  box-shadow: var(--shadow-overlay);
 }
-.undo-toast.failed { background: #7f1d1d; }
+.undo-toast.failed { background: var(--status-danger-text); }
 .undo-toast button {
   min-width: 44px;
   min-height: 44px;
-  padding: 0 1rem;
-  border: 1px solid #fff;
-  border-radius: 6px;
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--p-surface-0);
+  border-radius: var(--radius);
   background: transparent;
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
-.undo-toast button:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+.undo-toast button:focus-visible { outline-color: var(--p-surface-0); }
 </style>

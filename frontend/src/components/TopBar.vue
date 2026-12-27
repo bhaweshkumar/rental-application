@@ -70,10 +70,11 @@ const badge = () => (leads.unread > 99 ? '99+' : String(leads.unread))
   grid-area: top;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 1rem;
-  background: var(--p-surface-0);
-  border-bottom: 1px solid var(--p-surface-200);
+  gap: var(--space-3);
+  min-height: var(--topbar-height);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border-bottom: var(--border);
 }
 .brand {
   font-weight: 600;
@@ -88,19 +89,20 @@ const badge = () => (leads.unread > 99 ? '99+' : String(leads.unread))
 .tb-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
   min-height: 2.25rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--p-surface-300);
-  border-radius: 6px;
-  background: var(--p-surface-0);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--p-surface-300);
+  border-radius: var(--radius);
+  background: var(--color-surface);
   color: var(--p-surface-800);
   font: inherit;
+  font-size: var(--text-sm);
   text-decoration: none;
   cursor: pointer;
 }
 .tb-btn:hover {
-  background: var(--p-surface-100);
+  background: var(--color-hover);
 }
 .search {
   min-width: 14rem;
@@ -109,11 +111,11 @@ const badge = () => (leads.unread > 99 ? '99+' : String(leads.unread))
 }
 .bell-badge {
   min-width: 1.4rem;
-  padding: 0 0.4rem;
-  border-radius: 999px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
   background: var(--p-primary-color);
   color: var(--p-primary-contrast-color);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   text-align: center;
 }
 
@@ -121,10 +123,10 @@ const badge = () => (leads.unread > 99 ? '99+' : String(leads.unread))
   .menu-button {
     display: block;
     min-height: 2.75rem;
-    padding: 0 1rem;
-    border: 1px solid var(--p-surface-300);
-    border-radius: 6px;
-    background: var(--p-surface-0);
+    padding: 0 var(--space-4);
+    border: var(--border-width) solid var(--p-surface-300);
+    border-radius: var(--radius);
+    background: var(--color-surface);
     color: inherit;
     font: inherit;
   }

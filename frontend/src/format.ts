@@ -60,3 +60,7 @@ export const STATUS_LABELS: Record<string, string> = {
   rejected: 'Rejected',
 }
 export const statusLabel = (s: string | null | undefined) => STATUS_LABELS[s ?? 'analysis'] ?? 'Analysis'
+
+// Chip tone for a verdict status; the label text always accompanies the color.
+export const verdictTone = (status: string | null | undefined) =>
+  status === 'pass' || status === 'meets_criteria' ? 'success' : status === 'fail' || status === 'misses_criteria' ? 'danger' : status ? 'warning' : 'neutral'

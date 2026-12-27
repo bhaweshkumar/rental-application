@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import FieldInput from '@/components/FieldInput.vue'
+import PageSection from '@/components/ui/PageSection.vue'
 import ProviderSuggestions from '@/components/steps/ProviderSuggestions.vue'
 import RiskLabel from '@/components/RiskLabel.vue'
 import { useEvaluationStore } from '@/stores/evaluation'
@@ -16,10 +17,14 @@ const market = computed(() => (store.results as { market?: { risk_label?: string
 <template>
   <section aria-labelledby="step-title">
     <p>Facts about the property and the purchase. Values are estimates for decision support.</p>
-    <template v-for="f in FIELDS.property" :key="f.key">
-      <FieldInput :field="f" />
-      <RiskLabel v-if="f.key === 'state' && market" :market="market" />
-    </template>
+    <PageSection title="Property facts" id="property-facts">
+      <div class="form-grid">
+        <template v-for="f in FIELDS.property" :key="f.key">
+          <FieldInput :field="f" />
+          <div v-if="f.key === 'state' && market" class="full"><RiskLabel :market="market" /></div>
+        </template>
+      </div>
+    </PageSection>
     <section v-if="lead" aria-labelledby="lead-h" data-testid="lead-details">
       <h3 id="lead-h">Lead details</h3>
       <p>Received by webhook. Sender-supplied and unverified; read-only.</p>
@@ -33,3 +38,4 @@ const market = computed(() => (store.results as { market?: { risk_label?: string
     <ProviderSuggestions />
   </section>
 </template>
+

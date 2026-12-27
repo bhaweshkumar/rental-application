@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 
+import './assets/tokens.css'
 import './assets/base.css'
 import App from './App.vue'
 import router from './router'
