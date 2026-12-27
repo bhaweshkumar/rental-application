@@ -1075,7 +1075,7 @@ export interface components {
         /** DecisionRequest */
         DecisionRequest: {
             /** Acknowledged Warnings */
-            acknowledged_warnings?: ("RENT_ZERO" | "VACANCY_ZERO" | "REPAIRS_ZERO" | "REQUIRED_EXPENSE_ZERO" | "OPTIONAL_EXPENSES_ZERO" | "FLIP_REHAB_ZERO" | "FLIP_HOLDING_COSTS_ZERO" | "FLIP_SELLING_COSTS_ZERO")[];
+            acknowledged_warnings?: ("RENT_ZERO" | "VACANCY_ZERO" | "REPAIRS_ZERO" | "REQUIRED_EXPENSE_ZERO" | "OPTIONAL_EXPENSES_ZERO" | "FLIP_REHAB_ZERO" | "FLIP_HOLDING_COSTS_ZERO" | "FLIP_SELLING_COSTS_ZERO" | "WHOLESALE_REPAIRS_ZERO" | "WHOLESALE_COSTS_ZERO")[];
             /**
              * Decision Type
              * @enum {string}
@@ -1137,6 +1137,8 @@ export interface components {
             /** Rent Ready Repairs */
             rent_ready_repairs?: number | null;
             value_add?: components["schemas"]["ValueAddInputs"] | null;
+            wholesale?: components["schemas"]["WholesaleInputs"] | null;
+            wholesale_criteria?: components["schemas"]["WholesaleCriteriaInputs"] | null;
         };
         /** EvaluationStatusUpdate */
         EvaluationStatusUpdate: {
@@ -1151,7 +1153,7 @@ export interface components {
         /** EvaluationUpdate */
         EvaluationUpdate: {
             /** Current Step */
-            current_step?: ("property" | "income" | "expenses" | "financing" | "value_add" | "flip" | "analysis" | "decision") | null;
+            current_step?: ("property" | "income" | "expenses" | "financing" | "value_add" | "flip" | "wholesale" | "analysis" | "decision") | null;
             /** Expected Revision */
             expected_revision: number;
             inputs: components["schemas"]["EvaluationInputs"];
@@ -1464,6 +1466,30 @@ export interface components {
             rehab_level?: ("None" | "Light" | "Medium" | "Heavy") | null;
             /** Rehab Rate Per Sqft */
             rehab_rate_per_sqft?: number | null;
+        };
+        /**
+         * WholesaleCriteriaInputs
+         * @description Wholesale benchmarks. Explicit 0 is valid and not a default; explicit null reverts to the default.
+         */
+        WholesaleCriteriaInputs: {
+            /** Investor Target Pct */
+            investor_target_pct?: number | null;
+            /** Min Net Profit */
+            min_net_profit?: number | null;
+        };
+        /**
+         * WholesaleInputs
+         * @description Wholesale plan inputs (dollars). Only sent values are stored; explicit null removes a value.
+         */
+        WholesaleInputs: {
+            /** Assignment Fee */
+            assignment_fee?: number | null;
+            /** Closing Costs */
+            closing_costs?: number | null;
+            /** Marketing Cost */
+            marketing_cost?: number | null;
+            /** Repair Estimate */
+            repair_estimate?: number | null;
         };
         /** _IntSource */
         _IntSource: {

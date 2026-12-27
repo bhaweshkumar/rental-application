@@ -1,7 +1,7 @@
 """Strategy registry (Phase 6 foundation, REQ-703).
 
 Each entry says whether a strategy is enabled, which fields it requires, and how its
-results are computed. `ltr` and `flip` are enabled; later strategy specs replace the
+results are computed. `ltr`, `flip` and `wholesale` are enabled; later strategy specs replace the
 other entries. There is no runtime registration API: tests swap entries with monkeypatch.
 """
 from dataclasses import dataclass
@@ -53,11 +53,29 @@ def _flip_compute_results(profile: DealProfile) -> dict:
     return compute_flip_results(profile)
 
 
+def _wholesale_missing_fields(profile: DealProfile) -> list[str]:
+    from app.services.calc.wholesale_service import missing_fields, wholesale_inputs_from_profile
+
+    return missing_fields(wholesale_inputs_from_profile(profile))
+
+
+def _wholesale_by_step(names: list[str]) -> dict:
+    from app.services.calc.wholesale_service import missing_fields_by_step
+
+    return missing_fields_by_step(names)
+
+
+def _wholesale_compute_results(profile: DealProfile) -> dict:
+    from app.services.evaluation_service import compute_wholesale_results
+
+    return compute_wholesale_results(profile)
+
+
 STRATEGIES: dict[str, Strategy] = {
     s.name: s for s in (
         Strategy("ltr", "Long-term rental", True, _ltr_missing_fields, _ltr_compute_results),
         Strategy("flip", "Flip", True, _flip_missing_fields, _flip_compute_results, _flip_by_step),
-        Strategy("wholesale", "Wholesale", False),
+        Strategy("wholesale", "Wholesale", True, _wholesale_missing_fields, _wholesale_compute_results, _wholesale_by_step),
         Strategy("str", "Short-term rental", False),
     )
 }
