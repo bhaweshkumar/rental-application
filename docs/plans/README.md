@@ -21,7 +21,7 @@
 - [Phase 5 Property CSV Import](2026-12-24-phase-5-property-csv-import.md):
   implemented, pending acceptance (e2e run not yet executed); plan for the Phase 5c spec.
 - [Phase 6 UX Foundations](2026-12-26-phase-6-ux-foundations.md): approved
-  2026-12-26, not started; plan for the Phase 6 UX foundations spec. Waits for the e2e acceptance run.
+  2026-12-26, implemented and merged 2026-12-26, pending acceptance (e2e run not yet executed); plan for the Phase 6 UX foundations spec.
 - [Phase 5 Lead Notifications](2026-12-25-phase-5-lead-notifications.md):
   implemented, pending acceptance (e2e run not yet executed); plan for the Phase 5e spec.
 - [Phase 5 Webhook Lead Intake](2026-12-24-phase-5-webhook-lead-intake.md):
