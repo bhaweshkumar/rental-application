@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft, written 2026-12-26 for owner review. It is spec 1 of 4 under roadmap Task 4
+Approved by the owner on 2026-12-26 (the open items in Risks stay as plan tasks). It is spec 1 of 4 under roadmap Task 4
 (`docs/plans/2026-12-25-platform-roadmap.md`) and Amendment A1 of
 `docs/specs/product-north-star-spec.md`. The Flip, Wholesale and short-term rental
 (STR) specs build on it and are not written yet. No code starts until the owner

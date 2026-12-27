@@ -8,7 +8,7 @@ with no new strategy and no change to long-term rental behavior.
 ## Source Specification
 
 - `docs/specs/phase-6-strategy-foundation-spec.md` (REQ-701 to REQ-707, NFR-701,
-  NFR-702). Status: draft, awaiting owner approval.
+  NFR-702). Status: approved by the owner on 2026-12-26.
 
 ## File Map
 
