@@ -10,8 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.constants import ASSET_TYPE_OPTIONS, MARKET_PHASE_OPTIONS, US_STATES
 
-STEPS = ("property", "income", "expenses", "financing", "value_add", "analysis", "decision")
-Step = Literal["property", "income", "expenses", "financing", "value_add", "analysis", "decision"]
+STEPS = ("property", "income", "expenses", "financing", "value_add", "flip", "analysis", "decision")
+Step = Literal["property", "income", "expenses", "financing", "value_add", "flip", "analysis", "decision"]
 
 # Finite only; 1e12 cap keeps sums finite and JSON-storable.
 Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
@@ -123,6 +123,27 @@ class ValueAddInputs(_Strict):
     refinance_ltv_pct: Optional[Pct] = None
 
 
+class FlipInputs(_Strict):
+    """Flip hold, holding, selling and hard-money terms. Only sent values are stored; explicit null removes a value."""
+
+    hold_months: Optional[Annotated[int, Field(ge=1, le=60)]] = None
+    monthly_holding_costs: Optional[Money] = None
+    selling_costs_pct: Optional[Pct] = None
+    loan_mode: Optional[Literal["LTV %", "Loan amount $"]] = None
+    loan_ltv_pct: Optional[Annotated[float, Field(ge=1, le=100, allow_inf_nan=False)]] = None
+    loan_amount: Optional[Money] = None
+    loan_rate_pct: Optional[Pct] = None
+    points_pct: Optional[Pct] = None
+
+
+class FlipCriteriaInputs(_Strict):
+    """Flip benchmarks. Explicit 0 is valid and not a default; explicit null reverts to the default."""
+
+    mao_pct: Optional[Annotated[float, Field(ge=1, le=100, allow_inf_nan=False)]] = None
+    min_net_profit: Optional[Money] = None
+    min_roi_pct: Optional[Annotated[float, Field(ge=-100, le=100_000, allow_inf_nan=False)]] = None
+
+
 class ProjectionInputs(_Strict):
     """Proforma/DCF assumptions. Only sent values are stored; explicit null reverts to the default."""
 
@@ -229,6 +250,8 @@ class EvaluationInputs(_Strict):
     rent_ready_repairs: Optional[Money] = None
     criteria: Optional[CriteriaInputs] = None
     value_add: Optional[ValueAddInputs] = None
+    flip: Optional[FlipInputs] = None
+    flip_criteria: Optional[FlipCriteriaInputs] = None
     projection: Optional[ProjectionInputs] = None
     refinance: Optional[RefinanceInputs] = None
     depreciation: Optional[DepreciationInputs] = None

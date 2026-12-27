@@ -27,7 +27,7 @@ from app.services.calc.verdict_service import (
 
 from app.services import strategies
 from app.models.schemas.evaluations import (
-    DepreciationInputs, EvaluationInputs, ProfitFirstTaps, ProjectionInputs, RefinanceInputs, ValueAddInputs,
+    DepreciationInputs, EvaluationInputs, FlipCriteriaInputs, FlipInputs, ProfitFirstTaps, ProjectionInputs, RefinanceInputs, ValueAddInputs,
 )
 
 class ProviderSourceMismatch(ValueError):
@@ -150,7 +150,7 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs, *, scoped_zero:
         else:
             p.other_details.pop("criteria", None)
 
-    for group in ("value_add", "projection", "refinance", "depreciation", "profit_first"):
+    for group in ("value_add", "flip", "flip_criteria", "projection", "refinance", "depreciation", "profit_first"):
         group_in = getattr(inputs, group)
         if group_in is None:
             continue
@@ -359,7 +359,7 @@ def inputs_view(profile: DealProfile) -> dict:
             )
         } | expense_view(profile),
         "rent_ready_repairs": vi.rent_ready_repairs,
-    } | _saved_value_add(profile) | _saved_projection(profile) | _saved_group(profile, "refinance", RefinanceInputs) | _saved_group(profile, "depreciation", DepreciationInputs) | _saved_group(profile, "profit_first", ProfitFirstTaps) | _saved_sources(profile)
+    } | _saved_value_add(profile) | _saved_projection(profile) | _saved_group(profile, "refinance", RefinanceInputs) | _saved_group(profile, "depreciation", DepreciationInputs) | _saved_group(profile, "profit_first", ProfitFirstTaps) | _saved_group(profile, "flip", FlipInputs) | _saved_group(profile, "flip_criteria", FlipCriteriaInputs) | _saved_sources(profile)
 
 
 def _saved_sources(profile: DealProfile) -> dict:
@@ -395,7 +395,7 @@ def detail_inputs_view(profile: DealProfile) -> dict:
     view["value_add"] = {f: saved.get(f) for f in ValueAddInputs.model_fields}
     saved_p = profile.other_details.get("projection") or {}
     view["projection"] = {f: saved_p.get(f) for f in ProjectionInputs.model_fields}
-    for group, model in (("refinance", RefinanceInputs), ("depreciation", DepreciationInputs), ("profit_first", ProfitFirstTaps)):
+    for group, model in (("refinance", RefinanceInputs), ("depreciation", DepreciationInputs), ("profit_first", ProfitFirstTaps), ("flip", FlipInputs), ("flip_criteria", FlipCriteriaInputs)):
         saved_g = profile.other_details.get(group) or {}
         view[group] = {f: saved_g.get(f) for f in model.model_fields}
     view["provider_sources"] = live_provider_sources(profile)
