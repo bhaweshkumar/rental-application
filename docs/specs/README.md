@@ -32,6 +32,7 @@
   (REQ-1101 to REQ-1109); design tokens, layout grids and density, presentation only;
   not yet implemented.
 - [Phase 9 Wholesale strategy](phase-9-wholesale-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
+- [Phase 11 Short-term rental strategy](phase-11-str-strategy-spec.md): draft, awaiting approval (2026-12-27)
   (REQ-1001 to REQ-1011); spec 3 of 4 for Flip, Wholesale and STR.
 - [Phase 8 Flip strategy](phase-8-flip-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
   (REQ-901 to REQ-912); spec 2 of 4 for Flip, Wholesale and STR; built on the Phase 6
