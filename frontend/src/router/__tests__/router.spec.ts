@@ -55,3 +55,14 @@ describe('legacy redirects (REQ-802)', () => {
     expect(router.currentRoute.value.fullPath).toBe(to)
   })
 })
+
+describe('redirect history (REQ-802)', () => {
+  it('an initial-navigation redirect replaces the old path, so Back does not return to it', async () => {
+    const router = make()
+    await router.push('/evaluate/new')
+    expect(router.currentRoute.value.fullPath).toBe('/app/deals/new')
+    router.back()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(router.currentRoute.value.fullPath).toBe('/app/deals/new')
+  })
+})

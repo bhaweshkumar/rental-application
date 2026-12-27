@@ -4,6 +4,7 @@ import { RouterView, useRoute } from 'vue-router'
 
 import AppShell from '@/components/AppShell.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { dealLabel, useDealLabelFetch } from '@/composables/useDealLabel'
 import { STRATEGY_LABELS } from '@/steps'
 import { useEvaluationStore } from '@/stores/evaluation'
 
@@ -12,15 +13,17 @@ const route = useRoute()
 const evaluation = useEvaluationStore()
 const showHeader = computed(() => DEAL_ROUTES.includes(String(route.name)))
 // The store may still hold the previous deal while the next one loads.
-const loaded = computed(() => evaluation.id === String(route.params.id) && !!evaluation.name)
+const routeId = computed(() => (showHeader.value ? String(route.params.id) : null))
+useDealLabelFetch(routeId)
+const label = computed(() => (routeId.value ? dealLabel(routeId.value, evaluation) : null))
 </script>
 
 <template>
   <AppShell>
     <template v-if="showHeader" #page-header>
-      <PageHeader :title="loaded ? evaluation.name! : 'Deal'">
-        <template v-if="loaded" #chips>
-          <span class="chip" data-testid="header-strategy">{{ STRATEGY_LABELS[evaluation.strategy] ?? evaluation.strategy }}</span>
+      <PageHeader :title="label?.name ?? 'Deal'">
+        <template v-if="label" #chips>
+          <span class="chip" data-testid="header-strategy">{{ STRATEGY_LABELS[label.strategy] ?? label.strategy }}</span>
         </template>
       </PageHeader>
     </template>
