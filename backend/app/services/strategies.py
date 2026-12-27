@@ -44,9 +44,13 @@ STRATEGIES: dict[str, Strategy] = {
 }
 
 
+class StrategyNotAvailable(KeyError):
+    """A stored strategy that is unknown or not enabled; the API maps it to 409 `strategy_not_available`."""
+
+
 def get(name: str) -> Strategy:
-    """The enabled entry for `name`; raises KeyError for an unknown or not enabled strategy."""
-    entry = STRATEGIES[name]
-    if not entry.enabled:
-        raise KeyError(name)
+    """The enabled entry for `name`; raises StrategyNotAvailable otherwise."""
+    entry = STRATEGIES.get(name)
+    if entry is None or not entry.enabled:
+        raise StrategyNotAvailable(name)
     return entry

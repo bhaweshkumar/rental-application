@@ -105,6 +105,13 @@ def _require_enabled(strategy: str) -> None:
         )
 
 
+def _is_complete(deal: Deal) -> bool:
+    try:
+        return svc.is_complete(deal_from_record(deal.deal_data), deal.strategy)
+    except strategies.StrategyNotAvailable:
+        return False  # a stored strategy that is not enabled is never complete
+
+
 def _with_strategy(payload: dict) -> dict:
     """Snapshots written before the strategy key existed read as ltr (REQ-704); the stored row is untouched."""
     return {**payload, "strategy": payload.get("strategy", "ltr")}
@@ -164,7 +171,8 @@ def list_evaluations(
             "name": meta["name"],
             "address": d.address,
             "current_step": meta["current_step"],
-            "complete": svc.is_complete(deal_from_record(d.deal_data), d.strategy),
+            "complete": _is_complete(d),
+            "strategy": d.strategy,
             "updated_at": d.updated_at or d.created_at,
             "revision": d.revision,
             "archived": bool(d.archived),
@@ -455,6 +463,7 @@ def _snapshot_builder(origin: str, revision: int, decision_type: str | None = No
     """Builds the server payload from stored deal_data; runs after the revision CAS (ADR-7)."""
 
     def build(deal_row: Deal) -> dict:
+        strategy = strategies.get(deal_row.strategy)  # 409 strategy_not_available when not enabled
         profile = deal_from_record(deal_row.deal_data)
         payload = build_snapshot_payload(
             profile,
@@ -465,7 +474,7 @@ def _snapshot_builder(origin: str, revision: int, decision_type: str | None = No
             strategy=deal_row.strategy,
         )
         if decision_type is not None:
-            missing = strategies.get(deal_row.strategy).missing_fields(profile)
+            missing = strategy.missing_fields(profile)
             enforce_decision_rules(decision_type, payload, acknowledged, missing=missing)
         return payload
 

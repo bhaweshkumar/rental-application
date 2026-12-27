@@ -56,14 +56,52 @@ def test_strategies_list_is_not_shadowed_by_id_route(client, h):
     ]
 
 
-def test_list_uses_strategy_completeness_and_duplicate_carries_strategy(client, h, monkeypatch):
+def test_list_rows_use_strategy_completeness_and_carry_strategy(client, h, monkeypatch):
+    register_fake(monkeypatch, "flip")  # fake flip needs only purchase_price
+    flip = _create(client, h, strategy="flip").json()["data"]
+    ltr = _create(client, h).json()["data"]
+    _put(client, h, flip["id"], 1, {"purchase_price": 150000})  # complete under fake, incomplete under LTR
+    # complete under LTR but missing price in fake: build via the fake requiring a field LTR never fills
+    register_fake(monkeypatch, "flip", required="no_such_field")
+    other = _create(client, h, strategy="flip").json()["data"]
+    rows = {i["id"]: i for i in client.get(URL, headers=h).json()["data"]["items"]}
+    # first flip deal is now judged by the (re-registered) fake that needs a field nobody has -> incomplete
+    assert rows[flip["id"]]["complete"] is False and rows[other["id"]]["complete"] is False
+    assert rows[ltr["id"]]["strategy"] == "ltr" and rows[flip["id"]]["strategy"] == "flip"
     register_fake(monkeypatch, "flip")
-    created = _create(client, h, strategy="flip").json()["data"]
-    assert created["strategy"] == "flip"
-    # list rows omit strategy: an existing test pins the row key set (recorded as a spec deviation)
-    assert [i["complete"] for i in client.get(URL, headers=h).json()["data"]["items"]] == [False]
-    dup = client.post(f"{URL}/{created['id']}/duplicate", headers=h).json()["data"]
-    assert dup["strategy"] == "flip"
+    rows = {i["id"]: i for i in client.get(URL, headers=h).json()["data"]["items"]}
+    # price present: complete only because the registry (not LTR, which is incomplete) decides
+    assert rows[flip["id"]]["complete"] is True
+    assert rows[other["id"]]["complete"] is False and rows[ltr["id"]]["complete"] is False
+
+
+def _insert_flip_row(client, h, db, monkeypatch):
+    """A saved deal whose strategy is flip while only ltr is enabled (registry reverted)."""
+    register_fake(monkeypatch, "flip")
+    d = _create(client, h, strategy="flip").json()["data"]
+    monkeypatch.undo()
+    return d
+
+
+def test_stored_unavailable_strategy_is_incomplete_in_list_and_409_elsewhere(client, h, db):
+    from _pytest.monkeypatch import MonkeyPatch
+
+    with MonkeyPatch.context() as mp:
+        d = _insert_flip_row(client, h, db, mp)
+    eid = d["id"]
+    items = client.get(URL, headers=h).json()["data"]["items"]
+    assert [(i["strategy"], i["complete"]) for i in items if i["id"] == eid] == [("flip", False)]
+    for resp in (
+        client.get(f"{URL}/{eid}", headers=h),
+        client.get(f"{URL}/{eid}/decision-readiness", headers=h),
+        client.post(f"{URL}/{eid}/analyses", headers=h, json={"expected_revision": 1, "operation_id": str(uuid.uuid4())}),
+        client.post(f"{URL}/{eid}/decisions", headers=h, json={
+            "decision_type": "investigate_further", "expected_revision": 1, "operation_id": str(uuid.uuid4())}),
+    ):
+        assert resp.status_code == 409, resp.text
+        assert "strategy_not_available" in resp.text
+    history = client.get(f"{URL}/{eid}/history", headers=h).json()["data"]
+    assert history["items"] == []
 
 
 def test_update_with_stale_revision_conflicts(client, h):

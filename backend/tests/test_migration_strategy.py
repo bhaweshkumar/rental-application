@@ -38,6 +38,7 @@ def test_upgrade_defaults_existing_rows_to_ltr_and_downgrade_restores_0001(tmp_p
     assert tuple(row) == ("ltr", "1 Main St", 3)
     col = next(c for c in inspect(engine).get_columns("deals") if c["name"] == "strategy")
     assert col["nullable"] is False
+    assert "ltr" in str(col["default"])
 
     command.downgrade(config, "0001")
     assert "strategy" not in {c["name"] for c in inspect(engine).get_columns("deals")}
