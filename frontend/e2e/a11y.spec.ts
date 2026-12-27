@@ -31,6 +31,17 @@ const WHOLESALE_FILLED = {
   wholesale: { repair_estimate: 40000, assignment_fee: 12000, marketing_cost: 500, closing_costs: 1000 },
 }
 
+const STR_FILLED = {
+  purchase_price: 300000,
+  property: { state: 'Texas' },
+  financing: { purchase_mode: 'cash', closing_costs_pct: 3 },
+  str: {
+    adr: 200, occupancy_pct: 65, avg_stay_nights: 3, cleaning_cost_per_turn: 80, platform_fee_pct: 3, management_pct: 20, str_tax_pct: 8,
+    monthly_supplies: 150, monthly_utilities: 300, monthly_insurance: 200, monthly_property_taxes: 350, monthly_hoa: 0, monthly_software: 40,
+    monthly_other_fixed: 0, furnishing_cost: 25000,
+  },
+}
+
 async function scan(page: Page) {
 
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze()
@@ -69,7 +80,7 @@ test.describe('axe', () => {
     await expect(group.getByRole('radio')).toHaveCount(4)
     await expect(group.getByRole('radio', { name: 'Flip' })).not.toHaveAttribute('aria-disabled', 'true') // enabled in Phase 8
     await expect(group.getByRole('radio', { name: 'Wholesale' })).not.toHaveAttribute('aria-disabled', 'true') // enabled in Phase 9
-    await expect(group.getByRole('radio', { name: /Short-term rental.*Coming soon/ })).toHaveAttribute('aria-disabled', 'true')
+    await expect(group.getByRole('radio', { name: 'Short-term rental' })).not.toHaveAttribute('aria-disabled', 'true') // enabled in Phase 11
     await scan(page)
   })
 
@@ -114,6 +125,22 @@ test.describe('axe', () => {
     await scan(page)
     await page.goto(`/app/deals/${wholesaleId}/analysis`)
     await expect(page.getByTestId('wholesale-analysis')).toBeVisible()
+    await scan(page)
+  })
+
+  test('STR plan (with the 12-month table open) and analysis steps (REQ-1208, REQ-1209, NFR-1203)', async ({ page, request }) => {
+    const res = await request.post('/api/v1/evaluations', { data: { name: 'A11y STR', address: '5 Pine St', strategy: 'str' } })
+    const strId = (await res.json()).data.id as string
+    const put = await request.put(`/api/v1/evaluations/${strId}`, { data: { expected_revision: 1, inputs: STR_FILLED } })
+    expect(put.ok()).toBeTruthy()
+    await page.goto(`/app/deals/${strId}/str`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.locator('main input, main select').first()).toBeVisible()
+    await page.getByTestId('str-months-toggle').click()
+    await expect(page.getByRole('table')).toBeVisible()
+    await scan(page)
+    await page.goto(`/app/deals/${strId}/analysis`)
+    await expect(page.getByTestId('str-analysis')).toBeVisible()
     await scan(page)
   })
 

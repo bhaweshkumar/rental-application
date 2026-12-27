@@ -254,10 +254,19 @@ Phase 9 (Wholesale strategy, `docs/specs/phase-9-wholesale-strategy-spec.md`) ne
 migration either. `wholesale` is enabled in the registry, its calculations live in
 `backend/app/services/calc/wholesale_service.py`, and its inputs are stored under the
 `wholesale` and `wholesale_criteria` keys of the evaluation JSON (ARV is the shared
-`value_add.arv`; the contract price is `purchase_price`). `ENGINE_VERSION` is `2026.12.9`;
+`value_add.arv`; the contract price is `purchase_price`). `ENGINE_VERSION` was `2026.12.9` then;
 LTR and Flip results are unchanged, and Wholesale snapshots carry `strategy: "wholesale"` and a
-`results.wholesale` block (`schema_version` stays 2). Short-term rental stays disabled.
+`results.wholesale` block (`schema_version` stays 2).
 Status: implemented, pending acceptance; the Wholesale e2e specs are written but have not been run.
+
+Phase 11 (Short-term rental strategy, `docs/specs/phase-11-str-strategy-spec.md`) needs no
+migration either. `str` is enabled in the registry, so every strategy is now enabled; its
+calculations live in `backend/app/services/calc/str_service.py` (debt service and loan values come
+from the existing LTR financing rules), and its inputs are stored under the `str` and
+`str_criteria` keys of the evaluation JSON (including the optional 12-month occupancy and ADR
+tables). `ENGINE_VERSION` is `2026.12.10`; LTR, Flip and Wholesale results are unchanged, and STR
+snapshots carry `strategy: "str"` and a `results.str` block (`schema_version` stays 2). Compare stays
+LTR-only. Status: implemented, pending acceptance; the STR e2e specs are written but have not been run.
 
 Phase 1 completion introduced no schema change: the Alembic head stays
 `0001_initial_schema`, and `ENGINE_VERSION` was `2026.12.3`. New inputs (purchase mode,
