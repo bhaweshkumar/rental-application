@@ -25,6 +25,12 @@ const FLIP_FILLED = {
   flip: { hold_months: 6, monthly_holding_costs: 1500, selling_costs_pct: 8, loan_mode: 'LTV %', loan_ltv_pct: 80, loan_rate_pct: 12, points_pct: 2 },
 }
 
+const WHOLESALE_FILLED = {
+  purchase_price: 150000,
+  value_add: { arv: 300000 },
+  wholesale: { repair_estimate: 40000, assignment_fee: 12000, marketing_cost: 500, closing_costs: 1000 },
+}
+
 async function scan(page: Page) {
 
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze()
@@ -62,7 +68,8 @@ test.describe('axe', () => {
     const group = page.getByRole('radiogroup')
     await expect(group.getByRole('radio')).toHaveCount(4)
     await expect(group.getByRole('radio', { name: 'Flip' })).not.toHaveAttribute('aria-disabled', 'true') // enabled in Phase 8
-    await expect(group.getByRole('radio', { name: /Wholesale.*Coming soon/ })).toHaveAttribute('aria-disabled', 'true')
+    await expect(group.getByRole('radio', { name: 'Wholesale' })).not.toHaveAttribute('aria-disabled', 'true') // enabled in Phase 9
+    await expect(group.getByRole('radio', { name: /Short-term rental.*Coming soon/ })).toHaveAttribute('aria-disabled', 'true')
     await scan(page)
   })
 
@@ -94,6 +101,20 @@ test.describe('axe', () => {
     await scan(page)
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog', { name: 'Change strategy' })).toHaveCount(0)
+  })
+
+  test('Wholesale plan and analysis steps (REQ-1008, REQ-1009, NFR-1003)', async ({ page, request }) => {
+    const res = await request.post('/api/v1/evaluations', { data: { name: 'A11y wholesale', address: '4 Oak St', strategy: 'wholesale' } })
+    const wholesaleId = (await res.json()).data.id as string
+    const put = await request.put(`/api/v1/evaluations/${wholesaleId}`, { data: { expected_revision: 1, inputs: WHOLESALE_FILLED } })
+    expect(put.ok()).toBeTruthy()
+    await page.goto(`/app/deals/${wholesaleId}/wholesale`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.locator('main input, main select').first()).toBeVisible()
+    await scan(page)
+    await page.goto(`/app/deals/${wholesaleId}/analysis`)
+    await expect(page.getByTestId('wholesale-analysis')).toBeVisible()
+    await scan(page)
   })
 
   test('evaluation step analysis', async ({ page }) => {

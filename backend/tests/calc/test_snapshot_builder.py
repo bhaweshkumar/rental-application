@@ -125,7 +125,7 @@ def test_restore_snapshot_rejects_v2_payloads():
 
 def test_payload_records_strategy_additively_and_keeps_schema_v2():
     default = build_snapshot_payload(_deal(), origin="save", revision=1, engine_version="e")
-    flip = build_snapshot_payload(_deal(), origin="save", revision=1, engine_version="e", strategy="wholesale")  # flip has its own payload (REQ-910)
-    assert default["strategy"] == "ltr" and flip["strategy"] == "wholesale"
+    flip = build_snapshot_payload(_deal(), origin="save", revision=1, engine_version="e", strategy="str")  # flip and wholesale have their own payloads
+    assert default["strategy"] == "ltr" and flip["strategy"] == "str"
     assert default["schema_version"] == flip["schema_version"] == 2
     assert {k: v for k, v in flip.items() if k != "strategy"} == {k: v for k, v in default.items() if k != "strategy"}

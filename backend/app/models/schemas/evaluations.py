@@ -10,8 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.constants import ASSET_TYPE_OPTIONS, MARKET_PHASE_OPTIONS, US_STATES
 
-STEPS = ("property", "income", "expenses", "financing", "value_add", "flip", "analysis", "decision")
-Step = Literal["property", "income", "expenses", "financing", "value_add", "flip", "analysis", "decision"]
+STEPS = ("property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "analysis", "decision")
+Step = Literal["property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "analysis", "decision"]
 
 # Finite only; 1e12 cap keeps sums finite and JSON-storable.
 Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
@@ -144,6 +144,22 @@ class FlipCriteriaInputs(_Strict):
     min_roi_pct: Optional[float] = Field(default=None, ge=-100, le=100_000, allow_inf_nan=False)
 
 
+class WholesaleInputs(_Strict):
+    """Wholesale plan inputs (dollars). Only sent values are stored; explicit null removes a value."""
+
+    repair_estimate: Optional[Money] = None
+    assignment_fee: Optional[Money] = None
+    marketing_cost: Optional[Money] = None
+    closing_costs: Optional[Money] = None
+
+
+class WholesaleCriteriaInputs(_Strict):
+    """Wholesale benchmarks. Explicit 0 is valid and not a default; explicit null reverts to the default."""
+
+    investor_target_pct: Optional[float] = Field(default=None, ge=1, le=100, allow_inf_nan=False)
+    min_net_profit: Optional[Money] = None
+
+
 class ProjectionInputs(_Strict):
     """Proforma/DCF assumptions. Only sent values are stored; explicit null reverts to the default."""
 
@@ -252,6 +268,8 @@ class EvaluationInputs(_Strict):
     value_add: Optional[ValueAddInputs] = None
     flip: Optional[FlipInputs] = None
     flip_criteria: Optional[FlipCriteriaInputs] = None
+    wholesale: Optional[WholesaleInputs] = None
+    wholesale_criteria: Optional[WholesaleCriteriaInputs] = None
     projection: Optional[ProjectionInputs] = None
     refinance: Optional[RefinanceInputs] = None
     depreciation: Optional[DepreciationInputs] = None

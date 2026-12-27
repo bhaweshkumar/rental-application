@@ -97,14 +97,28 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
     { ...pct('flip', 'loan_rate_pct', 'Hard-money interest rate'), clearable: true },
     { ...pct('flip', 'points_pct', 'Points (percent of loan)'), clearable: true },
   ],
+  // Phase 9 Wholesale plan (REQ-1008). ARV is the shared value_add.arv, so it round-trips with Flip.
+  wholesale: [
+    money('value_add', 'arv', 'After-repair value (ARV)', undefined, true),
+    money('wholesale', 'repair_estimate', 'Repair estimate', undefined, true),
+    money('wholesale', 'assignment_fee', 'Assignment fee', undefined, true),
+    money('wholesale', 'marketing_cost', 'Marketing cost', undefined, true),
+    money('wholesale', 'closing_costs', 'Closing costs', undefined, true),
+  ],
 }
 
 // Phase 8 Flip criteria (REQ-905). The defaults are labeled assumptions; they are never sent until the user confirms them.
-const crit = (f: FieldDef, n: number, text: string): FieldDef => ({ ...f, clearable: true, suggested: n, suggestedText: `Default (assumption, REQ-905): ${text}` })
+const crit = (f: FieldDef, n: number, text: string, req = 'REQ-905'): FieldDef => ({ ...f, clearable: true, suggested: n, suggestedText: `Default (assumption, ${req}): ${text}` })
 export const FLIP_CRITERIA_FIELDS: FieldDef[] = [
   crit({ ...pct('flip_criteria', 'mao_pct', 'Maximum allowable offer rule (percent of ARV)', false, 1) }, 70, '70% of ARV minus rehab'),
   crit(money('flip_criteria', 'min_net_profit', 'Minimum net profit'), 25000, '$25,000'),
   crit({ ...pct('flip_criteria', 'min_roi_pct', 'Minimum ROI', false, -100), max: () => 100_000 }, 15, '15%'),
+]
+
+// Phase 9 Wholesale criteria (REQ-1005). The defaults are labeled assumptions; they are never sent until the user confirms them.
+export const WHOLESALE_CRITERIA_FIELDS: FieldDef[] = [
+  crit(pct('wholesale_criteria', 'investor_target_pct', 'End-buyer target (percent of ARV)', false, 1), 70, '70% of ARV minus repairs', 'REQ-1005'),
+  crit(money('wholesale_criteria', 'min_net_profit', 'Minimum net wholesale profit'), 10000, '$10,000', 'REQ-1005'),
 ]
 
 // Phase 3 projection inputs (spec A1 REQ-006). Defaults are suggestions only; never sent until the user confirms.
@@ -174,6 +188,9 @@ export const MISSING_LABELS: Record<string, string> = {
   loan_amount: 'Hard-money loan amount',
   loan_rate_pct: 'Hard-money interest rate',
   points_pct: 'Points',
+  repair_estimate: 'Repair estimate',
+  assignment_fee: 'Assignment fee',
+  marketing_cost: 'Marketing cost',
 }
 
 const UNIT_TEXT: Record<Unit, string> = { usd: 'US dollars', pct: 'percent', years: 'years', months: 'months', sqft: 'square feet', year: 'four-digit year', units: 'whole units' }

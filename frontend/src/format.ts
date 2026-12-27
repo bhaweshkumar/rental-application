@@ -46,6 +46,8 @@ export const WARNING_LABELS: Record<string, string> = {
   FLIP_REHAB_ZERO: 'Rehab cost is 0',
   FLIP_HOLDING_COSTS_ZERO: 'Monthly holding costs are 0',
   FLIP_SELLING_COSTS_ZERO: 'Selling costs are 0%',
+  WHOLESALE_REPAIRS_ZERO: 'Repair estimate is 0',
+  WHOLESALE_COSTS_ZERO: 'Marketing or closing costs are 0',
 }
 export const assessmentLabel = (status: string | null | undefined) =>
   (status && ASSESSMENT_LABELS[status]) || 'Not available yet'

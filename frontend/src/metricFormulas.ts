@@ -33,6 +33,15 @@ export const METRIC_FORMULAS: Record<string, string> = {
   flip_total_cash_needed:
     'All-in cost minus the hard-money loan, in dollars. The loan covers the purchase price only; rehab, closing and holding costs are paid in cash.',
   flip_hold_months: 'The number of months you plan to hold the property before selling. Holding costs and loan interest accrue for each month.',
+  // Phase 9 Wholesale (spec "Financial Constraints"); backend/app/services/calc/wholesale_service.py is the source of truth.
+  wh_assignment_fee: 'The assignment fee you entered, in dollars. It is what the end buyer pays you on top of the contract price.',
+  wh_end_buyer_mao:
+    'ARV times the end-buyer target percent divided by 100, minus the repair estimate, in dollars. The most an end buyer can pay under the target rule.',
+  wh_spread:
+    'End-buyer maximum offer minus the contract price, in dollars. The fee fits when the spread is at least the assignment fee.',
+  wh_net_profit: 'Assignment fee minus marketing cost minus closing costs, in dollars. Earnest money is not counted as a cost.',
+  wh_end_buyer_profit:
+    'ARV minus the end-buyer price (contract price plus assignment fee) minus the repair estimate, in dollars. It is before the buyer\'s own holding and selling costs.',
 }
 
 export const ESTIMATE_NOTE = 'These are estimates for decision support, not guaranteed returns or advice.'

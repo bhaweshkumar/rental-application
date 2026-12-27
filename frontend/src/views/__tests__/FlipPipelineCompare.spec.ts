@@ -43,9 +43,9 @@ beforeEach(() => {
 
 describe('Deals pipeline strategy label (REQ-912)', () => {
   it('shows each row strategy, reading a missing one as Long-term rental', async () => {
-    vi.mocked(listEvaluations).mockResolvedValue(list(item('a', 'flip'), item('b', 'ltr'), item('c')) as never)
+    vi.mocked(listEvaluations).mockResolvedValue(list(item('a', 'flip'), item('b', 'ltr'), item('c'), item('d', 'wholesale')) as never)
     const w = await mountWith(DealsView, '/x')
-    expect(w.findAll('[data-testid=strategy-label]').map((e) => e.text())).toEqual(['Flip', 'Long-term rental', 'Long-term rental'])
+    expect(w.findAll('[data-testid=strategy-label]').map((e) => e.text())).toEqual(['Flip', 'Long-term rental', 'Long-term rental', 'Wholesale'])
   })
 })
 
@@ -110,6 +110,39 @@ describe('Snapshot view for a Flip record (REQ-910)', () => {
     expect(figures).toContain('Hold: 6 months')
     expect(w.get('[data-testid=flip-snapshot-costs]').text()).toContain('All-in cost: Unknown')
     expect(w.text()).toContain('Near criteria')
+    expect(w.text()).toContain('Outdated')
+  })
+})
+
+describe('Snapshot view for a Wholesale record (REQ-1010)', () => {
+  it('renders the Wholesale figures stored in the payload', async () => {
+    const analysis: AnalysisDetail = {
+      id: 's1', origin: 'save', revision: 1, created_at: '2026-12-27T10:00:00Z', outdated: true,
+      payload: {
+        strategy: 'wholesale', warnings: [],
+        results: {
+          evaluation: { status: 'meets_criteria', reasons: [], missing_fields: [] },
+          wholesale: {
+            end_buyer_max_price: 170000, max_contract_price: 158000, end_buyer_price: 162000, spread: 20000, fee_achievable: true,
+            net_wholesale_profit: 10500, end_buyer_profit_estimate: 98000,
+            costs: { assignment_fee: 12000, marketing: 500, closing: 1000, total: null },
+          },
+        },
+      },
+    }
+    vi.mocked(getAnalysis).mockResolvedValue(analysis)
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/app/deals/:id/history/:kind/:recordId', component: SnapshotView }] })
+    await router.push('/app/deals/e1/history/analysis/s1')
+    const w = mount(SnapshotView, { global: { plugins: [router], stubs: { EvaluationTabs: { template: '<nav />' } } } })
+    await flushPromises()
+    const figures = w.get('[data-testid=wholesale-figures]').text()
+    expect(figures).toContain('End-buyer MAO: $170,000.00')
+    expect(figures).toContain('Spread vs contract: $20,000.00')
+    expect(figures).toContain('Net wholesale profit: $10,500.00')
+    expect(figures).toContain('End-buyer profit estimate: $98,000.00')
+    expect(w.get('[data-testid=wholesale-snapshot-costs]').text()).toContain('Total costs: Unknown')
+    expect(w.get('[data-testid=snapshot-strategy]').text()).toContain('Wholesale')
+    expect(w.text()).toContain('Meets criteria')
     expect(w.text()).toContain('Outdated')
   })
 })

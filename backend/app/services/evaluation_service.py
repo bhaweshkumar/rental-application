@@ -9,6 +9,7 @@ from typing import Optional
 
 from app.models.domain.domain import DealProfile
 from app.services.calc.flip_service import calculate_flip, flip_inputs_from_profile
+from app.services.calc.wholesale_service import calculate_wholesale, wholesale_inputs_from_profile
 from app.services.calc.market_service import apply_market_assumptions, set_vacancy_override
 from app.services.calc.results_blocks import (
     build_depreciation_block, build_market_block, build_profit_first_block, build_projection_block, build_refinance_block,
@@ -29,6 +30,7 @@ from app.services.calc.verdict_service import (
 from app.services import strategies
 from app.models.schemas.evaluations import (
     DepreciationInputs, EvaluationInputs, FlipCriteriaInputs, FlipInputs, ProfitFirstTaps, ProjectionInputs, RefinanceInputs, ValueAddInputs,
+    WholesaleCriteriaInputs, WholesaleInputs,
 )
 
 class ProviderSourceMismatch(ValueError):
@@ -52,7 +54,7 @@ def live_provider_sources(profile: DealProfile) -> dict:
     return {k: e for k, e in stored.items() if k in _SOURCE_FIELDS and _SOURCE_FIELDS[k](profile) == e.get("value")}
 
 
-ENGINE_VERSION = "2026.12.8"
+ENGINE_VERSION = "2026.12.9"
 # API step name -> verdict_service step name
 _MISSING_STEPS = {"property": "property", "income": "rent", "financing": "financing", "expenses": "expenses"}
 
@@ -151,7 +153,7 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs, *, scoped_zero:
         else:
             p.other_details.pop("criteria", None)
 
-    for group in ("value_add", "flip", "flip_criteria", "projection", "refinance", "depreciation", "profit_first"):
+    for group in ("value_add", "flip", "flip_criteria", "wholesale", "wholesale_criteria", "projection", "refinance", "depreciation", "profit_first"):
         group_in = getattr(inputs, group)
         if group_in is None:
             continue
@@ -297,6 +299,10 @@ def compute_flip_results(profile: DealProfile) -> dict:
     return calculate_flip(flip_inputs_from_profile(profile), ENGINE_VERSION)
 
 
+def compute_wholesale_results(profile: DealProfile) -> dict:
+    return calculate_wholesale(wholesale_inputs_from_profile(profile), ENGINE_VERSION)
+
+
 def expense_view(profile: DealProfile) -> dict:
     mode, total = expense_entry(profile)
     return {"mode": mode, "total_amount": total, "totals": expense_totals(profile)}
@@ -364,7 +370,7 @@ def inputs_view(profile: DealProfile) -> dict:
             )
         } | expense_view(profile),
         "rent_ready_repairs": vi.rent_ready_repairs,
-    } | _saved_value_add(profile) | _saved_projection(profile) | _saved_group(profile, "refinance", RefinanceInputs) | _saved_group(profile, "depreciation", DepreciationInputs) | _saved_group(profile, "profit_first", ProfitFirstTaps) | _saved_group(profile, "flip", FlipInputs) | _saved_group(profile, "flip_criteria", FlipCriteriaInputs) | _saved_sources(profile)
+    } | _saved_value_add(profile) | _saved_projection(profile) | _saved_group(profile, "refinance", RefinanceInputs) | _saved_group(profile, "depreciation", DepreciationInputs) | _saved_group(profile, "profit_first", ProfitFirstTaps) | _saved_group(profile, "flip", FlipInputs) | _saved_group(profile, "flip_criteria", FlipCriteriaInputs) | _saved_group(profile, "wholesale", WholesaleInputs) | _saved_group(profile, "wholesale_criteria", WholesaleCriteriaInputs) | _saved_sources(profile)
 
 
 def _saved_sources(profile: DealProfile) -> dict:
@@ -400,7 +406,7 @@ def detail_inputs_view(profile: DealProfile) -> dict:
     view["value_add"] = {f: saved.get(f) for f in ValueAddInputs.model_fields}
     saved_p = profile.other_details.get("projection") or {}
     view["projection"] = {f: saved_p.get(f) for f in ProjectionInputs.model_fields}
-    for group, model in (("refinance", RefinanceInputs), ("depreciation", DepreciationInputs), ("profit_first", ProfitFirstTaps), ("flip", FlipInputs), ("flip_criteria", FlipCriteriaInputs)):
+    for group, model in (("refinance", RefinanceInputs), ("depreciation", DepreciationInputs), ("profit_first", ProfitFirstTaps), ("flip", FlipInputs), ("flip_criteria", FlipCriteriaInputs), ("wholesale", WholesaleInputs), ("wholesale_criteria", WholesaleCriteriaInputs)):
         saved_g = profile.other_details.get(group) or {}
         view[group] = {f: saved_g.get(f) for f in model.model_fields}
     view["provider_sources"] = live_provider_sources(profile)

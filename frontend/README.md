@@ -272,6 +272,21 @@ treats `GET /` returning 200 as healthy. It does not run `npm install`.
 - `e2e/phase8-flip.spec.ts` and the Flip additions to `e2e/a11y.spec.ts` are written but not run. Run them after
   stopping the servers on :8000 and :5173, as for the earlier specs.
 
+## Phase 9 Wholesale strategy
+
+- Wholesale is the third enabled strategy (`docs/specs/phase-9-wholesale-strategy-spec.md`, REQ-1001 to REQ-1011). Its
+  steps are Property, Wholesale plan, Analysis and Decision on the existing `/app/deals/:id/:step` route
+  (`stepsFor('wholesale')` in `src/steps.ts`). Deep links to steps the strategy lacks, and `/wholesale` on an LTR or
+  Flip deal, redirect with `replace` to the first step. Change strategy lists it with no code change.
+- `WholesalePlanStep.vue` (ARV, repair estimate, assignment fee, marketing and closing costs, criteria with labeled
+  defaults) and `WholesaleAnalysisStep.vue` (five `MetricCard` tiles in `KpiGrid`, verdict, criteria, cost and price
+  breakdown, warnings) use the Phase 10 primitives. ARV writes to the shared `value_add.arv`, so it round-trips with
+  Flip. Every figure is computed by the backend (`wholesale_service.py`); the frontend only formats it (ADR-6).
+- Saved Wholesale snapshots render the Wholesale figures they recorded. Compare still excludes non-LTR rows.
+- No migration; engine version 2026.12.9. `src/api/schema.d.ts` was regenerated with `npm run gen:api`.
+- `e2e/phase9-wholesale.spec.ts` and the Wholesale additions to `e2e/a11y.spec.ts` are written but not run. Run them
+  after stopping the servers on :8000 and :5173, as for the earlier specs.
+
 ## Phase 10 UI polish: tokens and primitives
 
 - `src/assets/tokens.css` holds the design tokens: spacing `--space-1` to `--space-6` (4, 8, 12, 16, 24, 32 px), type

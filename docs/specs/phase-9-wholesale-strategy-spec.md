@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by the owner on 2026-12-27 (decisions D1 to D8 stand as written). It is spec 3 of 4 under roadmap Task 4
+Implemented, pending acceptance (e2e not run). Approved by the owner on 2026-12-27 (decisions D1 to D8 stand as written). It is spec 3 of 4 under roadmap Task 4
 (`docs/plans/2026-12-25-platform-roadmap.md`, scoping answers of 2026-12-27). It builds
 on the strategy foundation (`phase-6-strategy-foundation-spec.md`), the workspace shell
 (`phase-7-workspace-shell-spec.md`) and the Flip spec (`phase-8-flip-strategy-spec.md`),
@@ -169,6 +169,10 @@ My calls in this spec (the owner can overturn any of them):
 - Acceptance criteria: component tests cover default labels, a server error on the right
   field, ARV round-trip shared with Flip, and keyboard operation; accessibility checks
   pass.
+
+- Note (fix wave): on a Wholesale deal the Property step labels the purchase price "Contract price" and hides
+  rent-ready repairs (stored data untouched). A net wholesale profit below 0 is `misses_criteria` with the reason
+  "Net wholesale profit is negative.", whatever `min_net_profit` is.
 
 ### REQ-1009: Wholesale analysis and decision
 
