@@ -3,7 +3,6 @@
 __pycache__/
 *.pyc
 *.pyo
-*.pyc
 *.pyd
 *.log
 *.sqlite3
@@ -26,6 +25,8 @@ __pycache__/
 */*.swp
 */*.swo
 
+node_modules/
+.pytest_cache/
 .gemini/
 .superpowers/
 .run/
