@@ -209,7 +209,7 @@ export const MISSING_LABELS: Record<string, string> = {
   selling_costs_pct: 'Selling costs',
   loan_mode: 'Hard-money loan entry',
   loan_ltv_pct: 'Hard-money loan-to-value (LTV)',
-  loan_amount: 'Hard-money loan amount',
+  loan_amount: 'Loan amount',
   loan_rate_pct: 'Hard-money interest rate',
   points_pct: 'Points',
   repair_estimate: 'Repair estimate',
@@ -230,6 +230,10 @@ export const MISSING_LABELS: Record<string, string> = {
   monthly_other_fixed: 'Other fixed costs',
   furnishing_cost: 'Furnishing and setup',
 }
+
+/** Label for a server missing-field name; `loan_amount` is the hard-money loan on Flip only. */
+export const missingLabel = (strategy: string, k: string, fallback?: string) =>
+  strategy === 'flip' && k === 'loan_amount' ? 'Hard-money loan amount' : (MISSING_LABELS[k] ?? fallback ?? k.replace(/_/g, ' '))
 
 const UNIT_TEXT: Record<Unit, string> = { usd: 'US dollars', pct: 'percent', years: 'years', months: 'months', sqft: 'square feet', year: 'four-digit year', units: 'whole units', nights: 'nights', ratio: 'ratio' }
 const num = (f: FieldDef, n: number) => (f.unit === 'year' ? String(n) : (formatNumber(n) ?? ''))

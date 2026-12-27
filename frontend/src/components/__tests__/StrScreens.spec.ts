@@ -239,3 +239,23 @@ describe('STR decision readiness (REQ-1209)', () => {
     expect(w.get('[data-testid=decide-pursue]').attributes('aria-disabled')).toBeUndefined()
   })
 })
+
+describe('loan_amount label (financed STR, not hard-money)', () => {
+  const miss = { ...UNKNOWN, missing_fields: ['loan_amount'], missing_fields_by_step: { property: [], financing: ['loan_amount'], str: [] } }
+
+  it('reads "Loan amount" in the Analysis missing links', async () => {
+    const w = await mountStep(StrAnalysisStep, detail({ inputs: { financing: { purchase_mode: 'financed' } }, results: miss }))
+    expect(w.get('[data-testid=metric-str_monthly_cash_flow]').text()).toContain('Loan amount (Financing)')
+    expect(w.text()).not.toContain('Hard-money')
+  })
+
+  it('reads "Loan amount" on Decision', async () => {
+    readinessMock.mockResolvedValue({ revision: 1, status: 'incomplete', reasons: [], missing_fields: ['loan_amount'], missing_fields_by_step: { financing: ['loan_amount'] }, warnings: [], decisions: {}, latest_decision: null } as DecisionReadiness)
+    useEvaluationStore().load(detail())
+    const w = mount(DecisionStep, { global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
+    await flushPromises()
+    const t = w.get('#missing-h').element.parentElement!.textContent!
+    expect(t).toContain('Loan amount')
+    expect(t).not.toContain('Hard-money')
+  })
+})

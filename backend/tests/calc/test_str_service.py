@@ -57,7 +57,7 @@ def test_blank_month_without_flat_value_is_missing_not_zero():
     occ = [65] * 12
     occ[3] = None
     r = calc(adr=None, occupancy_pct=None, adr_by_month=[200] * 12, occupancy_by_month=occ)
-    assert r["missing_fields"][:0] == [] and {"adr", "occupancy_pct"} <= set(r["missing_fields"])
+    assert {"adr", "occupancy_pct"} <= set(r["missing_fields"])
     assert r["revenue"] is None and r["noi"] is None and r["verdict"]["status"] == "incomplete"
 
 
@@ -72,7 +72,7 @@ def test_blank_month_without_flat_value_is_missing_not_zero():
 ])
 def test_unknown_input_gives_none_not_zero(field, figures):
     r = calc(**{field: None})
-    assert field in r["missing_fields"] or field in ("adr", "occupancy_pct") and field in r["missing_fields"]
+    assert field in r["missing_fields"]
     assert r["verdict"]["status"] == "incomplete" and all(r[f] is None for f in figures)
 
 

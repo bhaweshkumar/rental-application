@@ -98,6 +98,7 @@ def _price(i: StrInputs) -> Optional[float]:
 
 
 def _stay(i: StrInputs) -> Optional[float]:
+    # The schema floor is 0.5; <= 0 can only come from direct profile data and is treated as missing.
     return i.avg_stay_nights if i.avg_stay_nights is not None and i.avg_stay_nights > 0 else None
 
 

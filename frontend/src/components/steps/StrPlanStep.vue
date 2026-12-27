@@ -155,5 +155,5 @@ th, td { text-align: left; padding: var(--space-1) var(--space-3); border-bottom
 input { font: inherit; padding: var(--space-1) var(--space-2); width: 9rem; min-width: 0; }
 .field-error { display: block; color: var(--status-danger-text); font-weight: 600; }
 .field-error::before { content: 'Error: '; }
-[aria-invalid='true'] { border: 2px solid var(--status-danger-text); }
+[aria-invalid='true'] { border: var(--focus-width) solid var(--status-danger-text); }
 </style>

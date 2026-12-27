@@ -10,7 +10,7 @@ import RefinanceSection from '@/components/steps/RefinanceSection.vue'
 import MetricCard from '@/components/MetricCard.vue'
 import KpiGrid from '@/components/ui/KpiGrid.vue'
 import { assessmentLabel, verdictTone, formatCurrency, formatPercent, formatRatio } from '@/format'
-import { FIELDS, MISSING_LABELS } from '@/stepFields'
+import { FIELDS, missingLabel } from '@/stepFields'
 import { stepLabel, type Step } from '@/steps'
 import { useAnalysisStore } from '@/stores/analysis'
 import { useEvaluationStore } from '@/stores/evaluation'
@@ -60,7 +60,7 @@ const market = computed(() => r.value.market as { market_phase?: string | null; 
 const engine = computed(() => r.value.engine_version as string | undefined)
 
 const FIELD_LABEL = new Map(Object.values(FIELDS).flat().map((f) => [f.key, f.label]))
-const humanize = (k: string) => MISSING_LABELS[k] ?? FIELD_LABEL.get(k) ?? k.replace(/_/g, ' ')
+const humanize = (k: string) => missingLabel(store.strategy, k, FIELD_LABEL.get(k))
 
 const updating = computed(() => store.status === 'dirty' || store.status === 'saving')
 const unsaved = computed(() => store.status === 'failed' || store.status === 'conflict')

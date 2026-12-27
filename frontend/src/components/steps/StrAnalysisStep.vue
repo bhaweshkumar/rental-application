@@ -4,7 +4,7 @@ import { computed, onMounted } from 'vue'
 import MetricCard from '@/components/MetricCard.vue'
 import KpiGrid from '@/components/ui/KpiGrid.vue'
 import { assessmentLabel, verdictTone, formatCurrency, formatPercent, formatRatio, WARNING_LABELS } from '@/format'
-import { FIELDS, MISSING_LABELS } from '@/stepFields'
+import { FIELDS, missingLabel } from '@/stepFields'
 import { stepLabel, type Step } from '@/steps'
 import { useAnalysisStore } from '@/stores/analysis'
 import { useEvaluationStore } from '@/stores/evaluation'
@@ -42,7 +42,7 @@ const incomplete = computed(() => (r.value.missing_fields ?? []).length > 0)
 const verdict = computed(() => r.value.verdict)
 const cash = computed(() => (store.inputs.financing as { purchase_mode?: string } | undefined)?.purchase_mode === 'cash')
 const FIELD_LABEL = new Map(Object.values(FIELDS).flat().map((f) => [f.key, f.label]))
-const humanize = (k: string) => MISSING_LABELS[k] ?? FIELD_LABEL.get(k) ?? k.replace(/_/g, ' ')
+const humanize = (k: string) => missingLabel('str', k, FIELD_LABEL.get(k))
 
 const missingFor = (steps: Step[]) =>
   steps.flatMap((s) =>
