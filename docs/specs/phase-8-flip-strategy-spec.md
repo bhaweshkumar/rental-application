@@ -2,7 +2,8 @@
 
 ## Status
 
-Approved by the owner on 2026-12-27 (decisions D1 to D8 stand as written). It is spec 2 of 4 under roadmap Task 4
+Implemented, pending acceptance (e2e not run). Approved by the owner on 2026-12-27 (decisions D1 to D8 stand as
+written). It is spec 2 of 4 under roadmap Task 4
 (`docs/plans/2026-12-25-platform-roadmap.md`) and builds on the strategy foundation
 (`phase-6-strategy-foundation-spec.md`, REQ-701 to REQ-707) and the workspace shell
 (`phase-7-workspace-shell-spec.md`, REQ-801 to REQ-809). Wholesale and short-term
@@ -87,7 +88,7 @@ My calls in this spec (the owner can overturn any of them):
 | ID | Call | Reason |
 | --- | --- | --- |
 | D1 | Hard-money terms live in the new `flip` group (`loan_mode`, `loan_ltv_pct`, `loan_amount`, `loan_rate_pct`, `points_pct`), not in the shared financing group. | A hard-money rate must not overwrite the LTR mortgage rate when the strategy switches. `purchase_mode` and `closing_costs_pct` stay shared. |
-| D2 | The loan covers the purchase price only. Rehab, closing and holding costs are paid in cash. | Smallest first version. Rehab draws are out of scope. |
+| D2 | The loan covers the purchase price only; a loan amount above the purchase price is rejected with 422 (`loan_amount`) once both are known. Rehab, closing and holding costs are paid in cash. | Smallest first version. Rehab draws are out of scope. |
 | D3 | Interest is `loan × rate ÷ 12 × hold months`, paid monthly (interest-only). Points are `loan × points %`, paid at closing. The principal is repaid from sale proceeds. | Matches "interest-only during the hold". |
 | D4 | Annualized ROI is `ROI × 12 ÷ hold months` (simple, not compounded). It is labeled "simple annualized". | Simple is what flip underwriting sheets show. Compounding can come later. |
 | D5 | `ENGINE_VERSION` becomes `2026.12.8`. LTR results are byte-for-byte unchanged. | Flip adds calculations. Snapshot `schema_version` stays 2. |
@@ -103,7 +104,7 @@ My calls in this spec (the owner can overturn any of them):
   `compute_results` for Flip. `strategies.get("flip")` returns it. Creating an
   evaluation with `strategy: "flip"` succeeds. `wholesale` and `str` stay disabled.
 - Acceptance criteria:
-  - Create with `flip` returns 201 and the response has `strategy == "flip"`. Create
+  - Create with `flip` returns 200, as for LTR, and the response has `strategy == "flip"`. Create
     with `wholesale` still returns 422 `strategy_not_available`.
   - The enabled-strategy list the New analysis screen reads includes `flip`.
   - Every LTR test passes unmodified.
@@ -170,7 +171,7 @@ My calls in this spec (the owner can overturn any of them):
 - Behavior: the Flip verdict follows the platform order. `incomplete` when any
   required input is missing. Otherwise `misses_criteria` when `net_profit < 0`, or
   when `net_profit < min_net_profit`. Otherwise `near` when the optional ROI or MAO
-  criterion fails, else `meets_criteria`. Each criterion returns `pass`, `fail` or
+  criterion fails or cannot be evaluated (unknown), else `meets_criteria`. Each criterion returns `pass`, `fail` or
   `cannot_evaluate`. Defaults are `mao_pct` 70, `min_net_profit` 25000 and
   `min_roi_pct` 15, each flagged `is_default` until the user sets a value, and shown
   in the UI as "Default (assumption)" with its requirement ID.
@@ -185,7 +186,8 @@ My calls in this spec (the owner can overturn any of them):
 - Behavior: warnings do not block analysis. Pursue and Pass require every current
   warning to be acknowledged, as for LTR. Flip warning codes: `FLIP_REHAB_ZERO`,
   `FLIP_HOLDING_COSTS_ZERO`, `FLIP_SELLING_COSTS_ZERO`, each raised when the user
-  entered an explicit `0` for that input.
+  entered an explicit `0` for that input. `FLIP_REHAB_ZERO` is raised for an explicit `0` rehab rate
+  per square foot or an explicit `0` square feet; a rehab level of None does not raise it.
 - Acceptance criteria: each code appears for explicit `0` and not for unknown or a
   positive value. Pursue without acknowledging returns the existing
   `WARNINGS_NOT_ACKNOWLEDGED` error.

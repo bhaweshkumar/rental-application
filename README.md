@@ -240,7 +240,16 @@ a `0700` directory. They contain real financial data and are git-ignored.
 
 Phase 2 (market assumptions, Value-add, Compare) also needs no database migration:
 the Alembic head stays `0001_initial_schema`, and value-add inputs live in the
-existing evaluation JSON. `ENGINE_VERSION` is `2026.12.7`.
+existing evaluation JSON. `ENGINE_VERSION` was `2026.12.7` then.
+
+Phase 8 (Flip strategy, `docs/specs/phase-8-flip-strategy-spec.md`) needs no migration
+either. `flip` is enabled in the strategy registry (`backend/app/services/strategies.py`),
+its calculations live in `backend/app/services/calc/flip_service.py`, and its inputs are
+stored under the `flip` and `flip_criteria` keys of the existing evaluation JSON.
+`ENGINE_VERSION` is `2026.12.8`; LTR results and snapshots are unchanged, and Flip
+snapshots carry `strategy: "flip"` and a `results.flip` block (`schema_version` stays 2).
+Wholesale and short-term rental stay disabled. Status: implemented, pending acceptance;
+the Flip e2e specs are written but have not been run.
 
 Phase 1 completion introduced no schema change: the Alembic head stays
 `0001_initial_schema`, and `ENGINE_VERSION` was `2026.12.3`. New inputs (purchase mode,

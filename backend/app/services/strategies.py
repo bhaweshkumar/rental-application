@@ -1,8 +1,8 @@
 """Strategy registry (Phase 6 foundation, REQ-703).
 
 Each entry says whether a strategy is enabled, which fields it requires, and how its
-results are computed. Only `ltr` is enabled; later strategy specs replace the other
-entries. There is no runtime registration API: tests swap entries with monkeypatch.
+results are computed. `ltr` and `flip` are enabled; later strategy specs replace the
+other entries. There is no runtime registration API: tests swap entries with monkeypatch.
 """
 from dataclasses import dataclass
 from typing import Callable, Optional
@@ -17,6 +17,7 @@ class Strategy:
     enabled: bool
     missing_fields: Optional[Callable[[DealProfile], list[str]]] = None
     compute_results: Optional[Callable[[DealProfile], dict]] = None
+    missing_by_step: Optional[Callable[[list[str]], dict]] = None  # None = the LTR step grouping
 
 
 def _ltr_missing_fields(profile: DealProfile) -> list[str]:
@@ -34,10 +35,28 @@ def _ltr_compute_results(profile: DealProfile) -> dict:
     return compute_ltr_results(profile)
 
 
+def _flip_missing_fields(profile: DealProfile) -> list[str]:
+    from app.services.calc.flip_service import flip_inputs_from_profile, missing_fields
+
+    return missing_fields(flip_inputs_from_profile(profile))
+
+
+def _flip_by_step(names: list[str]) -> dict:
+    from app.services.calc.flip_service import missing_fields_by_step
+
+    return missing_fields_by_step(names)
+
+
+def _flip_compute_results(profile: DealProfile) -> dict:
+    from app.services.evaluation_service import compute_flip_results
+
+    return compute_flip_results(profile)
+
+
 STRATEGIES: dict[str, Strategy] = {
     s.name: s for s in (
         Strategy("ltr", "Long-term rental", True, _ltr_missing_fields, _ltr_compute_results),
-        Strategy("flip", "Flip", False),
+        Strategy("flip", "Flip", True, _flip_missing_fields, _flip_compute_results, _flip_by_step),
         Strategy("wholesale", "Wholesale", False),
         Strategy("str", "Short-term rental", False),
     )

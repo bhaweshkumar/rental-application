@@ -17,6 +17,14 @@ const FILLED = {
   rent_ready_repairs: 1500,
 }
 
+const FLIP_FILLED = {
+  property: { state: 'Texas', sq_ft: 1500 },
+  purchase_price: 200000,
+  financing: { purchase_mode: 'financed', closing_costs_pct: 3 },
+  value_add: { rehab_rate_per_sqft: 30, contingency_pct: 10, arv: 330000 },
+  flip: { hold_months: 6, monthly_holding_costs: 1500, selling_costs_pct: 8, loan_mode: 'LTV %', loan_ltv_pct: 80, loan_rate_pct: 12, points_pct: 2 },
+}
+
 async function scan(page: Page) {
 
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze()
@@ -53,7 +61,8 @@ test.describe('axe', () => {
     await page.goto('/app/deals/new')
     const group = page.getByRole('radiogroup')
     await expect(group.getByRole('radio')).toHaveCount(4)
-    await expect(group.getByRole('radio', { name: /Flip.*Coming soon/ })).toHaveAttribute('aria-disabled', 'true')
+    await expect(group.getByRole('radio', { name: 'Flip' })).not.toHaveAttribute('aria-disabled', 'true') // enabled in Phase 8
+    await expect(group.getByRole('radio', { name: /Wholesale.*Coming soon/ })).toHaveAttribute('aria-disabled', 'true')
     await scan(page)
   })
 
@@ -65,6 +74,27 @@ test.describe('axe', () => {
       await scan(page)
     })
   }
+
+  test('Flip steps, analysis and the Change strategy dialog (REQ-908, REQ-909, REQ-911, NFR-903)', async ({ page, request }) => {
+    const res = await request.post('/api/v1/evaluations', { data: { name: 'A11y flip', address: '3 Oak St', strategy: 'flip' } })
+    const flipId = (await res.json()).data.id as string
+    const put = await request.put(`/api/v1/evaluations/${flipId}`, { data: { expected_revision: 1, inputs: FLIP_FILLED } })
+    expect(put.ok()).toBeTruthy()
+    for (const step of ['financing', 'value_add', 'flip']) {
+      await page.goto(`/app/deals/${flipId}/${step}`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(page.locator('main input, main select').first()).toBeVisible()
+      await scan(page)
+    }
+    await page.goto(`/app/deals/${flipId}/analysis`)
+    await expect(page.getByTestId('flip-analysis')).toBeVisible()
+    await scan(page)
+    await page.getByTestId('change-strategy').click()
+    await expect(page.getByRole('dialog', { name: 'Change strategy' })).toBeVisible()
+    await scan(page)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: 'Change strategy' })).toHaveCount(0)
+  })
 
   test('evaluation step analysis', async ({ page }) => {
     await page.goto(`/app/deals/${id}/analysis`)

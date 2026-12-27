@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 
 import AppShell from '@/components/AppShell.vue'
+import ChangeStrategy from '@/components/ChangeStrategy.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { dealLabel, useDealLabelFetch } from '@/composables/useDealLabel'
 import { STRATEGY_LABELS } from '@/steps'
@@ -25,6 +26,7 @@ const label = computed(() => (routeId.value ? dealLabel(routeId.value, evaluatio
         <template v-if="label" #chips>
           <span class="chip" data-testid="header-strategy">{{ STRATEGY_LABELS[label.strategy] ?? label.strategy }}</span>
         </template>
+        <template v-if="evaluation.id === routeId" #actions><ChangeStrategy /></template>
       </PageHeader>
     </template>
     <RouterView />

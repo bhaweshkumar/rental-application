@@ -1,13 +1,16 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
-import { ApiError, getEvaluation, updateEvaluation, type EvaluationDetail } from '@/api/client'
+import { ApiError, getEvaluation, updateEvaluation, type EvaluationDetail, type EvaluationUpdate } from '@/api/client'
 import { isStep, type Step } from '@/steps'
 
 export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'failed' | 'conflict'
 export type Inputs = Record<string, unknown>
 
 export const DEBOUNCE_MS = 800
+
+type StrategyName = NonNullable<EvaluationUpdate['strategy']>
+const isStrategyName = (v: string): v is StrategyName => ['ltr', 'flip', 'wholesale', 'str'].includes(v)
 
 const isObj = (v: unknown): v is Inputs => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -150,6 +153,32 @@ export const useEvaluationStore = defineStore('evaluation', () => {
 
   const flush = () => save()
 
+  // REQ-911: PUT the new strategy with the current revision; all inputs stay stored on the server.
+  // Returns true on success. A stale revision leaves the store in the usual conflict state.
+  async function changeStrategy(next: string): Promise<boolean> {
+    if (id.value === null || archived.value || !isStrategyName(next)) return false
+    if (status.value === 'dirty' || status.value === 'saving') await flush() // unsaved edits first, so the revision is current
+    if (status.value === 'failed' || status.value === 'conflict') return false
+    try {
+      const res = await updateEvaluation(id.value, { expected_revision: revision.value, strategy: next, inputs: {} })
+      load(res)
+      markSaved()
+      return true
+    } catch (e) {
+      const err = e instanceof ApiError ? e : new ApiError(0, 'UNKNOWN', 'Unexpected error.')
+      if (err.code === 'EVALUATION_ARCHIVED') archived.value = true
+      error.value = { code: err.code, message: err.message, detail: err.detail }
+      const current = err.status === 409 ? err.detail[0]?.current_revision : undefined
+      if (typeof current === 'number') {
+        conflict.value = { currentRevision: current }
+        status.value = 'conflict'
+      } else {
+        status.value = 'failed'
+      }
+      return false
+    }
+  }
+
   async function retry() {
     await save()
   }
@@ -195,6 +224,6 @@ export const useEvaluationStore = defineStore('evaluation', () => {
 
   return {
     id, name, strategy, archived, currentStep, revision, inputs, results, draft, status, error, conflict, statusText,
-    load, patchInputs, setInput, setStep, flush, retry, reloadFromServer, overwrite,
+    load, patchInputs, setInput, setStep, flush, changeStrategy, retry, reloadFromServer, overwrite,
   }
 })

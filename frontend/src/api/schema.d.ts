@@ -936,9 +936,9 @@ export interface components {
             id: string;
             /**
              * Reason
-             * @constant
+             * @enum {string}
              */
-            reason: "not_found";
+            reason: "not_found" | "unsupported_strategy";
         };
         /** CompareResponse */
         CompareResponse: {
@@ -1075,7 +1075,7 @@ export interface components {
         /** DecisionRequest */
         DecisionRequest: {
             /** Acknowledged Warnings */
-            acknowledged_warnings?: ("RENT_ZERO" | "VACANCY_ZERO" | "REPAIRS_ZERO" | "REQUIRED_EXPENSE_ZERO" | "OPTIONAL_EXPENSES_ZERO")[];
+            acknowledged_warnings?: ("RENT_ZERO" | "VACANCY_ZERO" | "REPAIRS_ZERO" | "REQUIRED_EXPENSE_ZERO" | "OPTIONAL_EXPENSES_ZERO" | "FLIP_REHAB_ZERO" | "FLIP_HOLDING_COSTS_ZERO" | "FLIP_SELLING_COSTS_ZERO")[];
             /**
              * Decision Type
              * @enum {string}
@@ -1124,6 +1124,8 @@ export interface components {
             depreciation?: components["schemas"]["DepreciationInputs"] | null;
             expenses?: components["schemas"]["ExpenseInputs"] | null;
             financing?: components["schemas"]["FinancingInputs"] | null;
+            flip?: components["schemas"]["FlipInputs"] | null;
+            flip_criteria?: components["schemas"]["FlipCriteriaInputs"] | null;
             income?: components["schemas"]["IncomeInputs"] | null;
             profit_first?: components["schemas"]["ProfitFirstTaps"] | null;
             projection?: components["schemas"]["ProjectionInputs"] | null;
@@ -1149,7 +1151,7 @@ export interface components {
         /** EvaluationUpdate */
         EvaluationUpdate: {
             /** Current Step */
-            current_step?: ("property" | "income" | "expenses" | "financing" | "value_add" | "analysis" | "decision") | null;
+            current_step?: ("property" | "income" | "expenses" | "financing" | "value_add" | "flip" | "analysis" | "decision") | null;
             /** Expected Revision */
             expected_revision: number;
             inputs: components["schemas"]["EvaluationInputs"];
@@ -1193,6 +1195,40 @@ export interface components {
             purchase_mode?: ("cash" | "financed") | null;
             /** Term Years */
             term_years?: number | null;
+        };
+        /**
+         * FlipCriteriaInputs
+         * @description Flip benchmarks. Explicit 0 is valid and not a default; explicit null reverts to the default.
+         */
+        FlipCriteriaInputs: {
+            /** Mao Pct */
+            mao_pct?: number | null;
+            /** Min Net Profit */
+            min_net_profit?: number | null;
+            /** Min Roi Pct */
+            min_roi_pct?: number | null;
+        };
+        /**
+         * FlipInputs
+         * @description Flip hold, holding, selling and hard-money terms. Only sent values are stored; explicit null removes a value.
+         */
+        FlipInputs: {
+            /** Hold Months */
+            hold_months?: number | null;
+            /** Loan Amount */
+            loan_amount?: number | null;
+            /** Loan Ltv Pct */
+            loan_ltv_pct?: number | null;
+            /** Loan Mode */
+            loan_mode?: ("LTV %" | "Loan amount $") | null;
+            /** Loan Rate Pct */
+            loan_rate_pct?: number | null;
+            /** Monthly Holding Costs */
+            monthly_holding_costs?: number | null;
+            /** Points Pct */
+            points_pct?: number | null;
+            /** Selling Costs Pct */
+            selling_costs_pct?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

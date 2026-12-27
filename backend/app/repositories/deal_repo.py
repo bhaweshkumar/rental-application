@@ -976,17 +976,17 @@ class DealRepository(BaseRepository[Deal]):
                 db.flush()
                 evaluation = payload["results"]["evaluation"]
                 metrics = {name: m["value"] if m["state"] == "available" else None
-                           for name, m in evaluation["metrics"].items()}
+                           for name, m in evaluation.get("metrics", {}).items()}  # a Flip payload has no LTR metrics
                 decision = DealVerdict(
                     id=decision_id,
                     deal_id=deal_id,
                     verdict_status=evaluation["status"],
-                    monthly_cash_flow=metrics["monthly_cash_flow"],
-                    dscr=metrics["dscr"],
-                    cap_rate=metrics["cap_rate"],
-                    cash_on_cash_return=metrics["cash_on_cash"],
-                    total_cash_required=metrics["total_cash_required"],
-                    noi=metrics["noi"],
+                    monthly_cash_flow=metrics.get("monthly_cash_flow"),
+                    dscr=metrics.get("dscr"),
+                    cap_rate=metrics.get("cap_rate"),
+                    cash_on_cash_return=metrics.get("cash_on_cash"),
+                    total_cash_required=metrics.get("total_cash_required"),
+                    noi=metrics.get("noi"),
                     decision_type=decision_type,
                     assessment_revision=expected_revision,
                     snapshot_payload={"decision": {

@@ -224,6 +224,9 @@ def compare_evaluations(
             excluded.append({"id": eid, "reason": "not_found"})
     rows = []
     for deal, meta in loaded:
+        if deal.strategy != "ltr":  # Compare ranks LTR metrics only (REQ-912); never a server error
+            excluded.append({"id": deal.id, "reason": "unsupported_strategy"})
+            continue
         try:
             results = svc.compute_results(deal_from_record(deal.deal_data), deal.strategy)
             complete, metrics = results["complete"], _compare_metrics(results)
@@ -393,6 +396,19 @@ def _revision_error(exc: RevisionConflictError) -> HTTPException:
     )
 
 
+def _check_flip_loan(profile, request, strategy: str) -> None:
+    """D2: the hard-money loan covers the purchase price only. Checked whenever the result is a Flip with a
+    loan amount and a known price, so a price saved later is checked too."""
+    flip = profile.other_details.get("flip") or {}
+    price = profile.acquisition_details.purchase_price
+    touched = bool({"flip", "purchase_price"} & request.inputs.model_fields_set) or request.strategy is not None
+    if strategy == "flip" and touched and flip.get("loan_mode") == "Loan amount $" and price and (flip.get("loan_amount") or 0) > price:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "LOAN_EXCEEDS_PURCHASE_PRICE", "field": "loan_amount", "message": "The loan amount cannot exceed the purchase price."},
+        )
+
+
 @router.put("/{evaluation_id}")
 def update_evaluation(
     evaluation_id: str,
@@ -412,6 +428,7 @@ def update_evaluation(
         profile = svc.apply_inputs(deal_from_record(deal.deal_data), request.inputs)
     except svc.ProviderSourceMismatch as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail={"code": "PROVIDER_SOURCE_MISMATCH", "field": str(exc), "message": "The applied provider value no longer matches the field."})
+    _check_flip_loan(profile, request, new_strategy or deal.strategy)
     if request.current_step is not None:
         profile.other_details["evaluation"]["current_step"] = request.current_step
     # ADR-3: only a change to a user-editable input bumps revision; step-only and no-op PUTs do not.
@@ -475,7 +492,7 @@ def _snapshot_builder(origin: str, revision: int, decision_type: str | None = No
         )
         if decision_type is not None:
             missing = strategy.missing_fields(profile)
-            enforce_decision_rules(decision_type, payload, acknowledged, missing=missing)
+            enforce_decision_rules(decision_type, payload, acknowledged, missing=missing, by_step=strategy.missing_by_step)
         return payload
 
     return build
@@ -570,7 +587,7 @@ def decision_readiness(
         "reasons": results["verdict"]["reasons"],
         "missing_fields": missing,
         "missing_fields_by_step": results["missing_fields_by_step"],
-        "warnings": get_warnings(profile),
+        "warnings": get_warnings(profile) if deal.strategy == "ltr" else results.get("warnings", []),
         "decisions": {
             "pursue": {"allowed": not missing, "blocked_by": missing},
             "pass": {"allowed": not missing, "blocked_by": missing},

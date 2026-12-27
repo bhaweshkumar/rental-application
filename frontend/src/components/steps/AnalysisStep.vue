@@ -10,7 +10,7 @@ import RefinanceSection from '@/components/steps/RefinanceSection.vue'
 import MetricCard from '@/components/MetricCard.vue'
 import { assessmentLabel, formatCurrency, formatPercent, formatRatio } from '@/format'
 import { FIELDS, MISSING_LABELS } from '@/stepFields'
-import { STEP_LABELS, type Step } from '@/steps'
+import { stepLabel, type Step } from '@/steps'
 import { useAnalysisStore } from '@/stores/analysis'
 import { useEvaluationStore } from '@/stores/evaluation'
 
@@ -67,7 +67,7 @@ const unsaved = computed(() => store.status === 'failed' || store.status === 'co
 const missingFor = (d: Def) =>
   d.needs.flatMap((s) =>
     (missingByStep.value[s] ?? []).map((f) => ({
-      label: `${humanize(f)} (${STEP_LABELS[s]})`,
+      label: `${humanize(f)} (${stepLabel(store.strategy, s)})`,
       to: { name: 'deal-step', params: { id: String(store.id), step: s } },
     })),
   )

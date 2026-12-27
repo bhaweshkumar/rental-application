@@ -7,6 +7,7 @@ import Message from 'primevue/message'
 import { ApiError, PIPELINE_STATUSES, type EvaluationSummary, type PipelineStatus } from '@/api/client'
 import { useUndoToast } from '@/composables/useUndoToast'
 import { statusLabel } from '@/format'
+import { STRATEGY_LABELS } from '@/steps'
 import { useEvaluationsStore } from '@/stores/evaluations'
 import { useLeadNotificationsStore } from '@/stores/leadNotifications'
 
@@ -190,6 +191,7 @@ async function setArchived(id: string, name: string, value: boolean) {
         <span v-if="item.lead_received_at" class="lead-tag" data-testid="lead-tag"> [Lead]</span>
         <strong v-if="item.lead_unread" class="new-marker" data-testid="new-marker"> New</strong>
         <span v-if="item.address"> - {{ item.address }}</span>
+        - <span data-testid="strategy-label">{{ STRATEGY_LABELS[item.strategy ?? 'ltr'] ?? item.strategy }}</span>
         - <template v-if="store.archived"><strong>Archived</strong> - </template>{{ item.complete ? 'Complete' : 'Incomplete' }}
         <template v-if="store.archived"> - Status: {{ statusLabel(statusOf(item)) }}</template>
         <label v-else>

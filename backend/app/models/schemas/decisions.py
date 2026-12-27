@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, UUID4, field_validator
 
 WarningCode = Literal[
     "RENT_ZERO", "VACANCY_ZERO", "REPAIRS_ZERO", "REQUIRED_EXPENSE_ZERO", "OPTIONAL_EXPENSES_ZERO",
+    "FLIP_REHAB_ZERO", "FLIP_HOLDING_COSTS_ZERO", "FLIP_SELLING_COSTS_ZERO",
 ]
 DecisionType = Literal["pursue", "pass", "investigate_further"]
 Revision = Field(ge=1, le=2147483647)

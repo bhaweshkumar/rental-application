@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 
 import EvaluationTabs from '@/components/EvaluationTabs.vue'
 import { ApiError, getAnalysis, getDecision, type AnalysisDetail, type DecisionSummary, type WarningItem } from '@/api/client'
-import { assessmentLabel, DECISION_LABELS, formatCurrency, formatPercent, formatRatio, formatTimestamp, WARNING_LABELS } from '@/format'
+import { assessmentLabel, DECISION_LABELS, formatCurrency, formatNumber, formatPercent, formatRatio, formatTimestamp, WARNING_LABELS } from '@/format'
 
 const route = useRoute()
 const id = String(route.params.id)
@@ -32,13 +32,34 @@ interface EvalPayload {
   missing_fields: string[]
   metrics: Record<string, { state: string; value: number | null }>
 }
+type Num = number | null
+interface FlipPayload {
+  net_profit: Num; roi_pct: Num; annualized_roi_pct: Num; max_allowable_offer: Num; total_cash_needed: Num; hold_months: Num
+  costs: Record<string, Num>
+}
 interface RecordPayload {
-  results: { evaluation: EvalPayload }
+  strategy?: string
+  results: { evaluation: EvalPayload; flip?: FlipPayload }
   warnings: WarningItem[]
 }
 const payload = computed(() => (analysis.value?.payload ?? decision.value?.payload ?? null) as RecordPayload | null)
 const evaluation = computed(() => payload.value?.results.evaluation ?? null)
 const metrics = computed(() => evaluation.value?.metrics ?? {})
+// A Flip record renders the Flip figures it stored, whatever strategy the deal has now (REQ-910).
+const flip = computed(() => payload.value?.results.flip ?? null)
+const FLIP_FIGURES = computed(() => {
+  const f = flip.value
+  if (!f) return []
+  return [
+    ['Net profit', formatCurrency(f.net_profit)], ['ROI', formatPercent(f.roi_pct)], ['Annualized ROI (simple)', formatPercent(f.annualized_roi_pct)],
+    ['Max allowable offer', formatCurrency(f.max_allowable_offer)], ['Total cash needed', formatCurrency(f.total_cash_needed)],
+    ['Hold', f.hold_months === null ? null : `${formatNumber(f.hold_months)} months`],
+  ] as [string, string | null][]
+})
+const COST_LABELS: Record<string, string> = {
+  purchase: 'Purchase price', closing: 'Closing costs', rehab_base: 'Rehab base', contingency: 'Contingency', rehab_total: 'Rehab total',
+  holding: 'Holding costs', points: 'Loan points', interest: 'Loan interest', financing_total: 'Financing total', selling: 'Selling costs', all_in: 'All-in cost',
+}
 const formatFor: Record<string, (n: number | null) => string | null> = {
   noi: formatCurrency, effective_gross_income: formatCurrency, monthly_cash_flow: formatCurrency,
   cap_rate: formatPercent, cash_on_cash: formatPercent, dscr: formatRatio, total_cash_required: formatCurrency,
@@ -60,7 +81,17 @@ const title = computed(() => (kind === 'decision' ? `Decision: ${DECISION_LABELS
       Recorded {{ formatTimestamp(analysis?.created_at ?? decision?.created_at) }} · {{ assessmentLabel(evaluation?.status) }}
       <span v-if="analysis?.outdated || decision?.outdated" class="outdated"> · Outdated: inputs changed since this record was made</span>
     </p>
-    <ul class="metrics">
+    <template v-if="flip">
+      <p data-testid="snapshot-strategy">Strategy when recorded: Flip</p>
+      <ul class="metrics" data-testid="flip-figures">
+        <li v-for="[label, value] in FLIP_FIGURES" :key="label">{{ label }}: {{ value ?? 'Unknown' }}</li>
+      </ul>
+      <h2>Cost breakdown</h2>
+      <ul class="metrics" data-testid="flip-snapshot-costs">
+        <li v-for="(label, key) in COST_LABELS" :key="key">{{ label }}: {{ formatCurrency(flip.costs[key]) ?? 'Unknown' }}</li>
+      </ul>
+    </template>
+    <ul v-else class="metrics">
       <li v-for="(m, key) in metrics" :key="key">
         {{ METRIC_LABELS[key] ?? key }}:
         {{ m.state === 'available' ? (formatFor[key]?.(m.value) ?? m.value) : m.state === 'not_applicable' ? 'No debt' : 'Unavailable' }}

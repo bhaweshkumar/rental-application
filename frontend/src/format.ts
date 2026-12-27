@@ -26,6 +26,11 @@ export const ASSESSMENT_LABELS: Record<string, string> = {
   pass: 'Meets criteria',
   fail: 'Fails criteria',
   investigate: 'Needs review',
+  // Flip verdicts (Phase 8, REQ-905)
+  incomplete: 'Incomplete',
+  misses_criteria: 'Misses criteria',
+  near: 'Near criteria',
+  meets_criteria: 'Meets criteria',
 }
 export const DECISION_LABELS: Record<string, string> = {
   pursue: 'Pursue',
@@ -38,6 +43,9 @@ export const WARNING_LABELS: Record<string, string> = {
   REPAIRS_ZERO: 'Rent-ready repairs are 0',
   REQUIRED_EXPENSE_ZERO: 'A required expense is 0',
   OPTIONAL_EXPENSES_ZERO: 'HOA, utilities, and other expenses are all 0',
+  FLIP_REHAB_ZERO: 'Rehab cost is 0',
+  FLIP_HOLDING_COSTS_ZERO: 'Monthly holding costs are 0',
+  FLIP_SELLING_COSTS_ZERO: 'Selling costs are 0%',
 }
 export const assessmentLabel = (status: string | null | undefined) =>
   (status && ASSESSMENT_LABELS[status]) || 'Not available yet'

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import FieldInput from '@/components/FieldInput.vue'
 import { FIELDS } from '@/stepFields'
@@ -8,6 +9,7 @@ import { useEvaluationStore } from '@/stores/evaluation'
 const store = useEvaluationStore()
 const [mode, ltv, down, rate, term, closing] = FIELDS.financing
 const fin = computed(() => (store.draft.financing ?? {}) as { mode?: string; purchase_mode?: string })
+const isFlip = computed(() => store.strategy === 'flip')
 const purchaseMode = computed(() => fin.value.purchase_mode ?? '')
 const byLtv = computed(() => (fin.value.mode ?? 'LTV %') !== 'Down Payment $')
 const OPTIONS = [{ value: 'cash', label: 'Cash' }, { value: 'financed', label: 'Financed' }]
@@ -17,7 +19,11 @@ const choose = (v: string) => store.setInput('financing', 'purchase_mode', v)
 
 <template>
   <section aria-labelledby="step-title">
-    <p>
+    <p v-if="isFlip" data-testid="flip-financing-note">
+      Cash or a hard-money loan. Enter the loan terms on the
+      <RouterLink :to="{ name: 'deal-step', params: { id: String(store.id), step: 'flip' } }">Flip plan step</RouterLink>.
+    </p>
+    <p v-else>
       Conventional mortgage financing only. Financing availability depends on the property and the borrower;
       this tool does not check eligibility.
     </p>
@@ -29,7 +35,7 @@ const choose = (v: string) => store.setInput('financing', 'purchase_mode', v)
       </label>
       <small v-if="!purchaseMode" class="hint">Required. Choose cash or financed.</small>
     </fieldset>
-    <template v-if="purchaseMode === 'financed'">
+    <template v-if="purchaseMode === 'financed' && !isFlip">
       <FieldInput :field="mode!" />
       <FieldInput v-if="byLtv" :field="ltv!" />
       <FieldInput v-else :field="down!" />

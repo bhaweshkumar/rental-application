@@ -3,7 +3,7 @@ import { computed, onMounted } from 'vue'
 
 import { assessmentLabel, DECISION_LABELS, formatTimestamp, WARNING_LABELS } from '@/format'
 import { FIELDS, MISSING_LABELS } from '@/stepFields'
-import { STEP_LABELS, type Step } from '@/steps'
+import { stepLabel, type Step } from '@/steps'
 import { useDecisionStore, NOTES_MAX, type DecisionType } from '@/stores/decision'
 import { useEvaluationStore } from '@/stores/evaluation'
 
@@ -47,7 +47,7 @@ function choose(type: DecisionType) {
         <h3 id="missing-h">Missing fields</h3>
         <ul>
           <li v-for="[step, fields] in missingSteps" :key="step">
-            <router-link :to="{ name: 'deal-step', params: { id: String(evaluation.id), step } }">{{ STEP_LABELS[step] }}</router-link>:
+            <router-link :to="{ name: 'deal-step', params: { id: String(evaluation.id), step } }">{{ stepLabel(evaluation.strategy, step) }}</router-link>:
             {{ fields.map(humanize).join(', ') }}
           </li>
         </ul>

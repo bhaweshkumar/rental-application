@@ -255,3 +255,19 @@ treats `GET /` returning 200 as healthy. It does not run `npm install`.
   `TopBar.vue` holds the search button, "+ New", the lead bell and the account menu; `PageHeader.vue` shows the deal
   name and strategy chip on deal routes.
 - `e2e/` specs use the new paths and include one redirect journey; they have not been run (see the spec).
+
+## Phase 8 Flip strategy
+
+- Flip is the second enabled strategy (`docs/specs/phase-8-flip-strategy-spec.md`, REQ-901 to REQ-912). Its steps are
+  Property, Purchase and loan, Rehab and ARV, Flip plan, Analysis and Decision on the existing
+  `/app/deals/:id/:step` route; `src/steps.ts` holds the per-strategy step lists and labels (`stepsFor`, `stepLabel`).
+  A deep link to a step the deal's strategy lacks redirects with `replace` to its first step.
+- `FlipPlanStep.vue` (hold, holding and selling costs, hard-money loan, criteria with labeled defaults),
+  `FlipAnalysisStep.vue` (six tiles, verdict, cost breakdown, warnings) and `ChangeStrategy.vue` (page header action,
+  `PUT` with `expected_revision`) are new. Every Flip figure is computed by the backend (`flip_service.py`); the
+  frontend only formats it (ADR-6).
+- Deals rows show the strategy. Compare lists Flip rows disabled with "Compare supports long-term rentals only."
+  and honors `?ids=` links. Saved Flip snapshots render the Flip figures they recorded.
+- No migration; engine version 2026.12.8. `src/api/schema.d.ts` was regenerated with `npm run gen:api`.
+- `e2e/phase8-flip.spec.ts` and the Flip additions to `e2e/a11y.spec.ts` are written but not run. Run them after
+  stopping the servers on :8000 and :5173, as for the earlier specs.

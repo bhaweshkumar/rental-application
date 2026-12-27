@@ -34,7 +34,7 @@ def test_create_defaults_to_ltr_and_accepts_ltr(client, h):
 
 
 def test_create_with_known_but_disabled_strategy_is_422_with_code(client, h):
-    r = _create(client, h, strategy="flip")
+    r = _create(client, h, strategy="wholesale")  # flip is enabled since Phase 8
     assert r.status_code == 422
     assert "strategy_not_available" in r.text
 
@@ -50,7 +50,7 @@ def test_strategies_list_is_not_shadowed_by_id_route(client, h):
     assert r.status_code == 200
     assert r.json()["data"] == [
         {"name": "ltr", "label": "Long-term rental", "enabled": True},
-        {"name": "flip", "label": "Flip", "enabled": False},
+        {"name": "flip", "label": "Flip", "enabled": True},
         {"name": "wholesale", "label": "Wholesale", "enabled": False},
         {"name": "str", "label": "Short-term rental", "enabled": False},
     ]
@@ -75,10 +75,10 @@ def test_list_rows_use_strategy_completeness_and_carry_strategy(client, h, monke
     assert rows[other["id"]]["complete"] is False and rows[ltr["id"]]["complete"] is False
 
 
-def _insert_flip_row(client, h, db, monkeypatch):
-    """A saved deal whose strategy is flip while only ltr is enabled (registry reverted)."""
-    register_fake(monkeypatch, "flip")
-    d = _create(client, h, strategy="flip").json()["data"]
+def _insert_wholesale_row(client, h, db, monkeypatch):
+    """A saved deal whose strategy is wholesale while only ltr is enabled (registry reverted)."""
+    register_fake(monkeypatch, "wholesale")
+    d = _create(client, h, strategy="wholesale").json()["data"]
     monkeypatch.undo()
     return d
 
@@ -87,10 +87,10 @@ def test_stored_unavailable_strategy_is_incomplete_in_list_and_409_elsewhere(cli
     from _pytest.monkeypatch import MonkeyPatch
 
     with MonkeyPatch.context() as mp:
-        d = _insert_flip_row(client, h, db, mp)
+        d = _insert_wholesale_row(client, h, db, mp)
     eid = d["id"]
     items = client.get(URL, headers=h).json()["data"]["items"]
-    assert [(i["strategy"], i["complete"]) for i in items if i["id"] == eid] == [("flip", False)]
+    assert [(i["strategy"], i["complete"]) for i in items if i["id"] == eid] == [("wholesale", False)]
     for resp in (
         client.get(f"{URL}/{eid}", headers=h),
         client.get(f"{URL}/{eid}/decision-readiness", headers=h),
@@ -151,7 +151,7 @@ def test_new_snapshot_records_strategy_and_schema_version_stays_2(client, h, mon
     s = client.post(f"{URL}/{d['id']}/analyses", headers=h,
                     json={"expected_revision": 1, "operation_id": str(uuid.uuid4())}).json()["data"]
     assert s["payload"]["strategy"] == "flip" and s["payload"]["schema_version"] == 2
-    assert s["payload"]["engine_version"] == "2026.12.7"
+    assert s["payload"]["engine_version"] == "2026.12.8"
 
 
 def test_snapshot_without_strategy_key_reads_as_ltr(client, h, db):
