@@ -7,6 +7,8 @@ export const RentalPreset = definePreset(Aura, {
     // Radius and focus ring read the CSS tokens in assets/tokens.css.
     borderRadius: { none: '0', xs: 'var(--radius)', sm: 'var(--radius)', md: 'var(--radius)', lg: 'var(--radius)', xl: 'var(--radius)' },
     focusRing: { width: 'var(--focus-width)', style: 'solid', color: '{primary.color}', offset: '1px', shadow: 'var(--focus-inner)' },
+    // Form field density drives inputs and buttons; sm is the compact size.
+    formField: { sm: { fontSize: 'var(--text-sm)', paddingX: 'var(--space-2)', paddingY: 'var(--space-1)' } },
     primary: {
       50: '{teal.50}',
       100: '{teal.100}',
@@ -44,9 +46,5 @@ export const RentalPreset = definePreset(Aura, {
         },
       },
     },
-  },
-  components: {
-    button: { sm: { fontSize: 'var(--text-sm)', paddingX: 'var(--space-2)', paddingY: 'var(--space-1)' } },
-    inputtext: { root: { fontSize: 'var(--text-md)' }, sm: { fontSize: 'var(--text-sm)', paddingX: 'var(--space-2)', paddingY: 'var(--space-1)' } },
   },
 })

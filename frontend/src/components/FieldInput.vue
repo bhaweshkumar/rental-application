@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import InputText from 'primevue/inputtext'
 
+import FieldRow from '@/components/ui/FieldRow.vue'
 import ProviderSourceLabel from '@/components/ProviderSourceLabel.vue'
 import { parseShorthand } from '@/shorthand'
 import { helpText, parseNumber, validateText, type FieldDef } from '@/stepFields'
@@ -33,7 +34,6 @@ const apiError = computed(() => {
 })
 const error = computed(() => localError.value || apiError.value)
 const help = computed(() => [props.hint, helpText(props.field)].filter(Boolean).join(' '))
-const describedBy = computed(() => [help.value && `${id}-help`, error.value && `${id}-err`].filter(Boolean).join(' ') || undefined)
 
 function commit(value: unknown) {
   const { group, key } = props.field
@@ -83,51 +83,46 @@ function onBlur() {
 </script>
 
 <template>
-  <div class="field">
-    <label :for="id">{{ field.label }}</label>
-    <select
-      v-if="field.kind === 'select'"
-      :id="id"
-      :value="text"
-      :aria-describedby="describedBy"
-      :aria-invalid="error ? 'true' : undefined"
-      @change="(e) => ((text = (e.target as HTMLSelectElement).value), onInput())"
-      @blur="onBlur"
-    >
-      <option value="">Select…</option>
-      <option v-for="o in field.options" :key="o" :value="o">{{ o }}</option>
-    </select>
-    <InputText
-      v-else
-      :id="id"
-      :model-value="text"
-      :inputmode="field.kind === 'number' ? 'decimal' : undefined"
-      :maxlength="field.kind === 'text' ? field.maxLength : undefined"
-      :aria-describedby="describedBy"
-      :aria-invalid="error ? 'true' : undefined"
-      autocomplete="off"
-      @update:model-value="(v) => ((text = String(v ?? '')), onInput())"
-      @blur="onBlur"
-    />
-    <small v-if="help" :id="`${id}-help`" class="field-help">{{ help }}</small>
-    <small v-if="suggestion && !confirmed" class="field-help">
-      {{ field.suggestedText ?? `Suggested: ${suggestion}` }} (not yet confirmed)
-      <button type="button" :data-testid="`use-suggested-${field.key}`" @click="useSuggested">Use suggested value</button>
-    </small>
-    <small v-else-if="confirmed" class="field-help">Confirmed</small>
-    <ProviderSourceLabel :group="field.group" :field-key="field.key" />
-    <small v-if="error" :id="`${id}-err`" class="field-error">{{ error }}</small>
-  </div>
+  <FieldRow :id="id" :label="field.label" :hint="help || undefined" :error="error || undefined">
+    <template #default="{ describedBy }">
+      <select
+        v-if="field.kind === 'select'"
+        :id="id"
+        :value="text"
+        :aria-describedby="describedBy"
+        :aria-invalid="error ? 'true' : undefined"
+        @change="(e) => ((text = (e.target as HTMLSelectElement).value), onInput())"
+        @blur="onBlur"
+      >
+        <option value="">Select…</option>
+        <option v-for="o in field.options" :key="o" :value="o">{{ o }}</option>
+      </select>
+      <InputText
+        v-else
+        :id="id"
+        :model-value="text"
+        :inputmode="field.kind === 'number' ? 'decimal' : undefined"
+        :maxlength="field.kind === 'text' ? field.maxLength : undefined"
+        :aria-describedby="describedBy"
+        :aria-invalid="error ? 'true' : undefined"
+        autocomplete="off"
+        @update:model-value="(v) => ((text = String(v ?? '')), onInput())"
+        @blur="onBlur"
+      />
+    </template>
+    <template #aside>
+      <small v-if="suggestion && !confirmed" class="field-help">
+        {{ field.suggestedText ?? `Suggested: ${suggestion}` }} (not yet confirmed)
+        <button type="button" :data-testid="`use-suggested-${field.key}`" @click="useSuggested">Use suggested value</button>
+      </small>
+      <small v-else-if="confirmed" class="field-help">Confirmed</small>
+      <ProviderSourceLabel :group="field.group" :field-key="field.key" />
+    </template>
+  </FieldRow>
 </template>
 
 <style scoped>
-.field { display: grid; gap: 0.25rem; margin-bottom: 1rem; max-width: 32rem; }
-label { font-weight: 600; }
-select, :deep(input) { font: inherit; padding: 0.5rem; }
-select:focus-visible, :deep(input:focus-visible) { outline: 3px solid var(--p-primary-color, #0f766e); outline-offset: 2px; }
-.field-help { color: #475569; }
-/* Error text is prefixed with an icon-free "Error:" cue so status is not color-only. */
-.field-error { color: #b91c1c; font-weight: 600; }
-.field-error::before { content: 'Error: '; }
-[aria-invalid='true'] { border: 2px solid #b91c1c; }
+select, :deep(input) { font: inherit; padding: var(--space-2); min-width: 0; }
+.field-help { color: var(--color-text-muted); font-size: var(--text-xs); }
+[aria-invalid='true'] { border: 2px solid var(--status-danger-text); }
 </style>
