@@ -51,7 +51,7 @@ async function submit() {
       address: address.value.trim(),
       ...(strategy.value !== 'ltr' ? { strategy: strategy.value as 'flip' | 'wholesale' | 'str' } : {}), // ltr is the server default
     })
-    await router.push(`/evaluations/${created.id}/property`)
+    await router.push(`/app/deals/${created.id}/property`)
   } catch (e) {
     if (e instanceof ApiError && e.status === 422 && e.detail.length) {
       e.detail.forEach((d: ApiErrorDetail) => {
@@ -68,7 +68,7 @@ async function submit() {
 </script>
 
 <template>
-  <h1>Evaluate Property</h1>
+  <h1>New analysis</h1>
   <Message v-if="formError" severity="error" role="alert">{{ formError }}</Message>
   <form novalidate @submit.prevent="submit">
     <p>

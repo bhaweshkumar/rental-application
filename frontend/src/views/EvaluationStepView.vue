@@ -83,7 +83,7 @@ onBeforeRouteLeave(async () => {
     <StepNav :step="step" />
     <p v-if="store.archived" role="status" data-testid="archived-banner" class="archived-banner">
       <strong>This evaluation is archived and read-only.</strong>
-      Unarchive it from <RouterLink to="/properties">My Properties</RouterLink> to edit.
+      Unarchive it from <RouterLink to="/app/deals">Deals</RouterLink> to edit.
     </p>
     <fieldset :disabled="store.archived" class="steps">
     <PropertyStep v-if="step === 'property'" />

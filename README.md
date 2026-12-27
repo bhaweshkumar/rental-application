@@ -113,7 +113,7 @@ behind a TLS-inspecting proxy, see `frontend/README.md`).
 
 ```bash
 ./scripts/start_backend.sh     # http://127.0.0.1:8000, DEPLOYMENT_MODE=local, per-installation credential required
-./scripts/start_frontend.sh    # Vite dev server, http://127.0.0.1:5173, proxies /api to the backend
+./scripts/start_frontend.sh    # Vite dev server, http://127.0.0.1:5173/app (workspace routes live under /app), proxies /api to the backend
 
 ./scripts/stop_frontend.sh
 ./scripts/stop_backend.sh

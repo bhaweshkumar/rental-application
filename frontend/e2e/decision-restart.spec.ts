@@ -62,11 +62,11 @@ test('save, decide, edit, restart backend: same records and Outdated labels', as
   await startBackend()
   const id = await seedFilled(request)
 
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await page.getByTestId('save-analysis').click()
   await expect(page.getByTestId('save-analysis-status')).toContainText('Analysis saved.')
 
-  await page.goto(`/evaluations/${id}/decision`)
+  await page.goto(`/app/deals/${id}/decision`)
   await page.getByTestId('decide-pursue').click()
   await expect(page.getByTestId('decision-message')).toContainText('Recorded: pursue.')
 
@@ -75,7 +75,7 @@ test('save, decide, edit, restart backend: same records and Outdated labels', as
   })
   expect(put.ok()).toBeTruthy()
 
-  await page.goto(`/evaluations/${id}/history`)
+  await page.goto(`/app/deals/${id}/history`)
   const outdatedBefore = page.getByText('Outdated: inputs changed since this record was made')
   await expect(outdatedBefore).toHaveCount(2)
   const historyBefore = await page.locator('main').textContent()
@@ -83,7 +83,7 @@ test('save, decide, edit, restart backend: same records and Outdated labels', as
   await stopBackend()
   await startBackend()
 
-  await page.goto(`/evaluations/${id}/history`)
+  await page.goto(`/app/deals/${id}/history`)
   await expect(outdatedBefore).toHaveCount(2)
   await expect(page.locator('main')).toHaveText(historyBefore!)
 })

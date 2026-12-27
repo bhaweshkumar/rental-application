@@ -34,7 +34,7 @@ test.describe('axe', () => {
     expect(put.ok()).toBeTruthy()
   })
 
-  for (const [name, path] of [['home', '/'], ['evaluate new', '/evaluate/new'], ['properties', '/properties'], ['compare', '/compare'], ['404', '/no-such-page']]) {
+  for (const [name, path] of [['home', '/app'], ['new analysis', '/app/deals/new'], ['deals', '/app/deals'], ['compare', '/app/deals/compare'], ['import', '/app/deals/import'], ['settings', '/app/settings/integrations'], ['404', '/no-such-page']]) {
     test(`route ${name}`, async ({ page }) => {
       await page.goto(path!)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -42,15 +42,15 @@ test.describe('axe', () => {
     })
   }
 
-  test('evaluate new with validation errors', async ({ page }) => {
-    await page.goto('/evaluate/new')
+  test('new analysis with validation errors', async ({ page }) => {
+    await page.goto('/app/deals/new')
     await page.getByRole('button', { name: 'Start evaluation' }).click()
     await expect(page.getByRole('alert').first()).toBeVisible()
     await scan(page)
   })
 
-  test('evaluate new strategy picker', async ({ page }) => {
-    await page.goto('/evaluate/new')
+  test('new analysis strategy picker', async ({ page }) => {
+    await page.goto('/app/deals/new')
     const group = page.getByRole('radiogroup')
     await expect(group.getByRole('radio')).toHaveCount(4)
     await expect(group.getByRole('radio', { name: /Flip.*Coming soon/ })).toHaveAttribute('aria-disabled', 'true')
@@ -59,7 +59,7 @@ test.describe('axe', () => {
 
   for (const step of STEPS) {
     test(`evaluation step ${step}`, async ({ page }) => {
-      await page.goto(`/evaluations/${id}/${step}`)
+      await page.goto(`/app/deals/${id}/${step}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await expect(page.locator('main input, main select').first()).toBeVisible()
       await scan(page)
@@ -67,7 +67,7 @@ test.describe('axe', () => {
   }
 
   test('evaluation step analysis', async ({ page }) => {
-    await page.goto(`/evaluations/${id}/analysis`)
+    await page.goto(`/app/deals/${id}/analysis`)
     await expect(page.getByTestId('value-noi')).toHaveText('$19,536.00')
     await expect(page.getByTestId('projection')).toBeVisible()
     await expect(page.getByTestId('refinance')).toBeVisible()
@@ -76,7 +76,7 @@ test.describe('axe', () => {
   })
 
   test('financing step with a field error', async ({ page }) => {
-    await page.goto(`/evaluations/${id}/financing`)
+    await page.goto(`/app/deals/${id}/financing`)
     const ltv = page.getByLabel('Loan-to-value (LTV)')
     await ltv.fill('0')
     await ltv.blur()
@@ -87,7 +87,7 @@ test.describe('axe', () => {
   test('failed-save state, then analysis with missing inputs', async ({ page, request }) => {
     const res = await request.post('/api/v1/evaluations', { data: { name: 'A11y empty', address: '2 Oak St' } })
     const empty = (await res.json()).data.id as string
-    await page.goto(`/evaluations/${empty}/income`)
+    await page.goto(`/app/deals/${empty}/income`)
     await page.route('**/api/v1/evaluations/*', (route) => (route.request().method() === 'PUT' ? route.abort() : route.fallback()))
     await page.getByLabel('Monthly rent').fill('1000')
     await page.getByRole('button', { name: /^6 Analysis/ }).click()
@@ -102,10 +102,24 @@ test.describe('axe', () => {
   })
 
   test('metric math popover open', async ({ page }) => {
-    await page.goto(`/evaluations/${id}/analysis`)
+    await page.goto(`/app/deals/${id}/analysis`)
     await expect(page.getByTestId('value-noi')).toHaveText('$19,536.00')
     await page.getByTestId('math-button-noi').click()
     await expect(page.getByTestId('math-noi')).toBeVisible()
+    await scan(page)
+  })
+
+  test('top bar and the open + New menu', async ({ page }) => {
+    await page.goto('/app')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await scan(page)
+    await page.getByRole('button', { name: '+ New' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Deal analysis' })).toBeVisible()
+    await scan(page)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menuitem', { name: 'Deal analysis' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Account' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
     await scan(page)
   })
 
@@ -124,7 +138,7 @@ test.describe('axe', () => {
   test('undo toast visible', async ({ page, request }) => {
     const res = await request.post('/api/v1/evaluations', { data: { name: 'A11y toast', address: '3 Oak St' } })
     const toastId = (await res.json()).data.id as string
-    await page.goto('/properties')
+    await page.goto('/app/deals')
     await page.getByTestId(`archive-${toastId}`).click()
     await expect(page.getByTestId('undo-toast')).toBeVisible()
     await scan(page)
@@ -133,7 +147,7 @@ test.describe('axe', () => {
 
   test('no horizontal overflow at a narrow width with the tab bar', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 })
-    await page.goto(`/evaluations/${id}/history`)
+    await page.goto(`/app/deals/${id}/history`)
     await expect(page.getByRole('navigation', { name: 'Evaluation sections' })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   })

@@ -28,7 +28,7 @@ const value = (page: import('@playwright/test').Page, k: string) => page.getByTe
 
 test('analysis shows the backend fixture values, disclaimer, and verdict', async ({ page, request }) => {
   const id = await seed(request, true)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Analysis')
   const expected: Record<string, string> = {
     noi: '$19,536.00', cap_rate: '9.77%', cash_on_cash_return: '13.15%', dscr: '1.63x',
@@ -43,7 +43,7 @@ test('analysis shows the backend fixture values, disclaimer, and verdict', async
 
 test('incomplete evaluation shows unavailable metrics with a link to the missing step', async ({ page, request }) => {
   const id = await seed(request, false)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(value(page, 'dscr')).toHaveText('Not available yet')
   await expect(value(page, 'noi')).toHaveText('Not available yet')
   await page.getByTestId('metric-total_cash_required').getByRole('link', { name: /Purchase price/ }).click()
@@ -52,7 +52,7 @@ test('incomplete evaluation shows unavailable metrics with a link to the missing
 
 test('editing an input then opening Analysis shows updated results', async ({ page, request }) => {
   const id = await seed(request, true)
-  await page.goto(`/evaluations/${id}/income`)
+  await page.goto(`/app/deals/${id}/income`)
   await page.getByLabel('Monthly rent').fill('3000')
   await page.getByRole('button', { name: /^6 Analysis/ }).click()
   await expect(page).toHaveURL(/\/analysis$/)
@@ -62,7 +62,7 @@ test('editing an input then opening Analysis shows updated results', async ({ pa
 
 test('failed save keeps the user on the step with the edit, and recovers on Retry', async ({ page, request }) => {
   const id = await seed(request, true)
-  await page.goto(`/evaluations/${id}/income`)
+  await page.goto(`/app/deals/${id}/income`)
   await page.route('**/api/v1/evaluations/*', (route) => (route.request().method() === 'PUT' ? route.abort() : route.fallback()))
   await page.getByLabel('Monthly rent').fill('3000')
   // The click blurs the field (blur-save fails) and must not navigate on top of the in-flight save.

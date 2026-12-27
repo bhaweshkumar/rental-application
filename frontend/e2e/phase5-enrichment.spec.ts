@@ -23,12 +23,12 @@ test('look up, apply rent with provenance, then an edit removes the label', asyn
     return route.fulfill(ok({ configured: true, key_hint: '0000', consent: true, consent_updated_at: AT }))
   })
 
-  await page.goto(`/evaluations/${id}/property`)
+  await page.goto(`/app/deals/${id}/property`)
   await page.getByRole('button', { name: 'Look up property data' }).click()
   await page.getByTestId('apply-monthly_rent').click()
   await expect(page.getByText(/Saved at/)).toBeVisible()
 
-  await page.goto(`/evaluations/${id}/income`)
+  await page.goto(`/app/deals/${id}/income`)
   await expect(page.getByTestId('source-monthly_rent')).toContainText('RentCast, 2026-12-24')
   await page.getByLabel('Monthly rent').fill('2600')
   await expect(page.getByTestId('source-monthly_rent')).toHaveCount(0)

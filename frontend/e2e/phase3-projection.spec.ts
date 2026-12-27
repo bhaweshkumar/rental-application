@@ -39,7 +39,7 @@ async function fill(page: Page, label: string, v: string) {
 test('defaults are labeled, year 1 matches hand figures, saving a value flips its label', async ({ page, request }) => {
   const id = await create(request)
   await put(request, id, BASE)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   const proj = page.getByTestId('projection')
   await expect(proj).toContainText('No selling costs are included')
   await expect(page.getByTestId('proj-source-holding_period_years')).toContainText('default assumption')
@@ -61,13 +61,13 @@ test('defaults are labeled, year 1 matches hand figures, saving a value flips it
 test('cash purchase shows no loan payoff', async ({ page, request }) => {
   const id = await create(request)
   await put(request, id, { ...BASE, financing: { purchase_mode: 'cash' } })
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(page.getByTestId('proj-payoff')).toHaveText('No loan')
 })
 
 test('unknown rent: projection is unavailable with reasons, never 0', async ({ page, request }) => {
   const id = await create(request)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(page.getByTestId('proj-status')).toContainText('unavailable')
   await expect(page.getByTestId('proj-reasons')).toContainText('gross rent is unknown')
   for (const t of ['proj-npv', 'proj-irr', 'proj-terminal', 'proj-payoff']) await expect(page.getByTestId(t)).toHaveText('Unavailable')
@@ -77,7 +77,7 @@ test('unknown rent: projection is unavailable with reasons, never 0', async ({ p
 test('out-of-range projection values are rejected in the form and not saved', async ({ page, request }) => {
   const id = await create(request)
   await put(request, id, BASE)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   for (const [label, bad] of [['Holding period', '11'], ['Annual rent growth', '-1'], ['Exit cap rate', '0']] as const) {
     const f = page.getByLabel(label, { exact: true })
     await f.fill(bad)

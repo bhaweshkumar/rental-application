@@ -60,7 +60,7 @@ test('page load: Home interactive', async ({ page }, info) => {
 
 test('interaction: keystroke to status, blur to Saved', async ({ page }, info) => {
   const id = await seed(page)
-  await page.goto(`/evaluations/${id}/income`)
+  await page.goto(`/app/deals/${id}/income`)
   const rent = page.getByLabel('Monthly rent')
   await expect(rent).toHaveValue('2400')
   await page.evaluate(() => {
@@ -109,7 +109,7 @@ test('calc round trip: PUT to results shown', async ({ page }, info) => {
   const clickToResults: number[] = []
   for (let i = 0; i < REPS; i++) {
     const rent = 3000 + 100 * i
-    await page.goto(`/evaluations/${id}/income`)
+    await page.goto(`/app/deals/${id}/income`)
     const field = page.getByLabel('Monthly rent')
     await expect(field).toBeVisible()
     await field.fill(String(rent))

@@ -49,7 +49,7 @@ const payoff = computed(() => {
       Refinance LTV (loan to value) used: <strong data-testid="refi-ltv">{{ ltv ?? 'Unavailable' }}</strong>.
       <template v-if="!arv || !ltv">
         Set them on the
-        <RouterLink :to="{ name: 'evaluation', params: { id: String(store.id), step: 'value_add' } }">Value-add step</RouterLink>.
+        <RouterLink :to="{ name: 'deal-step', params: { id: String(store.id), step: 'value_add' } }">Value-add step</RouterLink>.
       </template>
     </p>
 

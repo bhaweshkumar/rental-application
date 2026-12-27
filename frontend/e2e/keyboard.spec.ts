@@ -32,7 +32,7 @@ async function enter(page: Page, field: Locator, text: string) {
 }
 
 test('skip link is first, visible when focused, and moves focus to main', async ({ page }) => {
-  await page.goto('/evaluate/new')
+  await page.goto('/app/deals/new')
   await page.keyboard.press('Tab')
   const skip = page.getByRole('link', { name: 'Skip to main content' })
   await expect(skip).toBeFocused()
@@ -46,7 +46,7 @@ test('keyboard only: create, fill every step, reach Analysis, with visible focus
   await page.goto('/')
   await tabTo(page, page.getByRole('link', { name: 'Evaluate a property' }))
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/evaluate\/new$/)
+  await expect(page).toHaveURL(/\/app\/deals\/new$/)
 
   await enter(page, page.getByLabel('Evaluation name'), 'Keyboard flow')
   await enter(page, page.getByLabel('Property address'), '4 Birch Ln')
@@ -113,7 +113,7 @@ test('command palette: Ctrl/Cmd+K opens, filters, runs by keyboard, and returns 
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type('compare')
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/compare$/)
+  await expect(page).toHaveURL(/\/app\/deals\/compare$/)
 })
 
 test('single-key shortcuts: g then p, n, ? and the Settings toggle turns them off', async ({ page }) => {
@@ -121,17 +121,17 @@ test('single-key shortcuts: g then p, n, ? and the Settings toggle turns them of
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await page.keyboard.press('g')
   await page.keyboard.press('p')
-  await expect(page).toHaveURL(/\/properties$/)
+  await expect(page).toHaveURL(/\/app\/deals$/)
   await page.keyboard.press('n')
-  await expect(page).toHaveURL(/\/evaluate\/new$/)
+  await expect(page).toHaveURL(/\/app\/deals\/new$/)
   await page.keyboard.press('?')
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.goto('/settings')
+  await page.goto('/app/settings/integrations')
   await page.getByTestId('shortcuts-toggle').uncheck()
   await page.keyboard.press('g')
   await page.keyboard.press('h')
-  await expect(page).toHaveURL(/\/settings$/)
+  await expect(page).toHaveURL(/\/app\/settings\/integrations$/)
   await page.keyboard.press('ControlOrMeta+k')
   await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible()
   await page.keyboard.press('Escape')
@@ -141,7 +141,7 @@ test('single-key shortcuts: g then p, n, ? and the Settings toggle turns them of
 test('metric math popover: opens from the keyboard, Escape closes and returns focus', async ({ page, request }) => {
   const res = await request.post('/api/v1/evaluations', { data: { name: 'Keyboard math', address: '5 Elm St' } })
   const id = (await res.json()).data.id as string
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   const button = page.getByTestId('math-button-noi')
   await button.focus()
   await page.keyboard.press('Enter')

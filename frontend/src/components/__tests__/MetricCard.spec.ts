@@ -50,7 +50,7 @@ describe('MetricCard show the math (REQ-607)', () => {
   })
 
   it('lists missing inputs with links when the value is null', async () => {
-    const missing = [{ label: 'Monthly rent (Income)', to: { name: 'evaluation', params: { id: '1', step: 'income' } } }]
+    const missing = [{ label: 'Monthly rent (Income)', to: { name: 'deal-step', params: { id: '1', step: 'income' } } }]
     const w = mk('noi', { value: null, missing })
     await w.get('button').trigger('click')
     expect(w.get('[data-testid="math-noi"] .rl').text()).toBe('Monthly rent (Income)')

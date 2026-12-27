@@ -10,9 +10,9 @@ export interface EvaluationTab {
 
 // Later specs (Flip, Wholesale, STR) add entries here instead of editing the tab bar.
 export const EVALUATION_TABS = reactive<EvaluationTab[]>([
-  { key: 'steps', label: 'Steps', routeName: 'evaluation', params: { step: 'property' } },
-  { key: 'history', label: 'History', routeName: 'evaluation-history' },
-  { key: 'activity', label: 'Activity', routeName: 'evaluation-activity' },
+  { key: 'steps', label: 'Steps', routeName: 'deal-step', params: { step: 'property' } },
+  { key: 'history', label: 'History', routeName: 'deal-history' },
+  { key: 'activity', label: 'Activity', routeName: 'deal-activity' },
 ])
 
 export const registerEvaluationTab = (tab: EvaluationTab) => {

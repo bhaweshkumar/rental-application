@@ -8,7 +8,7 @@ import { defineComponent, h } from 'vue'
 import { ApiError, type EvaluationSummary } from '@/api/client'
 import UndoToast from '@/components/UndoToast.vue'
 import { useUndoToast } from '@/composables/useUndoToast'
-import PropertiesView from '../PropertiesView.vue'
+import DealsView from '../DealsView.vue'
 
 vi.mock('@/api/client', async (orig) => ({
   ...(await orig<typeof import('@/api/client')>()),
@@ -27,9 +27,9 @@ const list = (...items: EvaluationSummary[]) => ({ items, counts: { total: items
 async function render() {
   setActivePinia(createPinia())
   const Stub = { template: '<p>x</p>' }
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Stub }, { path: '/evaluate/new', component: Stub }, { path: '/evaluations/:id/:step', component: Stub }] })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Stub }, { path: '/app/deals/new', component: Stub }, { path: '/app/deals/:id/:step', component: Stub }] })
   await router.push('/')
-  const Host = defineComponent({ render: () => h('div', [h(PropertiesView), h(UndoToast)]) })
+  const Host = defineComponent({ render: () => h('div', [h(DealsView), h(UndoToast)]) })
   const w = mount(Host, { global: { plugins: [router, PrimeVue] } })
   await flushPromises()
   return w
@@ -39,7 +39,7 @@ beforeEach(() => {
 })
 afterEach(() => useUndoToast().dismiss())
 
-describe('PropertiesView undo toast', () => {
+describe('DealsView undo toast', () => {
   it('archive shows a toast; Undo unarchives and shows its own result', async () => {
     vi.mocked(listEvaluations).mockResolvedValue(list(item('a')))
     vi.mocked(archiveEvaluation).mockResolvedValue({} as never)

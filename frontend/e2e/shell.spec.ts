@@ -1,31 +1,44 @@
 import { expect, test } from '@playwright/test'
 
-const DISABLED = ['Compare', 'Portfolio', 'Market Research', 'Reports', 'Settings']
+const PLANNED = ['Portfolio', 'Inbox', 'Reports']
+
+test('old bookmarks redirect to the workspace routes and keep the query', async ({ page }) => {
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/app$/)
+  await page.goto('/compare?ids=a&ids=b&metric=cash_on_cash')
+  await expect(page).toHaveURL(/\/app\/deals\/compare\?ids=a&ids=b&metric=cash_on_cash$/)
+  await page.goto('/evaluations/abc/income')
+  await expect(page).toHaveURL(/\/app\/deals\/abc\/income$/)
+  await page.goto('/settings')
+  await expect(page).toHaveURL(/\/app\/settings\/integrations$/)
+  await page.goBack()
+  await expect(page).not.toHaveURL(/\/settings$/) // replace: Back does not loop
+})
 
 test('navigates between live routes without a full page reload', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app')
   await page.evaluate(() => ((window as unknown as { __marker: string }).__marker = 'alive'))
   const nav = page.getByRole('navigation', { name: 'Primary' })
 
-  await nav.getByRole('link', { name: 'Evaluate Property' }).click()
-  await expect(page).toHaveURL(/\/evaluate\/new$/)
-  await expect(page.getByRole('heading', { name: 'Evaluate Property' })).toBeVisible()
-  await expect(nav.getByRole('link', { name: 'Evaluate Property' })).toHaveAttribute('aria-current', 'page')
+  await nav.getByRole('link', { name: 'Deals' }).click()
+  await expect(page).toHaveURL(/\/app\/deals$/)
+  await expect(nav.getByRole('link', { name: 'Deals' })).toHaveAttribute('aria-current', 'page')
 
-  await nav.getByRole('link', { name: 'My Properties' }).click()
-  await expect(page).toHaveURL(/\/properties$/)
-  await expect(nav.getByRole('link', { name: 'My Properties' })).toHaveAttribute('aria-current', 'page')
+  await nav.getByRole('link', { name: 'New analysis' }).click()
+  await expect(page).toHaveURL(/\/app\/deals\/new$/)
+  await expect(page.getByRole('heading', { name: 'New analysis' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Deals' })).toHaveAttribute('aria-current', 'page')
 
   await nav.getByRole('link', { name: 'Home' }).click()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/app$/)
 
   expect(await page.evaluate(() => (window as unknown as { __marker?: string }).__marker)).toBe('alive')
 })
 
-test('unavailable items are not links and say so', async ({ page }) => {
-  await page.goto('/')
+test('planned items are not links and say so', async ({ page }) => {
+  await page.goto('/app')
   const nav = page.getByRole('navigation', { name: 'Primary' })
-  for (const label of DISABLED) {
+  for (const label of PLANNED) {
     await expect(nav.getByRole('link', { name: label })).toHaveCount(0)
     const item = nav.locator('[aria-disabled="true"]', { hasText: label })
     await expect(item).toContainText('Not yet available')
@@ -33,7 +46,7 @@ test('unavailable items are not links and say so', async ({ page }) => {
 })
 
 test('skip link moves focus to main content', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app')
   await page.keyboard.press('Tab')
   const skip = page.getByRole('link', { name: 'Skip to main content' })
   await expect(skip).toBeFocused()
@@ -42,28 +55,29 @@ test('skip link moves focus to main content', async ({ page }) => {
 })
 
 test('keyboard Tab reaches the navigation items in order', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app')
   await page.keyboard.press('Tab') // skip link
-  for (const name of ['Home', 'Evaluate Property', 'My Properties']) {
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab') // top bar: search, + New, notifications, account
+  for (const name of ['Home', 'Deals']) {
     await page.keyboard.press('Tab')
     await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name })).toBeFocused()
   }
 })
 
 test('invalid step redirects to property; unknown path shows 404', async ({ page }) => {
-  await page.goto('/evaluations/abc/bogus')
-  await expect(page).toHaveURL(/\/evaluations\/abc\/property$/)
+  await page.goto('/app/deals/abc/bogus')
+  await expect(page).toHaveURL(/\/app\/deals\/abc\/property$/)
   await page.goto('/nope')
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
 })
 
 test('narrow screens collapse navigation behind a menu button', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
-  await page.goto('/')
+  await page.goto('/app')
   const nav = page.getByRole('navigation', { name: 'Primary' })
   await expect(nav).toBeHidden()
   await page.getByRole('button', { name: 'Menu' }).click()
-  await expect(nav.getByRole('link', { name: 'My Properties' })).toBeVisible()
-  await nav.getByRole('link', { name: 'My Properties' }).click()
+  await expect(nav.getByRole('link', { name: 'Deals' })).toBeVisible()
+  await nav.getByRole('link', { name: 'Deals' }).click()
   await expect(nav).toBeHidden()
 })

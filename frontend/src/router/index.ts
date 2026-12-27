@@ -1,65 +1,49 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import { isStep } from '@/steps'
+import { legacyRedirectRoutes } from './legacyRedirects'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    section?: 'home' | 'evaluate' | 'properties' | 'settings'
+    section?: 'home' | 'deals' | 'settings'
     title?: string
   }
 }
 
-const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [
-    { path: '/', name: 'home', component: () => import('@/views/HomeView.vue'), meta: { section: 'home', title: 'Home' } },
-    {
-      path: '/evaluate/new',
-      name: 'evaluate-new',
-      component: () => import('@/views/EvaluateNewView.vue'),
-      meta: { section: 'evaluate', title: 'Evaluate Property' },
-    },
-    {
-      path: '/properties',
-      name: 'properties',
-      component: () => import('@/views/PropertiesView.vue'),
-      meta: { section: 'properties', title: 'My Properties' },
-    },
-    { path: '/compare', name: 'compare', component: () => import('@/views/CompareView.vue'), meta: { section: 'properties', title: 'Compare' } },
-    {
-      path: '/evaluations/:id/history',
-      name: 'evaluation-history',
-      component: () => import('@/views/HistoryView.vue'),
-      meta: { section: 'properties', title: 'History' },
-    },
-    {
-      path: '/evaluations/:id/history/:kind/:recordId',
-      name: 'analysis-snapshot',
-      component: () => import('@/views/SnapshotView.vue'),
-      meta: { section: 'properties', title: 'Saved record' },
-    },
-    {
-      path: '/evaluations/:id/activity',
-      name: 'evaluation-activity',
-      component: () => import('@/views/ActivityView.vue'),
-      meta: { section: 'properties', title: 'Activity' },
-    },
-    {
-      path: '/evaluations/:id/:step',
-      name: 'evaluation',
-      component: () => import('@/views/EvaluationStepView.vue'),
-      meta: { section: 'properties', title: 'Evaluation' },
-    },
-    { path: '/settings', name: 'settings', component: () => import('@/views/SettingsView.vue'), meta: { section: 'settings', title: 'Settings' } },
-    { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue'), meta: { title: 'Not found' } },
-  ],
-})
+// REQ-801: every screen lives under /app. Route names are stable identifiers for later specs.
+export const routes: RouteRecordRaw[] = [
+  { path: '/app', name: 'home', component: () => import('@/views/HomeView.vue'), meta: { section: 'home', title: 'Home' } },
+  { path: '/app/deals', name: 'deals', component: () => import('@/views/DealsView.vue'), meta: { section: 'deals', title: 'Deals' } },
+  { path: '/app/deals/new', name: 'deal-new', component: () => import('@/views/EvaluateNewView.vue'), meta: { section: 'deals', title: 'New analysis' } },
+  { path: '/app/deals/compare', name: 'deals-compare', component: () => import('@/views/CompareView.vue'), meta: { section: 'deals', title: 'Compare' } },
+  { path: '/app/deals/import', name: 'deals-import', component: () => import('@/views/ImportView.vue'), meta: { section: 'deals', title: 'Import' } },
+  { path: '/app/deals/:id/history', name: 'deal-history', component: () => import('@/views/HistoryView.vue'), meta: { section: 'deals', title: 'History' } },
+  {
+    path: '/app/deals/:id/history/:kind/:recordId',
+    name: 'deal-snapshot',
+    component: () => import('@/views/SnapshotView.vue'),
+    meta: { section: 'deals', title: 'Saved record' },
+  },
+  { path: '/app/deals/:id/activity', name: 'deal-activity', component: () => import('@/views/ActivityView.vue'), meta: { section: 'deals', title: 'Activity' } },
+  { path: '/app/deals/:id/:step', name: 'deal-step', component: () => import('@/views/EvaluationStepView.vue'), meta: { section: 'deals', title: 'Evaluation' } },
+  {
+    path: '/app/settings/integrations',
+    name: 'settings-integrations',
+    component: () => import('@/views/SettingsView.vue'),
+    meta: { section: 'settings', title: 'Settings' },
+  },
+  ...legacyRedirectRoutes,
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue'), meta: { title: 'Not found' } },
+]
+
+export const stepGuard = (to: { name?: unknown; params: Record<string, unknown> }) =>
+  to.name === 'deal-step' && !isStep(to.params.step)
+    ? { name: 'deal-step', params: { id: to.params.id as string, step: 'property' }, replace: true }
+    : true
+
+const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes })
 
 // A global guard (not beforeEnter) so param-only changes between steps are validated too.
-router.beforeEach((to) =>
-  to.name === 'evaluation' && !isStep(to.params.step)
-    ? { name: 'evaluation', params: { id: to.params.id, step: 'property' }, replace: true }
-    : true,
-)
+router.beforeEach(stepGuard as Parameters<typeof router.beforeEach>[0])
 
 export default router

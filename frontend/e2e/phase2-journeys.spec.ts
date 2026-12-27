@@ -46,11 +46,11 @@ const va = (page: Page, k: string) => page.getByTestId(`va-${k}`)
 
 test('value-add light: 1,500 sq ft, $200,000, Light preset confirmed, 10% contingency, ARV $250,000', async ({ page, request }) => {
   const { id } = await create(request)
-  await page.goto(`/evaluations/${id}/property`)
+  await page.goto(`/app/deals/${id}/property`)
   await fill(page, 'Square feet', '1500')
   await fill(page, 'Purchase price', '200000')
 
-  await page.goto(`/evaluations/${id}/value_add`)
+  await page.goto(`/app/deals/${id}/value_add`)
   await expect(page.getByTestId('optional-note')).toBeVisible()
   await page.getByRole('radio', { name: 'Light' }).check()
   await expect(page.getByText('Suggested for Light: $20 per sq ft')).toBeVisible()
@@ -71,11 +71,11 @@ test('value-add light: 1,500 sq ft, $200,000, Light preset confirmed, 10% contin
 
 test('value-add heavy: 2,000 sq ft, $150,000, custom $70 rate, 15% contingency, ARV $300,000 captures no equity', async ({ page, request }) => {
   const { id } = await create(request)
-  await page.goto(`/evaluations/${id}/property`)
+  await page.goto(`/app/deals/${id}/property`)
   await fill(page, 'Square feet', '2000')
   await fill(page, 'Purchase price', '150000')
 
-  await page.goto(`/evaluations/${id}/value_add`)
+  await page.goto(`/app/deals/${id}/value_add`)
   await page.getByRole('radio', { name: 'Heavy' }).check()
   await fill(page, 'Rehab rate per square foot', '70') // custom, not the $65 Heavy preset
   await page.getByTestId('use-suggested-contingency_pct').click()
@@ -92,40 +92,40 @@ test('value-add heavy: 2,000 sq ft, $150,000, custom $70 rate, 15% contingency, 
 
 test('value-add is optional: Analysis and Decision work without it; a fresh evaluation is Unavailable and names sq ft', async ({ page, request }) => {
   const { id } = await seed(request, BASE)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(page.getByTestId('incomplete')).toHaveCount(0)
   await expect(page.getByTestId('value-noi')).toHaveText('$19,536.00')
-  await page.goto(`/evaluations/${id}/decision`)
+  await page.goto(`/app/deals/${id}/decision`)
   await expect(page.getByTestId('decide-pursue')).not.toHaveAttribute('aria-disabled', 'true')
 
   const fresh = await create(request)
-  await page.goto(`/evaluations/${fresh.id}/value_add`)
+  await page.goto(`/app/deals/${fresh.id}/value_add`)
   await expect(va(page, 'total_rehab')).toHaveText('Unavailable')
   await expect(page.getByTestId('va-missing')).toContainText('Square feet')
-  await page.goto(`/evaluations/${fresh.id}/property`)
+  await page.goto(`/app/deals/${fresh.id}/property`)
   await fill(page, 'Square feet', '1500')
-  await page.goto(`/evaluations/${fresh.id}/value_add`)
+  await page.goto(`/app/deals/${fresh.id}/value_add`)
   await expect(page.getByTestId('va-missing')).not.toContainText('Square feet')
 })
 
 test('market: phase default vacancy, override survives a phase switch, state risk labels with date and disclaimer', async ({ page, request }) => {
   const { id } = await seed(request, { ...BASE, property: { ...BASE.property, market_phase: 'Hyper-Supply' }, income: { monthly_rent: 2400, monthly_other_income: 50 } })
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(page.getByTestId('market-vacancy')).toContainText('8.00%')
   await expect(page.getByTestId('market-vacancy')).toContainText('Default for Hyper-Supply')
 
-  await page.goto(`/evaluations/${id}/income`)
+  await page.goto(`/app/deals/${id}/income`)
   await fill(page, 'Vacancy', '6')
   await expect(page.getByTestId('vacancy-source')).toContainText('Your override')
-  await page.goto(`/evaluations/${id}/property`)
+  await page.goto(`/app/deals/${id}/property`)
   await page.getByLabel('Market phase', { exact: true }).selectOption('Recession')
   await saved(page)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(page.getByTestId('market-vacancy')).toContainText('6.00%')
   await expect(page.getByTestId('market-vacancy')).toContainText('Your override')
 
   // Risk labels are assumptions, not scores, and carry their as-of date and disclaimer.
-  await page.goto(`/evaluations/${id}/property`)
+  await page.goto(`/app/deals/${id}/property`)
   await expect(page.getByTestId('risk-label')).toContainText('Low Risk')
   await expect(page.getByTestId('risk-label')).toContainText('as of 2026-12-20')
   await expect(page.getByTestId('risk-disclaimer')).toContainText('not a legal fact, lender decision, or guarantee')
@@ -143,7 +143,7 @@ test('compare: two evaluations ranked by monthly cash flow, an unknown value sho
     if (r.url().includes('/api/') && r.method() !== 'GET') writes.push(`${r.method()} ${r.url()}`)
   })
 
-  await page.goto('/compare')
+  await page.goto('/app/deals/compare')
   await page.getByLabel(withArv.name).check()
   await page.getByLabel(noArv.name).check()
   await page.getByLabel('Rank by').selectOption({ label: 'Monthly Cash Flow' })

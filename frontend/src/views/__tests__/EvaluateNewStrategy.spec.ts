@@ -18,9 +18,9 @@ async function render() {
   const Stub = { template: '<p>x</p>' }
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/evaluate/new', component: Stub }, { path: '/evaluations/:id/:step', component: Stub }],
+    routes: [{ path: '/app/deals/new', component: Stub }, { path: '/app/deals/:id/:step', component: Stub }],
   })
-  await router.push('/evaluate/new')
+  await router.push('/app/deals/new')
   const wrapper = mount(EvaluateNewView, { global: { plugins: [router, PrimeVue] } })
   await flushPromises()
   return wrapper

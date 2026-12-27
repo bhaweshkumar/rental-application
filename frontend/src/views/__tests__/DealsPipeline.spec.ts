@@ -5,7 +5,7 @@ import PrimeVue from 'primevue/config'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { ApiError, type EvaluationSummary, type PipelineStatus } from '@/api/client'
-import PropertiesView from '../PropertiesView.vue'
+import DealsView from '../DealsView.vue'
 
 vi.mock('@/api/client', async (orig) => ({
   ...(await orig<typeof import('@/api/client')>()),
@@ -31,9 +31,9 @@ const list = (...items: EvaluationSummary[]) => ({
 async function render(attach = false) {
   setActivePinia(createPinia())
   const Stub = { template: '<p>x</p>' }
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Stub }, { path: '/compare', component: Stub }, { path: '/evaluate/new', component: Stub }, { path: '/evaluations/:id/:step', component: Stub }] })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Stub }, { path: '/app/deals/compare', component: Stub }, { path: '/app/deals/new', component: Stub }, { path: '/app/deals/:id/:step', component: Stub }] })
   await router.push('/')
-  const w = mount(PropertiesView, { attachTo: attach ? document.body : undefined, global: { plugins: [router, PrimeVue] } })
+  const w = mount(DealsView, { attachTo: attach ? document.body : undefined, global: { plugins: [router, PrimeVue] } })
   await flushPromises()
   return w
 }
@@ -42,7 +42,7 @@ beforeEach(() => {
   vi.mocked(setEvaluationStatus).mockReset()
 })
 
-describe('PropertiesView pipeline', () => {
+describe('DealsView pipeline', () => {
   it('groups into four ordered sections with counts and empty text', async () => {
     vi.mocked(listEvaluations).mockResolvedValue(list(item('a', 'closed'), item('b', 'analysis'), item('c', 'analysis')))
     const w = await render()
@@ -141,5 +141,28 @@ describe('PropertiesView pipeline', () => {
     const w = await render()
     expect(w.findAll('[data-testid=lead-tag]')).toHaveLength(1)
     expect(w.get('[data-testid=section-analysis] li:first-child').text()).toContain('Lead')
+  })
+})
+
+describe('DealsView leads query (REQ-806)', () => {
+  it('?leads=new turns the New filter on, and the button keeps the query in sync', async () => {
+    const lead = { ...item('l', 'analysis'), lead_unread: true }
+    vi.mocked(listEvaluations).mockResolvedValue(list(lead, item('b', 'analysis')))
+    setActivePinia(createPinia())
+    const Stub = { template: '<p>x</p>' }
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/app/deals', component: Stub }, { path: '/app/deals/:id/:step', component: Stub }] })
+    await router.push('/app/deals?leads=new')
+    const w = mount(DealsView, { global: { plugins: [router, PrimeVue] } })
+    await flushPromises()
+    const btn = w.get('[data-testid="new-filter"]')
+    expect(btn.attributes('aria-pressed')).toBe('true')
+    expect(w.get('[data-testid="section-analysis"]').findAll('li')).toHaveLength(1)
+    await btn.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.leads).toBeUndefined()
+    expect(w.get('[data-testid="section-analysis"]').findAll('li')).toHaveLength(2)
+    await btn.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.leads).toBe('new')
   })
 })

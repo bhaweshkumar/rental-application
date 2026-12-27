@@ -87,8 +87,8 @@ describe('ActivityView', () => {
     await flushPromises()
     const links = w.findAll('a[data-to]').map((a) => JSON.parse(a.attributes('data-to')!))
     expect(links).toEqual([
-      { name: 'analysis-snapshot', params: { id: 'e1', kind: 'analysis', recordId: 's1' } },
-      { name: 'analysis-snapshot', params: { id: 'e1', kind: 'decision', recordId: 'd1' } },
+      { name: 'deal-snapshot', params: { id: 'e1', kind: 'analysis', recordId: 's1' } },
+      { name: 'deal-snapshot', params: { id: 'e1', kind: 'decision', recordId: 'd1' } },
     ])
     expect(w.text()).toContain('Status changed: Analysis to Under Contract')
   })

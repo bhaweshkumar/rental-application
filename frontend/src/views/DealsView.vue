@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 
 import { ApiError, PIPELINE_STATUSES, type EvaluationSummary, type PipelineStatus } from '@/api/client'
-import CrmImport from '@/components/CrmImport.vue'
 import { useUndoToast } from '@/composables/useUndoToast'
 import { statusLabel } from '@/format'
 import { useEvaluationsStore } from '@/stores/evaluations'
@@ -14,7 +13,16 @@ import { useLeadNotificationsStore } from '@/stores/leadNotifications'
 const store = useEvaluationsStore()
 const toast = useUndoToast()
 const leads = useLeadNotificationsStore()
-const newOnly = ref(false)
+const route = useRoute()
+const router = useRouter()
+// REQ-806: the New filter mirrors ?leads=new so the bell can deep-link to it.
+const newOnly = ref(route.query.leads === 'new')
+watch(() => route.query.leads, (v) => (newOnly.value = v === 'new'))
+function toggleNew() {
+  newOnly.value = !newOnly.value
+  const query = { ...route.query, leads: newOnly.value ? 'new' : undefined }
+  void router.replace({ query })
+}
 const markingAll = ref(false)
 const unreadLeads = computed(() => store.counts.unread_leads ?? 0)
 const actionError = ref<string | null>(null)
@@ -128,7 +136,7 @@ async function setArchived(id: string, name: string, value: boolean) {
 </script>
 
 <template>
-  <h1>My Properties</h1>
+  <h1>Deals</h1>
 
   <Message v-if="store.error" severity="error" role="alert">
     Could not load your evaluations: {{ store.error }}
@@ -155,7 +163,7 @@ async function setArchived(id: string, name: string, value: boolean) {
         severity="secondary"
         data-testid="new-filter"
         :aria-pressed="newOnly"
-        @click="newOnly = !newOnly"
+        @click="toggleNew"
       />
       <Button
         :label="markingAll ? 'Marking...' : 'Mark all seen'"
@@ -167,10 +175,10 @@ async function setArchived(id: string, name: string, value: boolean) {
         @click="markAllSeen"
       />
     </p>
-    <p><RouterLink to="/compare">Compare evaluations</RouterLink></p>
+    <p><RouterLink to="/app/deals/compare">Compare evaluations</RouterLink> | <RouterLink to="/app/deals/import">Import from CRM</RouterLink></p>
     <h2>{{ store.archived ? 'Archived evaluations (read-only)' : 'Active evaluations' }}</h2>
     <p v-if="store.items.length === 0 && store.archived">No archived evaluations.</p>
-    <p v-else-if="store.items.length === 0">No evaluations yet. <RouterLink to="/evaluate/new">Evaluate a property</RouterLink>.</p>
+    <p v-else-if="store.items.length === 0">No evaluations yet. <RouterLink to="/app/deals/new">Evaluate a property</RouterLink>.</p>
     <template v-else>
       <section v-for="sec in sections" :key="sec.status" :data-testid="`section-${sec.status}`">
         <h3>{{ statusLabel(sec.status) }} ({{ sec.items.length }})</h3>
@@ -196,8 +204,8 @@ async function setArchived(id: string, name: string, value: boolean) {
             <option v-for="st in PIPELINE_STATUSES" :key="st" :value="st">{{ statusLabel(st) }}</option>
           </select>
         </label>
-        <RouterLink v-if="!store.archived" :to="`/evaluations/${item.id}/${item.current_step}`" :aria-label="`Resume ${item.name}`">Resume</RouterLink>
-        <RouterLink v-else :to="`/evaluations/${item.id}/history`" :aria-label="`View history of ${item.name}`">View history (read-only)</RouterLink>
+        <RouterLink v-if="!store.archived" :to="`/app/deals/${item.id}/${item.current_step}`" :aria-label="`Resume ${item.name}`">Resume</RouterLink>
+        <RouterLink v-else :to="`/app/deals/${item.id}/history`" :aria-label="`View history of ${item.name}`">View history (read-only)</RouterLink>
         <Button
           label="Duplicate"
           size="small"
@@ -221,7 +229,6 @@ async function setArchived(id: string, name: string, value: boolean) {
       </section>
     </template>
   </template>
-  <CrmImport @imported="store.load(store.archived)" />
 </template>
 
 <style scoped>

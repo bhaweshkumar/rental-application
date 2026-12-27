@@ -41,7 +41,7 @@ async function fill(page: Page, label: string, v: string) {
 test('profit first: default allocations, sweep schedule and disclaimer', async ({ page, request }) => {
   const id = await create(request)
   await put(request, id, BASE)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   const pf = page.getByTestId('profit-first')
   await expect(pf).toContainText('not investment, tax or banking advice')
   await expect(page.getByTestId('pf-gross')).toHaveText('$29,400.00')
@@ -58,7 +58,7 @@ test('profit first: default allocations, sweep schedule and disclaimer', async (
 test('profit first: a total off 100 is reported, never corrected, and saved values persist', async ({ page, request }) => {
   const id = await create(request)
   await put(request, id, BASE)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await fill(page, 'Operating expenses TAP', '69')
   await expect(page.getByTestId('pf-sum')).toHaveText('Total must equal 100%, currently 99%')
   await expect(page.getByTestId('pf-status')).toContainText('invalid')
@@ -75,14 +75,14 @@ test('profit first: a total off 100 is reported, never corrected, and saved valu
 test('profit first: Operationally Bloated when OpEx exceeds the limit', async ({ page, request }) => {
   const id = await create(request)
   await put(request, id, { ...BASE, profit_first: { profit_tap_pct: 100, owners_pay_tap_pct: 0, tax_tap_pct: 0, opex_tap_pct: 0 } })
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(page.getByTestId('pf-limit')).toHaveText('$0.00')
   await expect(page.getByTestId('pf-opex-status')).toHaveText('Operationally Bloated')
 })
 
 test('profit first: unknown rent shows no figures, never 0', async ({ page, request }) => {
   const id = await create(request)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(page.getByTestId('pf-status')).toContainText('unavailable')
   await expect(page.getByTestId('pf-gross')).toHaveCount(0)
   await expect(page.getByTestId('pf-table')).toHaveCount(0)

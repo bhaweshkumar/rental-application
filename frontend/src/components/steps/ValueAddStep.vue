@@ -80,7 +80,7 @@ const OUTPUTS = [
         Missing: {{ m.text }}
         <template v-if="m.step">
           (set on the
-          <RouterLink :to="{ name: 'evaluation', params: { id: String(store.id), step: m.step } }">{{ STEP_LABELS[m.step] }} step</RouterLink>)
+          <RouterLink :to="{ name: 'deal-step', params: { id: String(store.id), step: m.step } }">{{ STEP_LABELS[m.step] }} step</RouterLink>)
         </template>
         <span v-if="m.k === 'sq_ft'" data-testid="sqft-default-note">
           The square footage shown on the Property step is a default until you enter it there.
@@ -101,7 +101,7 @@ const OUTPUTS = [
     </dl>
     <p data-testid="va-refi-pointer">
       Cash out here ignores the original loan payoff and refinance closing costs. See the Refinance section on the
-      <RouterLink :to="{ name: 'evaluation', params: { id: String(store.id), step: 'analysis' } }">Analysis step</RouterLink>
+      <RouterLink :to="{ name: 'deal-step', params: { id: String(store.id), step: 'analysis' } }">Analysis step</RouterLink>
       for the full estimate.
     </p>
   </section>

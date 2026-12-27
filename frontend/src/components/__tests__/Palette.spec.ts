@@ -32,7 +32,7 @@ const Host = defineComponent({
 async function boot() {
   setActivePinia(createPinia())
   const Stub = { template: '<p>x</p>' }
-  router = createRouter({ history: createMemoryHistory(), routes: ['/', '/evaluate/new', '/properties', '/compare', '/settings', '/evaluations/:id/:step'].map((path) => ({ path, component: Stub })) })
+  router = createRouter({ history: createMemoryHistory(), routes: ['/', '/app/deals/new', '/app/deals', '/app/deals/compare', '/app/settings/integrations', '/app/deals/:id/:step'].map((path) => ({ path, component: Stub })) })
   await router.push('/')
   w = mount(Host, { global: { plugins: [router] }, attachTo: document.body })
   await flushPromises()
@@ -72,7 +72,7 @@ describe('command palette (REQ-605)', () => {
   it('lists commands then active evaluations, filters by substring, shows No matches', async () => {
     press('k', { ctrlKey: true })
     await flushPromises()
-    expect(options()).toEqual(['New evaluation', 'Home', 'My Properties', 'Compare', 'Settings', 'Keyboard shortcuts', 'Maple St', 'Oak Ave'])
+    expect(options()).toEqual(['New evaluation', 'Home', 'Deals', 'Compare', 'Settings', 'Keyboard shortcuts', 'Maple St', 'Oak Ave'])
     const input = document.querySelector<HTMLInputElement>('[role=combobox]')!
     input.value = 'MAP'
     input.dispatchEvent(new Event('input'))
@@ -94,7 +94,7 @@ describe('command palette (REQ-605)', () => {
     await flushPromises()
     inPalette('Enter')
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/properties')
+    expect(router.currentRoute.value.path).toBe('/app/deals')
     expect(paletteOpen.value).toBe(false)
   })
 
@@ -103,7 +103,7 @@ describe('command palette (REQ-605)', () => {
     await flushPromises()
     ;[...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) => o.textContent === 'Oak Ave')!.click()
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/evaluations/b/income')
+    expect(router.currentRoute.value.path).toBe('/app/deals/b/income')
   })
 
   it('Escape closes and focus returns to the opener', async () => {
@@ -134,14 +134,14 @@ describe('command palette (REQ-605)', () => {
     expect(options()).toContain('Settings')
     ;[...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) => o.textContent === 'Settings')!.click()
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/settings')
+    expect(router.currentRoute.value.path).toBe('/app/settings/integrations')
   })
 
   it('caps evaluations at 50', async () => {
     vi.mocked(listEvaluations).mockResolvedValue(list(...Array.from({ length: 60 }, (_, i) => ev(`id${i}`, `Deal ${i}`))))
     press('k', { ctrlKey: true })
     await flushPromises()
-    expect(options().filter((o) => o?.startsWith('Deal'))).toHaveLength(50)
+    expect(options().filter((o) => o?.startsWith('Deal '))).toHaveLength(50)
   })
 
   it('has "Keyboard shortcuts" command that opens the help dialog', async () => {
@@ -154,8 +154,8 @@ describe('command palette (REQ-605)', () => {
 })
 
 describe('keyboard shortcuts (REQ-606)', () => {
-  it.each([['h', '/'], ['p', '/properties'], ['c', '/compare'], ['s', '/settings']])('g then %s goes to %s', async (key, path) => {
-    await router.push('/evaluate/new')
+  it.each([['h', '/app'], ['p', '/app/deals'], ['c', '/app/deals/compare'], ['s', '/app/settings/integrations']])('g then %s goes to %s', async (key, path) => {
+    await router.push('/app/deals/new')
     press('g')
     press(key)
     await flushPromises()
@@ -165,7 +165,7 @@ describe('keyboard shortcuts (REQ-606)', () => {
   it('n opens New evaluation; ? opens help', async () => {
     press('n')
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/evaluate/new')
+    expect(router.currentRoute.value.path).toBe('/app/deals/new')
     press('?', { shiftKey: true })
     await flushPromises()
     expect(helpOpen.value).toBe(true)
@@ -178,7 +178,7 @@ describe('keyboard shortcuts (REQ-606)', () => {
     vi.advanceTimersByTime(1499)
     press('s')
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/settings')
+    expect(router.currentRoute.value.path).toBe('/app/settings/integrations')
     await router.push('/')
     press('g')
     vi.advanceTimersByTime(1501)
@@ -263,7 +263,7 @@ describe('palette fix wave', () => {
     press('k', { ctrlKey: true })
     await flushPromises()
     expect(document.body.textContent).toContain('Showing commands only while archived evaluations are open.')
-    expect(options()).toEqual(['New evaluation', 'Home', 'My Properties', 'Compare', 'Settings', 'Keyboard shortcuts'])
+    expect(options()).toEqual(['New evaluation', 'Home', 'Deals', 'Compare', 'Settings', 'Keyboard shortcuts'])
   })
 
   it('removes its key listener on unmount', async () => {

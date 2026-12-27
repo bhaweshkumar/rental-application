@@ -51,7 +51,7 @@ watch(() => route.params.id, (v) => {
   <p v-else-if="!items.length">No saved analyses or decisions yet. Save an analysis from the Analysis step.</p>
   <ul v-else class="records">
     <li v-for="item in items" :key="item.id">
-      <router-link :to="{ name: 'analysis-snapshot', params: { id, kind: item.kind, recordId: item.id } }">
+      <router-link :to="{ name: 'deal-snapshot', params: { id, kind: item.kind, recordId: item.id } }">
         {{ label(item) }}
       </router-link>
       <span> · {{ formatTimestamp(item.created_at) }} · {{ assessmentLabel(item.status) }}</span>

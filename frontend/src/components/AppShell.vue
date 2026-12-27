@@ -4,85 +4,92 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import CommandPalette from '@/components/CommandPalette.vue'
 import ShortcutHelp from '@/components/ShortcutHelp.vue'
+import TopBar from '@/components/TopBar.vue'
 import UndoToast from '@/components/UndoToast.vue'
+import { dealLabel } from '@/composables/useDealLabel'
 import { useShortcuts } from '@/composables/useShortcuts'
 import { isStep, STEP_LABELS } from '@/steps'
+import { useEvaluationStore } from '@/stores/evaluation'
 import { useLeadNotificationsStore } from '@/stores/leadNotifications'
+import { NAV, type NavEntry } from '@/workspaceNav'
 
-type Section = 'home' | 'evaluate' | 'properties' | 'settings'
-
-const LIVE: { label: string; to: string; section: Section; name?: string }[] = [
-  { label: 'Home', to: '/', section: 'home' },
-  { label: 'Evaluate Property', to: '/evaluate/new', section: 'evaluate' },
-  { label: 'My Properties', to: '/properties', section: 'properties' },
-  { label: 'Compare', to: '/compare', section: 'properties', name: 'compare' },
-  { label: 'Settings', to: '/settings', section: 'settings' },
-]
-const SOON = [ 'Portfolio', 'Market Research', 'Reports']
+const entries = NAV.filter((e) => e.status !== 'hidden')
 
 const route = useRoute()
 useShortcuts()
 const leads = useLeadNotificationsStore()
+const evaluation = useEvaluationStore()
 onMounted(leads.start)
 onBeforeUnmount(leads.stop)
 const badge = computed(() => (leads.unread > 99 ? '99+' : String(leads.unread)))
-const linkName = (item: { section: Section; name?: string }) =>
-  item.section === 'properties' && !item.name && leads.unread > 0
-    ? `My Properties, ${leads.unread} new ${leads.unread === 1 ? 'lead' : 'leads'}`
-    : undefined
+// Only the Deals section link carries the unread-lead badge and its accessible name.
+const linkName = (item: NavEntry) =>
+  item.id === 'deals' && leads.unread > 0 ? `Deals, ${leads.unread} new ${leads.unread === 1 ? 'lead' : 'leads'}` : undefined
 const menuOpen = ref(false)
 watch(() => route.fullPath, () => (menuOpen.value = false))
 
-// Compare shares the properties section but is its own nav item.
-const isActive = (item: { section: Section; name?: string }) =>
-  route.meta.section === item.section && (route.name === 'compare') === (item.name === 'compare')
+const inSection = (item: NavEntry) => item.section !== undefined && route.meta.section === item.section
+const isCurrent = (item: NavEntry) => item.routes?.includes(String(route.name)) ?? false
+// The section link is the page marker; a matching sub-entry is marked "true" so only one link says "page".
+const current = (item: NavEntry, child = false) => (child ? (isCurrent(item) ? 'true' : undefined) : inSection(item) ? 'page' : undefined)
 
-const crumbs = computed(() => {
-  const home = { label: 'Home', to: '/' }
-  const section = LIVE.find(isActive)
-  if (route.meta.section === 'home') return [{ label: 'Home' }]
-  if (route.name === 'evaluation') {
-    const step = isStep(route.params.step) ? STEP_LABELS[route.params.step] : ''
-    return [home, { label: 'My Properties', to: '/properties' }, { label: step ? `Evaluation: ${step}` : 'Evaluation' }]
+type Crumb = { label: string } | { label: string; to: string }
+const crumbs = computed<Crumb[]>(() => {
+  const home = { label: 'Home', to: '/app' }
+  if (route.name === 'home') return [{ label: 'Home' }]
+  if (route.meta.section !== 'deals') return [home, { label: String(route.meta.title ?? '') }]
+  const deals = route.name === 'deals' ? { label: 'Deals' } : { label: 'Deals', to: '/app/deals' }
+  if (route.name === 'deals' || !String(route.name).startsWith('deal-') || route.name === 'deal-new') {
+    return route.name === 'deals' ? [home, deals] : [home, deals, { label: String(route.meta.title ?? '') }]
   }
-  return [home, { label: section?.label ?? String(route.meta.title ?? '') }]
+  const id = String(route.params.id)
+  const known = dealLabel(id, evaluation)
+  const dealTo = `/app/deals/${encodeURIComponent(id)}/${evaluation.id === id && evaluation.currentStep ? evaluation.currentStep : 'property'}`
+  const dealCrumb = { label: known ? known.name : 'Deal', to: dealTo }
+  const step = isStep(route.params.step) ? STEP_LABELS[route.params.step] : ''
+  const section = route.name === 'deal-step' ? step || 'Evaluation' : String(route.meta.title ?? '')
+  return [home, deals, dealCrumb, { label: section }]
 })
 </script>
 
 <template>
   <a class="skip-link" href="#main">Skip to main content</a>
   <div class="shell">
-    <header class="topbar">
-      <button
-        type="button"
-        class="menu-button"
-        aria-controls="primary-nav"
-        :aria-expanded="menuOpen"
-        @click="menuOpen = !menuOpen"
-      >
-        Menu
-      </button>
-      <span class="brand">Rental Evaluation</span>
-    </header>
+    <TopBar :menu-open="menuOpen" @toggle-menu="menuOpen = !menuOpen" />
 
     <nav id="primary-nav" class="nav" :class="{ open: menuOpen }" aria-label="Primary">
       <ul>
-        <li v-for="item in LIVE" :key="item.to">
+        <li v-for="item in entries" :key="item.id">
           <RouterLink
-            :to="item.to"
+            v-if="item.status === 'live'"
+            :to="item.path"
             class="nav-item"
-            :class="{ active: isActive(item) }"
-            :aria-current="isActive(item) ? 'page' : undefined"
+            :class="{ active: inSection(item) }"
+            :aria-current="current(item)"
             :aria-label="linkName(item)"
           >
             {{ item.label }}
             <span v-if="linkName(item)" class="lead-badge" data-testid="lead-badge" aria-hidden="true">{{ badge }}</span>
           </RouterLink>
-        </li>
-        <li v-for="label in SOON" :key="label">
-          <span class="nav-item disabled" aria-disabled="true">
-            {{ label }} <span class="soon">Not yet available</span>
+          <span v-else class="nav-item disabled" aria-disabled="true">
+            {{ item.label }} <span class="soon">Not yet available</span>
           </span>
+          <ul v-if="item.children && inSection(item)" class="sub" :aria-label="`${item.label} pages`">
+            <li v-for="child in item.children" :key="child.id">
+              <RouterLink
+                v-if="child.status === 'live'"
+                :to="child.path"
+                class="nav-item sub-item"
+                :class="{ active: isCurrent(child) }"
+                :aria-current="current(child, true)"
+              >
+                {{ child.label }}
+              </RouterLink>
+              <span v-else class="nav-item sub-item disabled" aria-disabled="true">
+                {{ child.label }} <span class="soon">Not yet available</span>
+              </span>
+            </li>
+          </ul>
         </li>
       </ul>
     </nav>
@@ -98,8 +105,8 @@ const crumbs = computed(() => {
           </li>
         </ol>
       </nav>
-      <div v-if="$slots['evaluation-header']" class="evaluation-header">
-        <slot name="evaluation-header" />
+      <div v-if="$slots['page-header']" class="page-header-slot">
+        <slot name="page-header" />
       </div>
       <main id="main" tabindex="-1">
         <slot />
@@ -130,22 +137,6 @@ const crumbs = computed(() => {
   grid-template-areas: 'top top' 'nav content';
   grid-template-rows: auto 1fr;
   min-height: 100vh;
-}
-.topbar {
-  grid-area: top;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.5rem 1rem;
-  background: var(--p-surface-0);
-  border-bottom: 1px solid var(--p-surface-200);
-}
-.menu-button {
-  display: none;
-}
-.brand {
-  font-weight: 600;
-  color: var(--p-primary-color);
 }
 .nav {
   grid-area: nav;
@@ -216,10 +207,13 @@ a.nav-item:hover {
 .crumbs a {
   color: var(--p-primary-color);
 }
-.evaluation-header {
-  margin-bottom: 1rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--p-surface-200);
+.sub {
+  list-style: none;
+  margin: 0.25rem 0 0.5rem 0.75rem;
+  padding: 0;
+}
+.sub-item {
+  font-size: 0.9375rem;
 }
 main:focus {
   outline: none;
@@ -230,16 +224,6 @@ main:focus {
     grid-template-columns: 1fr;
     grid-template-areas: 'top' 'nav' 'content';
     grid-template-rows: auto auto 1fr;
-  }
-  .menu-button {
-    display: block;
-    min-height: 2.75rem;
-    padding: 0 1rem;
-    border: 1px solid var(--p-surface-300);
-    border-radius: 6px;
-    background: var(--p-surface-0);
-    color: inherit;
-    font: inherit;
   }
   .nav {
     display: none;

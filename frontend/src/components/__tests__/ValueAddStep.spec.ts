@@ -19,7 +19,7 @@ const update = vi.mocked(updateEvaluation)
 const detail = (inputs: Record<string, unknown> = {}, results: Record<string, unknown> = {}): EvaluationDetail => ({
   id: 'e1', name: 'Oak', current_step: 'value_add', revision: 1, inputs, results,
 })
-const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/evaluations/:id/:step', name: 'evaluation', component: { template: '<i/>' } }] })
+const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/app/deals/:id/:step', name: 'deal-step', component: { template: '<i/>' } }] })
 
 async function mountStep(inputs: Record<string, unknown> = {}, results: Record<string, unknown> = {}) {
   const store = useEvaluationStore()
@@ -84,7 +84,7 @@ describe('ValueAddStep', () => {
     expect(miss.text()).toContain('Square feet')
     expect(miss.text()).toContain('After-repair value (ARV)')
     expect(miss.text()).toContain('Refinance loan-to-value (LTV)')
-    expect(miss.get('a').attributes('href')).toBe('/evaluations/e1/property')
+    expect(miss.get('a').attributes('href')).toBe('/app/deals/e1/property')
     expect(miss.get('[data-testid=sqft-default-note]').text()).toBe('The square footage shown on the Property step is a default until you enter it there.')
     expect(w.text()).toContain('Base rehab = sq ft x rehab rate per sq ft')
   })

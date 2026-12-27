@@ -36,7 +36,7 @@ const detail = (over: Partial<EvaluationDetail> = {}): EvaluationDetail => ({
 async function mountAt(path: string) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/evaluations/:id/:step', name: 'evaluation', component: View }, { path: '/evaluations/:id/history', name: 'evaluation-history', component: { template: '<div />' } }, { path: '/evaluations/:id/activity', name: 'evaluation-activity', component: { template: '<div />' } }, { path: '/evaluations/:id/history/:kind/:recordId', name: 'analysis-snapshot', component: { template: '<div />' } }, ],
+    routes: [{ path: '/app/deals/:id/:step', name: 'deal-step', component: View }, { path: '/app/deals/:id/history', name: 'deal-history', component: { template: '<div />' } }, { path: '/app/deals/:id/activity', name: 'deal-activity', component: { template: '<div />' } }, { path: '/app/deals/:id/history/:kind/:recordId', name: 'deal-snapshot', component: { template: '<div />' } }, ],
   })
   await router.push(path)
   const w = mount({ template: '<RouterView />' }, { global: { plugins: [router, PrimeVue] }, attachTo: document.body })
@@ -52,7 +52,7 @@ beforeEach(() => {
 
 describe('EvaluationStepView', () => {
   it('loads by route id and shows saved values in labeled fields', async () => {
-    const { w } = await mountAt('/evaluations/e1/property')
+    const { w } = await mountAt('/app/deals/e1/property')
     expect(get).toHaveBeenCalledWith('e1')
     expect((w.get('#f-property-address').element as HTMLInputElement).value).toBe('1 Oak St')
     expect((w.get('#f-property-asset_type').element as HTMLSelectElement).value).toBe('Condo')
@@ -62,9 +62,9 @@ describe('EvaluationStepView', () => {
   })
 
   it('reloads when the id changes', async () => {
-    const { w, router } = await mountAt('/evaluations/e1/property')
+    const { w, router } = await mountAt('/app/deals/e1/property')
     get.mockResolvedValueOnce(detail({ id: 'e2', name: 'Elm' }))
-    await router.push('/evaluations/e2/property')
+    await router.push('/app/deals/e2/property')
     await flushPromises()
     expect(get).toHaveBeenLastCalledWith('e2')
     expect(useEvaluationStore().id).toBe('e2')
@@ -73,12 +73,12 @@ describe('EvaluationStepView', () => {
 
   it('shows not found for a missing evaluation', async () => {
     get.mockRejectedValueOnce(new ApiError(404, 'HTTP_404', 'Evaluation not found'))
-    const { w } = await mountAt('/evaluations/nope/property')
+    const { w } = await mountAt('/app/deals/nope/property')
     expect(w.get('[role="alert"]').text()).toContain('Evaluation not found.')
   })
 
   it('saves an edit on blur', async () => {
-    const { w } = await mountAt('/evaluations/e1/income')
+    const { w } = await mountAt('/app/deals/e1/income')
     await w.get('#f-income-monthly_rent').setValue('2,500')
     expect(update).not.toHaveBeenCalled()
     await w.get('#f-income-monthly_rent').trigger('blur')
@@ -87,7 +87,7 @@ describe('EvaluationStepView', () => {
   })
 
   it('blocks out-of-bounds values locally, linked by aria-describedby, without calling the API', async () => {
-    const { w } = await mountAt('/evaluations/e1/financing')
+    const { w } = await mountAt('/app/deals/e1/financing')
     const input = w.get('#f-financing-ltv_pct')
     await input.setValue('0')
     await input.trigger('blur')
@@ -106,7 +106,7 @@ describe('EvaluationStepView', () => {
         { field: 'body → inputs → property → state', message: 'must be a US state name', type: 'value_error' },
       ]),
     )
-    const { w } = await mountAt('/evaluations/e1/property')
+    const { w } = await mountAt('/app/deals/e1/property')
     await w.get('#f-property-state').setValue('Texas')
     await w.get('#f-property-state').trigger('change')
     await w.get('#f-property-state').trigger('blur')
@@ -117,7 +117,7 @@ describe('EvaluationStepView', () => {
   })
 
   it('Next saves with the new step then navigates; a failed save keeps the user on the step', async () => {
-    const { w, router } = await mountAt('/evaluations/e1/property')
+    const { w, router } = await mountAt('/app/deals/e1/property')
     update.mockRejectedValueOnce(new ApiError(500, 'HTTP_500', 'boom'))
     await w.findAll('button').find((b) => b.text().startsWith('Next'))!.trigger('click')
     await flushPromises()
@@ -132,7 +132,7 @@ describe('EvaluationStepView', () => {
   })
 
   it('income shows whether vacancy is a market default or an override', async () => {
-    const { w } = await mountAt('/evaluations/e1/income')
+    const { w } = await mountAt('/app/deals/e1/income')
     expect(w.get('[data-testid="vacancy-source"]').text()).toContain('Market default')
     await w.get('#f-income-vacancy_pct').setValue('9')
     expect(w.get('[data-testid="vacancy-source"]').text()).toContain('Your override')
@@ -142,7 +142,7 @@ describe('EvaluationStepView', () => {
   })
 
   it('financing is mortgage-only and swaps LTV and down payment by mode', async () => {
-    const { w } = await mountAt('/evaluations/e1/financing')
+    const { w } = await mountAt('/app/deals/e1/financing')
     expect(w.text()).toContain('Financing availability depends on the property and the borrower')
     expect(w.find('#f-financing-ltv_pct').exists()).toBe(true)
     expect(w.find('#f-financing-down_payment').exists()).toBe(false)
@@ -155,7 +155,7 @@ describe('EvaluationStepView', () => {
   })
 
   it('expenses lists every Appendix A line with period in help text', async () => {
-    const { w } = await mountAt('/evaluations/e1/expenses')
+    const { w } = await mountAt('/app/deals/e1/expenses')
     expect(w.findAll('input:not([type=radio])')).toHaveLength(7)
     expect(w.get('#f-expenses-annual_insurance-help').text()).toContain('per year')
     expect(w.get('#f-expenses-monthly_hoa-help').text()).toContain('per month')
@@ -164,10 +164,10 @@ describe('EvaluationStepView', () => {
 
 describe('EvaluationStepView strategy label', () => {
   it('shows the strategy name, reading a missing strategy as Long-term rental', async () => {
-    const { w } = await mountAt('/evaluations/e1/property')
+    const { w } = await mountAt('/app/deals/e1/property')
     expect(w.get('[data-testid=strategy-label]').text()).toBe('Strategy: Long-term rental')
     get.mockResolvedValueOnce(detail({ id: 'e2', strategy: 'flip' }))
-    const { w: w2 } = await mountAt('/evaluations/e2/property')
+    const { w: w2 } = await mountAt('/app/deals/e2/property')
     expect(w2.get('[data-testid=strategy-label]').text()).toBe('Strategy: Flip')
   })
 })

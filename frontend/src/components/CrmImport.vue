@@ -90,7 +90,7 @@ async function onChange(e: Event) {
       <ul v-if="report.skipped.length" aria-label="Skipped records">
         <li v-for="r in report.skipped" :key="r.index">
           Skipped {{ label(r.index) }}: {{ r.reason }}
-          <RouterLink v-if="r.existing_id" :to="`/evaluations/${r.existing_id}/history`">View existing evaluation</RouterLink>
+          <RouterLink v-if="r.existing_id" :to="`/app/deals/${r.existing_id}/history`">View existing evaluation</RouterLink>
         </li>
       </ul>
       <ul v-if="report.failed.length" aria-label="Failed records">

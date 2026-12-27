@@ -27,7 +27,7 @@
 - [Phase 6 Strategy foundation](phase-6-strategy-foundation-spec.md): approved
   2026-12-26 (REQ-701 to REQ-707); spec 1 of 4 for Flip, Wholesale and STR; implemented, pending acceptance.
 - [Phase 7 Workspace shell and route re-home](phase-7-workspace-shell-spec.md): approved
-  2026-12-27 (REQ-801 to REQ-808); moves all screens under `/app/*` with redirects and builds the UX spec section 3.2 shell; must merge before the Flip spec.
+  2026-12-27 (REQ-801 to REQ-808); moves all screens under `/app/*` with redirects and builds the UX spec section 3.2 shell; must merge before the Flip spec; implemented, pending acceptance (e2e not run).
 - [Phase 5 Lead notifications](phase-5-lead-notifications-spec.md): proposed
   2026-12-25 (subproject 5e, REQ-541 to REQ-548); implemented, pending acceptance.
 - [Phase 5 Webhook lead intake](phase-5-webhook-lead-intake-spec.md): proposed
