@@ -195,7 +195,7 @@ describe('Flip analysis (REQ-909)', () => {
     expect(w.get('[data-testid=value-flip_max_allowable_offer]').text()).toBe('$181,500.00')
     expect(w.get('[data-testid=cost-holding]').text()).toBe('Unknown')
     expect(w.get('[data-testid=metric-flip_net_profit]').text()).toContain('Hold period')
-    expect(w.get('[data-testid=incomplete]').exists()).toBe(true)
+    expect(w.find('[data-testid=incomplete]').exists()).toBe(true)
     expect(w.text()).not.toMatch(/Refinance|Depreciation|Profit First|Projection/)
   })
 })
