@@ -11,6 +11,7 @@ import { useEvaluationStore } from '@/stores/evaluation'
 
 const store = useEvaluationStore()
 const [rate, contingency, arv, refiLtv] = FIELDS.value_add
+const isFlip = computed(() => store.strategy === 'flip') // Flip keeps rehab and ARV here; refinance and its results are LTR-only
 const va = computed(() => (store.draft.value_add ?? {}) as { rehab_level?: (typeof REHAB_LEVELS)[number] | null })
 const level = computed(() => va.value.rehab_level ?? '')
 // Choosing a level only suggests its rate; the rate is saved when the user confirms or types it.
@@ -56,7 +57,8 @@ const OUTPUTS = [
 
 <template>
   <section aria-labelledby="step-title">
-    <p data-testid="optional-note"><strong>Optional step.</strong> Skip it if you are not planning a rehab or refinance. It never blocks Analysis or Decision.</p>
+    <p v-if="isFlip" data-testid="flip-rehab-note"><strong>Required for Flip.</strong> Rehab and ARV feed the cost, profit and max allowable offer figures.</p>
+    <p v-else data-testid="optional-note"><strong>Optional step.</strong> Skip it if you are not planning a rehab or refinance. It never blocks Analysis or Decision.</p>
     <fieldset class="mode">
       <legend>Rehab level</legend>
       <label v-for="l in REHAB_LEVELS" :key="l" class="radio">
@@ -71,6 +73,7 @@ const OUTPUTS = [
     </p>
     <FieldInput :field="contingency!" />
     <FieldInput :field="arv!" />
+    <template v-if="!isFlip">
     <FieldInput :field="refiLtv!" />
 
     <h2>Value-add results (estimates, USD)</h2>
@@ -104,6 +107,7 @@ const OUTPUTS = [
       <RouterLink :to="{ name: 'deal-step', params: { id: String(store.id), step: 'analysis' } }">Analysis step</RouterLink>
       for the full estimate.
     </p>
+    </template>
   </section>
 </template>
 

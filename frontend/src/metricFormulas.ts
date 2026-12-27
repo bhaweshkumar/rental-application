@@ -23,6 +23,16 @@ export const METRIC_FORMULAS: Record<string, string> = {
   down_payment:
     'The amount you entered, or, when you enter loan-to-value, the purchase price minus the loan amount, in dollars, one time. The full purchase price for cash purchases.',
   closing_costs: 'Purchase price times the closing cost percent divided by 100, in dollars, one time.',
+  // Phase 8 Flip (spec "Financial Constraints"); the engine in backend/app/services/calc/flip_service.py is the source of truth.
+  flip_net_profit:
+    'ARV minus selling costs minus all-in cost, in dollars. All-in cost is the purchase price plus closing costs, total rehab, holding costs and financing costs (points plus interest). Selling costs are ARV times the selling cost percent divided by 100.',
+  flip_roi:
+    'Net profit divided by total cash needed, times 100, in percent over the whole hold. Not available when total cash needed is 0 or less.',
+  flip_annualized_roi: 'ROI times 12 divided by hold months, in percent per year. Simple annualized, not compounded.',
+  flip_max_allowable_offer: 'ARV times the max allowable offer percent divided by 100, minus total rehab, in dollars.',
+  flip_total_cash_needed:
+    'All-in cost minus the hard-money loan, in dollars. The loan covers the purchase price only; rehab, closing and holding costs are paid in cash.',
+  flip_hold_months: 'The number of months you plan to hold the property before selling. Holding costs and loan interest accrue for each month.',
 }
 
 export const ESTIMATE_NOTE = 'These are estimates for decision support, not guaranteed returns or advice.'
