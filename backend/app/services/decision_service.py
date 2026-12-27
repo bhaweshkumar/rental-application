@@ -31,7 +31,7 @@ def enforce_decision_rules(
     if missing is None:
         missing = payload["missing_fields"]
     if missing:
-        from rental_platform.services.verdict_service import missing_fields_by_step
+        from app.services.calc.verdict_service import missing_fields_by_step
 
         raise IncompleteDecisionError(list(missing), missing_fields_by_step(missing))
     required = {warning["code"] for warning in payload["warnings"]}

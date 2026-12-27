@@ -17,9 +17,9 @@ def _res(client, h, eid, rev, **groups):
 
 
 def test_refinance_matches_direct_service_for_known_financed_case(client, h):
-    from rental_platform.models import RefinanceAssumptions
-    from rental_platform.services.dcf_service import estimate_outstanding_principal
-    from rental_platform.services.refinance_service import calculate_refinance_outputs
+    from app.models.domain import RefinanceAssumptions
+    from app.services.calc.dcf_service import estimate_outstanding_principal
+    from app.services.calc.refinance_service import calculate_refinance_outputs
 
     eid, rev = _filled(client, h)
     d = _res(client, h, eid, rev, value_add=VA, refinance=REFI)
@@ -95,8 +95,8 @@ def test_depreciation_unavailable_until_land_pct_entered(client, h):
 
 
 def test_depreciation_matches_direct_service_cost_seg_off_and_on(client, h):
-    from rental_platform.models import TaxOptimizationInputs
-    from rental_platform.services.tax_service import calculate_depreciation_from_purchase as calc
+    from app.models.domain import TaxOptimizationInputs
+    from app.services.calc.tax_service import calculate_depreciation_from_purchase as calc
 
     eid, rev = _filled(client, h)
     d = _res(client, h, eid, rev, depreciation={"land_value_pct": 20})

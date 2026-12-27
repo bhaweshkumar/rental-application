@@ -1,5 +1,5 @@
 """Amendment A2 REQ-011: scoped zero defaults."""
-from rental_platform.services.verdict_service import _EXPENSE_FIELDS
+from app.services.calc.verdict_service import _EXPENSE_FIELDS
 
 from app.services.evaluation_service import apply_inputs, build_new_profile, compute_results
 from app.models.schemas.evaluations import EvaluationInputs

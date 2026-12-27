@@ -1,19 +1,19 @@
 """Pure functions that turn evaluation inputs into a DealProfile and results.
 
-No financial formula lives here; everything delegates to rental_platform.
+No financial formula lives here; everything delegates to app.services.calc.
 """
 import copy
 from datetime import timezone
 from dataclasses import fields
 from typing import Optional
 
-from rental_platform.models.domain import DealProfile
-from rental_platform.services.market_service import apply_market_assumptions, set_vacancy_override
-from rental_platform.services.results_blocks import (
+from app.models.domain.domain import DealProfile
+from app.services.calc.market_service import apply_market_assumptions, set_vacancy_override
+from app.services.calc.results_blocks import (
     build_depreciation_block, build_market_block, build_profit_first_block, build_projection_block, build_refinance_block,
     build_value_add_block,
 )
-from rental_platform.services.verdict_service import (
+from app.services.calc.verdict_service import (
     build_assessment,
     evaluate_criteria,
     evaluate_deal_assessment,

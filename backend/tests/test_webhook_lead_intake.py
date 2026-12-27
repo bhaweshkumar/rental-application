@@ -148,7 +148,7 @@ def test_create_unknown_stays_unknown_and_marker(client, secret, caplog):
 
 def test_lead_excluded_from_revision_snapshot_and_editable_view(client, secret):
     from app.services import evaluation_service as svc
-    from rental_platform.models.serialization import deal_from_record
+    from app.models.domain.serialization import deal_from_record
     from app.models.db.deal import Deal
     from sqlmodel import Session
     from tests.conftest import test_engine
@@ -241,8 +241,8 @@ def test_snapshot_and_decision_payloads_have_no_lead(client, secret):
     from sqlmodel import Session
     from app.models.db.deal import Deal
     from app.services import evaluation_service as svc
-    from rental_platform.models.serialization import deal_from_record
-    from rental_platform.services.analysis_history import build_snapshot_payload
+    from app.models.domain.serialization import deal_from_record
+    from app.services.calc.analysis_history import build_snapshot_payload
     from tests.conftest import test_engine
     id_ = _post(client, secret, {"address": _addr(601), "contact_name": "Zed Seller", "notes": "motivated-note"}).json()["id"]
     with Session(test_engine) as s:

@@ -105,7 +105,7 @@ def test_unauthenticated_rejected(client, h):
 
 
 def test_metric_directions_is_public():
-    from rental_platform.services.comparison_service import METRIC_DIRECTIONS, METRIC_LABELS
+    from app.services.calc.comparison_service import METRIC_DIRECTIONS, METRIC_LABELS
     assert set(METRIC_DIRECTIONS) == set(METRIC_LABELS)
 
 

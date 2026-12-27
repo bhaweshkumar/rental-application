@@ -3,8 +3,8 @@ import copy
 
 import pytest
 
-from rental_platform.models.serialization import deal_from_record
-from rental_platform.services.analysis_history import build_snapshot_payload
+from app.models.domain.serialization import deal_from_record
+from app.services.calc.analysis_history import build_snapshot_payload
 from tests.test_evaluation_decisions_api import FILLED, URL, _create, _filled, _put, _save, h_fixture  # noqa: F401
 
 h = h_fixture

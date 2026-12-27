@@ -122,7 +122,7 @@ def test_financing_fields_mark_explicit_only_when_sent():
 
 
 def test_legacy_evaluation_reopens_with_financing_fields_missing():
-    from rental_platform.models.serialization import deal_from_record
+    from app.models.domain.serialization import deal_from_record
     legacy = {"capital_markets_details": {
         "ltv_pct": 75, "interest_rate_pct": 7.5, "term_years": 30,
         "closing_costs_pct": 3, "closing_costs_explicit": True,

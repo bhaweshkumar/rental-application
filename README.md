@@ -2,14 +2,14 @@
 
 An institutional-grade, locally hosted full-stack application designed to evaluate rental property investments for passive investors. The system removes emotional bias by strictly evaluating the mathematics of a deal — benchmarked against 2026 macroeconomic standards, regulatory environments, and advanced financing structures (DSCR, BRRRR).
 
-The application is a Vue 3 + TypeScript frontend (`frontend/`) over a FastAPI backend (`backend/app`). `rental_platform/` is the framework-free calculation package both build on. The previous Streamlit UI was removed; it remains in git history.
+The application is a Vue 3 + TypeScript frontend (`frontend/`) over a FastAPI backend (`backend/app`). The framework-free calculations live in `backend/app/services/calc/`. The previous Streamlit UI was removed; it remains in git history.
 
 ---
 
 ## Features
 
 The Vue UI covers the single-evaluation decision loop (see [Using the app](#using-the-app)).
-The calculation package `rental_platform/services/` provides, with tests: Deal Verdict (Go/No-Go scorecard), market and regulatory
+The calculation services in `backend/app/services/calc/` provides, with tests: Deal Verdict (Go/No-Go scorecard), market and regulatory
 assumptions, acquisition/rehab and BRRRR modeling, financing (DSCR, FHA,
 Conventional, creative), underwriting metrics (NOI, cap rate, DSCR,
 cash-on-cash), proforma and DCF, tax and refinance, Profit First allocation,
@@ -42,28 +42,14 @@ rental-application/
 │   │   ├── database.py             # Database setup and session management
 │   │   ├── main.py                 # FastAPI app factory
 │   │   ├── middleware/             # Custom middleware
-│   │   ├── models/                 # SQLModel database models
+│   │   ├── constants/              # Calculation constants
+│   │   ├── models/                 # db/, schemas/, domain/ (calculation domain model)
 │   │   ├── routers/                # API route handlers
-│   │   └── services/               # Business logic services
+│   │   ├── services/               # Business logic services; calc/ = framework-free calculations
+│   │   └── utils/                  # Type-safe input helpers
 │   ├── requirements.txt            # Backend dependencies
 │   └── tests/                      # Backend tests
-├── rental_platform/
-│   ├── constants/
-│   │   └── real_estate.py          # Landlord flexibility scores, market phase definitions
-│   ├── models/
-│   │   └── domain.py               # DealProfile and all domain dataclasses
-│   ├── services/                   # Pure business-logic modules (no UI framework)
-│   │   ├── brrrr_service.py
-│   │   ├── financing_service.py
-│   │   ├── underwriting_service.py
-│   │   ├── proforma_service.py
-│   │   ├── tax_service.py
-│   │   ├── profit_first_service.py
-│   │   ├── verdict_service.py
-│   │   └── crm_service.py
-│   └── utils/
-│       └── coercion.py             # Type-safe input helpers
-├── tests/                          # Calculation-package Pytest suite (mirrors services/)
+├── tests/                          # Repo-level checks (SDD gate, local service scripts)
 └── docs/                           # See docs/README.md
     ├── product/                    # North star
     ├── requirements/               # Original product requirements
@@ -284,14 +270,14 @@ Data compatibility:
 
 ## Running Tests
 
-Run calculation-package tests:
+Run repo-level checks (SDD gate, local service scripts):
 
 ```bash
 source .venv/bin/activate
 pytest tests/
 ```
 
-Run backend tests:
+Run backend and calculation tests (`backend/tests/calc/`):
 
 ```bash
 cd backend
@@ -299,14 +285,14 @@ source .venv/bin/activate
 pytest tests/
 ```
 
-All business logic in `rental_platform/services/` and `backend/app/services/` has corresponding tests.
+All business logic in `backend/app/services/calc/` and `backend/app/services/` has corresponding tests.
 
 ---
 
 ## Development Principles
 
 - **Test-Driven Development (TDD):** All business logic is developed test-first.
-- **Separation of Concerns:** The frontend handles UI only; `rental_platform/services/` contains all financial logic; domain models hold all state.
+- **Separation of Concerns:** The frontend handles UI only; `backend/app/services/calc/` contains all financial logic; domain models hold all state.
 - **DRY:** Common calculations and constants are centralized in `constants/` and `utils/`.
 - **YAGNI:** The simplest solution that satisfies the current specification is always preferred.
 

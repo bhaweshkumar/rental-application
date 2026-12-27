@@ -10,7 +10,7 @@ python-jose[cryptography]==3.3.0
 email-validator==2.0.0
 httpx==0.28.1
 
-# Calculation package (rental_platform)
+# Calculation services (app/services/calc)
 numpy>=2.0
 numpy-financial>=1.0
 

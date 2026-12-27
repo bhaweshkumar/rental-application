@@ -152,10 +152,10 @@ def test_snapshot_projection_is_deterministic(client, h):
 
 
 def test_block_matches_direct_services_for_known_financed_case(client, h):
-    from rental_platform.models import DcfAssumptions, ProformaAssumptions
-    from rental_platform.services.dcf_service import calculate_dcf
-    from rental_platform.services.proforma_service import generate_proforma
-    from rental_platform.services.verdict_service import calculate_monthly_payment
+    from app.models.domain import DcfAssumptions, ProformaAssumptions
+    from app.services.calc.dcf_service import calculate_dcf
+    from app.services.calc.proforma_service import generate_proforma
+    from app.services.calc.verdict_service import calculate_monthly_payment
 
     eid, _ = _filled(client, h)
     r = _get(client, h, eid)["results"]

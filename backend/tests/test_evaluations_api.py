@@ -6,8 +6,8 @@ from dataclasses import asdict
 import pytest
 from fastapi.testclient import TestClient
 
-from rental_platform.models.domain import DealProfile
-from rental_platform.services.verdict_service import (
+from app.models.domain.domain import DealProfile
+from app.services.calc.verdict_service import (
     refresh_deal_calculations,
 )
 
@@ -395,7 +395,7 @@ def test_explicit_zero_echoes_zero_not_null(client, h):
 
 
 def test_legacy_profile_without_flags_echoes_null():
-    from rental_platform.models.serialization import deal_from_record
+    from app.models.domain.serialization import deal_from_record
     from app.services import evaluation_service as svc
     p = deal_from_record({"capital_markets_details": {"interest_rate_pct": 7.5, "term_years": 30, "closing_costs_pct": 3}})
     fin = svc.detail_inputs_view(p)["financing"]

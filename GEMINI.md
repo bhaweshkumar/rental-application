@@ -6,16 +6,16 @@ This file is the shared project guide. `AGENTS.md` points here. Claude Code impo
 
 - `frontend/` is the Vue 3 + TypeScript UI (the only UI), built per `docs/plans/2026-12-21-vue-redesign-slice-1.md`.
   Slice 2 adds the decision loop: Analysis save, Decision step, History, snapshot and Activity views, per `docs/specs/2026-12-22-vue-redesign-slice-2-spec.md` and `docs/plans/2026-12-22-vue-redesign-slice-2.md`. Decisions are ADR-7 (`backend/app/services/decision_service.py`, `repositories/deal_repo.py`).
-- `rental_platform/services/` contains rental and financial calculations. `rental_platform/` is a framework-free calculation package: no UI or web-framework imports.
-- `rental_platform/models/domain.py` is the canonical domain model.
+- `backend/app/services/calc/` contains rental and financial calculations. It is framework-free: no UI or web-framework imports (no FastAPI or SQLModel).
+- `backend/app/models/domain/domain.py` is the canonical domain model (`backend/app/constants/` and `backend/app/utils/` hold calc constants and helpers).
 - `backend/app/` contains the FastAPI application, SQLModel persistence, auth, and repositories.
 - `backend/alembic/` contains backend database migrations.
-- `tests/` covers the `rental_platform/` calculation package. `backend/tests/` covers the API and persistence layer.
+- `backend/tests/calc/` covers the calculation services. `backend/tests/` covers the API and persistence layer. Root `tests/` holds repo-level checks (SDD gate, local service scripts).
 - `docs/README.md` indexes all documentation (north star in `docs/product/`, research in `docs/research/`, superseded files in `docs/archive/`). `docs/specs/`, `docs/requirements/`, and `docs/plans/` contain product and implementation references. Read the relevant spec before changing a workflow.
 
 ## Change guidance
 
-- Keep UI in `frontend/`; put business calculations in `rental_platform/services/` and expose them through the FastAPI backend.
+- Keep UI in `frontend/`; put business calculations in `backend/app/services/calc/` and expose them through the FastAPI backend.
 - Preserve domain models and workflow behavior unless the task explicitly changes them.
 - Treat financial values, percentages, time periods, and units explicitly. Preserve formulas and assumptions; do not silently change a benchmark or default.
 - Add or update focused tests for behavior changes, especially zero or negative denominators, percentage boundaries, missing inputs, and workflow state transitions.
@@ -42,13 +42,13 @@ Run the smallest relevant test set first:
 pytest tests/
 ```
 
-For backend changes:
+For backend and calculation changes:
 
 ```bash
 cd backend && pytest tests/
 ```
 
-Run both suites when a change crosses the calculation package and backend boundaries. Frontend: from `frontend/` run `NODE_USE_SYSTEM_CA=1 npm run type-check`, `lint`, `test:unit`, `build`, and `test:e2e` (the `NODE_USE_SYSTEM_CA=1` prefix is only needed behind a TLS-inspecting proxy; see `frontend/README.md`). Report the exact commands and results; do not claim tests passed without running them.
+Run both suites when a change touches repo-level scripts or docs checks as well as the backend. Frontend: from `frontend/` run `NODE_USE_SYSTEM_CA=1 npm run type-check`, `lint`, `test:unit`, `build`, and `test:e2e` (the `NODE_USE_SYSTEM_CA=1` prefix is only needed behind a TLS-inspecting proxy; see `frontend/README.md`). Report the exact commands and results; do not claim tests passed without running them.
 
 ## Shared skills
 

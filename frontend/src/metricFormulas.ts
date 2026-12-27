@@ -1,5 +1,5 @@
 // Static words only: the frontend never calculates money (ADR-6). Each sentence is checked against
-// rental_platform/services/underwriting_service.py, financing_service.py and verdict_service.py;
+// backend/app/services/calc/underwriting_service.py, financing_service.py and verdict_service.py;
 // update it when those formulas change. Keys are the MetricCard ids rendered in AnalysisStep.
 export const METRIC_FORMULAS: Record<string, string> = {
   noi: 'Effective gross income minus annual operating expenses, in dollars per year.',
