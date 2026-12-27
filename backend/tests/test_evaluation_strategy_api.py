@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import text
 
 from app.models.db.analysis_snapshot import AnalysisSnapshot
-from tests.strategy_helpers import register_fake
+from tests.strategy_helpers import disable, register_fake
 
 URL = "/api/v1/evaluations"
 
@@ -33,8 +33,9 @@ def test_create_defaults_to_ltr_and_accepts_ltr(client, h):
     assert _create(client, h, strategy="ltr").json()["data"]["strategy"] == "ltr"
 
 
-def test_create_with_known_but_disabled_strategy_is_422_with_code(client, h):
-    r = _create(client, h, strategy="str")  # flip and wholesale are enabled
+def test_create_with_known_but_disabled_strategy_is_422_with_code(client, h, monkeypatch):
+    disable(monkeypatch, "str")  # every real strategy is enabled; a test-only disabled entry stands in
+    r = _create(client, h, strategy="str")
     assert r.status_code == 422
     assert "strategy_not_available" in r.text
 
@@ -52,7 +53,7 @@ def test_strategies_list_is_not_shadowed_by_id_route(client, h):
         {"name": "ltr", "label": "Long-term rental", "enabled": True},
         {"name": "flip", "label": "Flip", "enabled": True},
         {"name": "wholesale", "label": "Wholesale", "enabled": True},
-        {"name": "str", "label": "Short-term rental", "enabled": False},
+        {"name": "str", "label": "Short-term rental", "enabled": True},
     ]
 
 
@@ -77,17 +78,13 @@ def test_list_rows_use_strategy_completeness_and_carry_strategy(client, h, monke
 
 def _insert_str_row(client, h, db, monkeypatch):
     """A saved deal whose strategy is str while only ltr is enabled (registry reverted)."""
-    register_fake(monkeypatch, "str")
     d = _create(client, h, strategy="str").json()["data"]
-    monkeypatch.undo()
+    disable(monkeypatch, "str")
     return d
 
 
-def test_stored_unavailable_strategy_is_incomplete_in_list_and_409_elsewhere(client, h, db):
-    from _pytest.monkeypatch import MonkeyPatch
-
-    with MonkeyPatch.context() as mp:
-        d = _insert_str_row(client, h, db, mp)
+def test_stored_unavailable_strategy_is_incomplete_in_list_and_409_elsewhere(client, h, db, monkeypatch):
+    d = _insert_str_row(client, h, db, monkeypatch)
     eid = d["id"]
     items = client.get(URL, headers=h).json()["data"]["items"]
     assert [(i["strategy"], i["complete"]) for i in items if i["id"] == eid] == [("str", False)]
@@ -111,7 +108,8 @@ def test_update_with_stale_revision_conflicts(client, h):
     assert "REVISION_CONFLICT" in r.text
 
 
-def test_update_to_disabled_strategy_is_422(client, h):
+def test_update_to_disabled_strategy_is_422(client, h, monkeypatch):
+    disable(monkeypatch, "str")
     d = _create(client, h).json()["data"]
     r = _put(client, h, d["id"], 1, strategy="str")
     assert r.status_code == 422 and "strategy_not_available" in r.text
@@ -151,7 +149,7 @@ def test_new_snapshot_records_strategy_and_schema_version_stays_2(client, h, mon
     s = client.post(f"{URL}/{d['id']}/analyses", headers=h,
                     json={"expected_revision": 1, "operation_id": str(uuid.uuid4())}).json()["data"]
     assert s["payload"]["strategy"] == "flip" and s["payload"]["schema_version"] == 2
-    assert s["payload"]["engine_version"] == "2026.12.9"
+    assert s["payload"]["engine_version"] == "2026.12.10"
 
 
 def test_snapshot_without_strategy_key_reads_as_ltr(client, h, db):

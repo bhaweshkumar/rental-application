@@ -2,6 +2,11 @@
 from app.services import strategies
 
 
+def disable(monkeypatch, name: str = "str"):
+    """Replace the registry entry `name` with a test-only disabled one (every real strategy is enabled)."""
+    monkeypatch.setitem(strategies.STRATEGIES, name, strategies.Strategy(name, f"Disabled {name}", False))
+
+
 def register_fake(monkeypatch, name: str = "flip", *, required: str = "purchase_price", results: dict | None = None):
     """Replace the registry entry `name` with an enabled one whose only required field is `required`."""
     def missing(profile):

@@ -1,6 +1,7 @@
 """Wholesale through the evaluation API: registry, inputs, results, snapshots, decisions, switching (REQ-1001 to 1003, 1010, D7)."""
 from app.repositories.deal_repo import deal_repo
 from tests.test_evaluation_decisions_api import URL, _decide, _filled, _put, _save, h_fixture  # noqa: F401
+from tests.strategy_helpers import disable
 from tests.test_evaluation_flip_api import FLIP_INPUTS
 
 h = h_fixture
@@ -20,7 +21,8 @@ def _wholesale(client, h, inputs=W_INPUTS):
     return _put(client, h, d["id"], 1, inputs).json()["data"]
 
 
-def test_create_wholesale_ok_str_still_rejected(client, h):
+def test_create_wholesale_ok_str_still_rejected(client, h, monkeypatch):
+    disable(monkeypatch, "str")
     r = _create(client, h, strategy="wholesale")
     assert r.status_code == 200 and r.json()["data"]["strategy"] == "wholesale"
     assert "wholesale" in {s["name"] for s in client.get(f"{URL}/strategies", headers=h).json()["data"] if s["enabled"]}
@@ -30,7 +32,7 @@ def test_create_wholesale_ok_str_still_rejected(client, h):
 
 def test_new_wholesale_lists_only_wholesale_fields(client, h):
     res = _create(client, h, strategy="wholesale").json()["data"]["results"]
-    assert res["engine_version"] == "2026.12.9" and res["complete"] is False
+    assert res["engine_version"] == "2026.12.10" and res["complete"] is False
     assert res["missing_fields"] == ["purchase_price", "arv", "repair_estimate", "assignment_fee", "marketing_cost", "closing_costs"]
     assert res["end_buyer_max_price"] is None and res["net_wholesale_profit"] is None
 
@@ -70,7 +72,7 @@ def test_arv_round_trips_with_flip(client, h):
 def test_wholesale_snapshot_payload_carries_block(client, h):
     d = _wholesale(client, h)
     s = _save(client, h, d["id"], d["revision"]).json()["data"]["payload"]
-    assert s["strategy"] == "wholesale" and s["schema_version"] == 2 and s["engine_version"] == "2026.12.9"
+    assert s["strategy"] == "wholesale" and s["schema_version"] == 2 and s["engine_version"] == "2026.12.10"
     assert s["results"]["wholesale"]["net_wholesale_profit"] == 10500 and s["results"]["evaluation"]["status"] == "meets_criteria"
     assert s["missing_fields"] == [] and s["inputs"]["evaluation"]["wholesale"]["assignment_fee"] == 12000
     assert s["assumptions"]["criteria"] == {"investor_target_pct": 70, "min_net_profit": 10000}

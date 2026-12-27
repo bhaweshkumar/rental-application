@@ -1075,7 +1075,7 @@ export interface components {
         /** DecisionRequest */
         DecisionRequest: {
             /** Acknowledged Warnings */
-            acknowledged_warnings?: ("RENT_ZERO" | "VACANCY_ZERO" | "REPAIRS_ZERO" | "REQUIRED_EXPENSE_ZERO" | "OPTIONAL_EXPENSES_ZERO" | "FLIP_REHAB_ZERO" | "FLIP_HOLDING_COSTS_ZERO" | "FLIP_SELLING_COSTS_ZERO" | "WHOLESALE_REPAIRS_ZERO" | "WHOLESALE_COSTS_ZERO")[];
+            acknowledged_warnings?: ("RENT_ZERO" | "VACANCY_ZERO" | "REPAIRS_ZERO" | "REQUIRED_EXPENSE_ZERO" | "OPTIONAL_EXPENSES_ZERO" | "FLIP_REHAB_ZERO" | "FLIP_HOLDING_COSTS_ZERO" | "FLIP_SELLING_COSTS_ZERO" | "WHOLESALE_REPAIRS_ZERO" | "WHOLESALE_COSTS_ZERO" | "STR_REVENUE_ZERO" | "STR_COSTS_ZERO")[];
             /**
              * Decision Type
              * @enum {string}
@@ -1136,6 +1136,8 @@ export interface components {
             refinance?: components["schemas"]["RefinanceInputs"] | null;
             /** Rent Ready Repairs */
             rent_ready_repairs?: number | null;
+            str?: components["schemas"]["StrInputs"] | null;
+            str_criteria?: components["schemas"]["StrCriteriaInputs"] | null;
             value_add?: components["schemas"]["ValueAddInputs"] | null;
             wholesale?: components["schemas"]["WholesaleInputs"] | null;
             wholesale_criteria?: components["schemas"]["WholesaleCriteriaInputs"] | null;
@@ -1153,7 +1155,7 @@ export interface components {
         /** EvaluationUpdate */
         EvaluationUpdate: {
             /** Current Step */
-            current_step?: ("property" | "income" | "expenses" | "financing" | "value_add" | "flip" | "wholesale" | "analysis" | "decision") | null;
+            current_step?: ("property" | "income" | "expenses" | "financing" | "value_add" | "flip" | "wholesale" | "str" | "analysis" | "decision") | null;
             /** Expected Revision */
             expected_revision: number;
             inputs: components["schemas"]["EvaluationInputs"];
@@ -1398,6 +1400,56 @@ export interface components {
              * Format: uuid4
              */
             operation_id: string;
+        };
+        /**
+         * StrCriteriaInputs
+         * @description STR benchmarks. Explicit 0 is valid and not a default; explicit null reverts to the default.
+         */
+        StrCriteriaInputs: {
+            /** Dscr Target */
+            dscr_target?: number | null;
+            /** Monthly Cash Flow Target */
+            monthly_cash_flow_target?: number | null;
+        };
+        /**
+         * StrInputs
+         * @description Short-term rental inputs. Only sent values are stored; explicit null removes a value.
+         */
+        StrInputs: {
+            /** Adr */
+            adr?: number | null;
+            /** Adr By Month */
+            adr_by_month?: (number | null)[] | null;
+            /** Avg Stay Nights */
+            avg_stay_nights?: number | null;
+            /** Cleaning Cost Per Turn */
+            cleaning_cost_per_turn?: number | null;
+            /** Furnishing Cost */
+            furnishing_cost?: number | null;
+            /** Management Pct */
+            management_pct?: number | null;
+            /** Monthly Hoa */
+            monthly_hoa?: number | null;
+            /** Monthly Insurance */
+            monthly_insurance?: number | null;
+            /** Monthly Other Fixed */
+            monthly_other_fixed?: number | null;
+            /** Monthly Property Taxes */
+            monthly_property_taxes?: number | null;
+            /** Monthly Software */
+            monthly_software?: number | null;
+            /** Monthly Supplies */
+            monthly_supplies?: number | null;
+            /** Monthly Utilities */
+            monthly_utilities?: number | null;
+            /** Occupancy By Month */
+            occupancy_by_month?: (number | null)[] | null;
+            /** Occupancy Pct */
+            occupancy_pct?: number | null;
+            /** Platform Fee Pct */
+            platform_fee_pct?: number | null;
+            /** Str Tax Pct */
+            str_tax_pct?: number | null;
         };
         /** Token */
         Token: {
