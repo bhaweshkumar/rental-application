@@ -8,6 +8,11 @@ about a property using transparent assumptions, financial estimates, and risks.
 The product supports decisions; it does not guarantee returns or replace legal,
 tax, or investment advice.
 
+**Amendment A1 (2026-12-26):** the same decision loop also covers short-term
+rental, Flip, and Wholesale analysis, in addition to long-term rentals. Existing
+capabilities are unchanged. See `docs/specs/product-north-star-spec.md`
+section 2.1.
+
 ## Primary user and outcome
 
 Individual investors evaluating rental properties are the primary users. The
@@ -28,8 +33,10 @@ Count an investor once per month when they record at least one of:
 - **Pass**
 - **Investigate further**
 
-For pursue and pass, an assessment must include purchase price, rent, expenses,
-and financing details or a cash-purchase choice. For investigate further,
+For pursue and pass, a rental assessment must include purchase price, rent,
+expenses, and financing details or a cash-purchase choice. Flip and Wholesale
+assessments have their own required inputs, defined in each strategy's spec.
+For investigate further,
 missing inputs are allowed, but the assessment must make those gaps visible.
 Track decision types separately so incomplete assessments do not obscure the
 overall result.

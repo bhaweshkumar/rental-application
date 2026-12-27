@@ -4,6 +4,10 @@
 
 **Scope:** Detailed first-release requirements and phased product roadmap
 
+**Amendment A1 (2026-12-26, owner request):** widens product scope to Flip,
+Wholesale, and short-term rental analysis. See section 2.1. Phases 1-5 and
+FR-01 to FR-06 are unchanged.
+
 ## 1. Purpose
 
 Help individual rental investors, especially beginners, make informed decisions
@@ -29,6 +33,57 @@ Existing capabilities remain available unless a later implementation explicitly
 changes them. Later phases add comparison, deeper guidance, advanced analysis,
 portfolio management, and hosted delivery. Detailed requirements for those
 phases are not yet approved.
+
+### 2.1 Amendment A1: strategy expansion (2026-12-26)
+
+The owner widened the product from long-term rental decisions to investment
+strategies beyond buy-and-hold. This amendment sets scope and principles only.
+It adds no behavior; each strategy needs its own scoped spec and plan before
+any code.
+
+**In scope, as additions to existing capabilities:**
+
+- **Short-term rental (STR):** nightly-rate and occupancy based underwriting of
+  a property held as a rental.
+- **Flip:** buy, renovate, and sell analysis (all-in cost, sale price, profit,
+  return on investment, holding period).
+- **Wholesale:** contract-assignment analysis (maximum allowable offer,
+  assignment fee, end-buyer spread).
+- **Multifamily unit mix:** per-unit rent and vacancy detail as an optional
+  extension. Property-level totals stay valid (FR-01).
+- **Analysis tools:** scenarios, sensitivity, and a Quick mode that apply to
+  every supported strategy.
+
+**Principles:**
+
+1. **Additive.** Long-term rental assessments, formulas, defaults, results, and
+   routes keep working. Flip, Wholesale, and STR do not change existing
+   calculations. Routes and sub-navigation may be added or reorganized.
+2. **Strategy-specific completeness.** FR-05 completeness is defined per
+   strategy. Each strategy spec names the inputs that make a pursue/pass
+   assessment complete; investigate-further stays available with gaps shown.
+   Rent and financing requirements in FR-01 and FR-03 apply to rental
+   strategies (long-term and STR), not to Flip or Wholesale.
+3. **Same decision loop.** Pursue, Pass, and Investigate further, immutable
+   snapshots, and outdated marking apply to every strategy. A snapshot records
+   its strategy.
+4. **Unknown is not zero.** The distinction in FR-01 to FR-04 applies to every
+   new input and result.
+5. **Assumptions are visible.** Defaults for the new strategies (for example
+   closing costs, occupancy, seller or end-buyer margins, the 70% rule) are
+   labeled editable assumptions with requirement IDs, never silent defaults or
+   market facts.
+6. **Decision support only.** Flip and Wholesale outputs are estimates, not
+   profit guarantees or legal advice. Wholesale rules vary by state; the
+   product does not state that any contract assignment is legal.
+7. **Local-first.** Hosting, marketplace, and payments stay out of scope
+   (separate deployment gate, section 8 Phase 5).
+
+**Open items for the strategy specs:** the exact complete-assessment input sets
+for Flip, Wholesale, and STR; STR market data and seasonality treatment;
+wholesale legal disclosure wording; how each strategy's verdict maps onto
+`pass`, `investigate`, and `fail`; and whether comps and ARV rules are shared
+across Flip and Wholesale.
 
 ## 3. Current starting point
 
@@ -150,7 +205,8 @@ numeric results.
   distinct from any computed assessment.
 - Pursue/pass require a positive purchase price, explicitly entered rent and
   expenses, and a valid cash or financed purchase choice. Investigate further
-  may be recorded with missing inputs, which must be shown.
+  may be recorded with missing inputs, which must be shown. (For Flip,
+  Wholesale, and STR the required set is defined per strategy; see section 2.1.)
 - Warn before recording decisions based on explicit zero rent or expenses.
 - Save each decision with its timestamp, decision type, assessment inputs,
   assumptions, criteria, calculation results, and missing-input list as a
@@ -194,6 +250,8 @@ decision**, with the tiered completeness rules in FR-05. Count an investor once
 per month and report pursue, pass, and investigate-further decisions separately.
 An investigate-further decision with visible gaps qualifies under the approved
 definition; it must not be reported as a complete pursue/pass assessment.
+The metric is unchanged by Amendment A1: a decision on any supported strategy
+counts. Report the strategy as an additional breakdown next to decision type.
 
 For the local single-user release, record only the local information necessary
 to derive this measure and the decision-type breakdown. A local profile can
@@ -229,6 +287,7 @@ specified for the first release.
 | 3. Advanced analysis and cash planning | Investors can explore long-term and operational scenarios. | Complete projections and DCF (Feature 5), refinance and tax modeling (Feature 6), and Profit First allocation (Feature 7). Exit when reviewed formulas, edge cases, and assumptions are tested. |
 | 4. Portfolio and lead management | Investors can manage prospective deals and existing holdings. | Expand the manual lead pipeline foundation for Feature 8 and define actual-versus-estimated portfolio workflows. Exit when saved records and status transitions survive restart. |
 | 5. Optional integrations and hosting | Investors can opt into external data and lead automation; hosted accounts become possible. | Complete webhook automation (Feature 8) and external data sourcing (Feature 9). Support local-first integrations where practical; define hosting, consent, ownership, migration, and security as separate deployment gates. |
+| 6. Strategy expansion (Amendment A1) | Investors can analyze STR, Flip, and Wholesale deals, plus scenarios, sensitivity, Quick mode, and multifamily unit mix, in the same decision loop. | Added 2026-12-26. Detailed requirements are not yet approved; each strategy needs a scoped spec and plan. Start only after the Phase 1-5 acceptance e2e run passes. Hosting stays a separate gate. |
 
 The map below assigns each existing feature to a completion phase. The original
 specifications are historical inputs, not evidence that functionality works or
@@ -300,3 +359,6 @@ dependencies, provider availability, and estimates require separate plans.
 4. Define how local metric records are derived from retained decision snapshots.
 5. Define persistence schemas, API contracts, migration strategy, and snapshot
    versioning against the existing domain model.
+6. (A1) For each new strategy, define the complete-assessment input set, its
+   default assumptions as requirement IDs, its verdict mapping, and how a
+   snapshot records the strategy.
