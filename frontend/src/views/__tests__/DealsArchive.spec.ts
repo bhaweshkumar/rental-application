@@ -5,7 +5,7 @@ import PrimeVue from 'primevue/config'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { ApiError, type EvaluationSummary } from '@/api/client'
-import PropertiesView from '../PropertiesView.vue'
+import DealsView from '../DealsView.vue'
 
 vi.mock('@/api/client', async (orig) => ({
   ...(await orig<typeof import('@/api/client')>()),
@@ -23,9 +23,9 @@ const list = (...items: EvaluationSummary[]) => ({ items, counts: { total: items
 async function render() {
   setActivePinia(createPinia())
   const Stub = { template: '<p>x</p>' }
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Stub }, { path: '/evaluate/new', component: Stub }, { path: '/evaluations/:id/:step', component: Stub }] })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Stub }, { path: '/app/deals/new', component: Stub }, { path: '/app/deals/:id/:step', component: Stub }] })
   await router.push('/')
-  const w = mount(PropertiesView, { global: { plugins: [router, PrimeVue] } })
+  const w = mount(DealsView, { global: { plugins: [router, PrimeVue] } })
   await flushPromises()
   return w
 }
@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.mocked(unarchiveEvaluation).mockReset()
 })
 
-describe('PropertiesView archive', () => {
+describe('DealsView archive', () => {
   it('defaults to the active list and archive calls the route, reloads, and announces', async () => {
     vi.mocked(listEvaluations).mockResolvedValueOnce(list(item('a'), item('b'))).mockResolvedValueOnce(list(item('b')))
     vi.mocked(archiveEvaluation).mockResolvedValue({} as never)
@@ -56,7 +56,7 @@ describe('PropertiesView archive', () => {
     await flushPromises()
     expect(listEvaluations).toHaveBeenLastCalledWith(true)
     expect(w.text()).toContain('Archived')
-    expect(w.findAll('a').map((a) => a.attributes('href'))).toEqual(['/compare', '/evaluations/z/history'])
+    expect(w.findAll('a').map((a) => a.attributes('href'))).toEqual(['/app/deals/compare', '/app/deals/import', '/app/deals/z/history'])
     expect(w.text()).not.toContain('Resume')
     await w.get('[data-testid="unarchive-z"]').trigger('click')
     await flushPromises()
