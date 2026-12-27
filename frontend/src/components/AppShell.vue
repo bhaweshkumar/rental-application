@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
+import UndoToast from '@/components/UndoToast.vue'
 import { isStep, STEP_LABELS } from '@/steps'
 import { useLeadNotificationsStore } from '@/stores/leadNotifications'
 
@@ -100,6 +101,7 @@ const crumbs = computed(() => {
         <slot />
       </main>
     </div>
+    <UndoToast />
   </div>
 </template>
 

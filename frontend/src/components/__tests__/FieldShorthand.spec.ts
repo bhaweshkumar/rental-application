@@ -36,11 +36,11 @@ describe('shorthand entry in fields (REQ-603)', () => {
   it('currency field: 1k1 keeps the validation error', async () => {
     const { w, store } = await typed(IncomeStep, 'f-income-monthly_rent', '1k1')
     expect(w.get('.field-error').text()).toContain('Enter a number')
-    expect(store.draft.income?.monthly_rent ?? null).toBeNull()
+    expect((store.draft.income as { monthly_rent?: number } | undefined)?.monthly_rent ?? null).toBeNull()
   })
   it('percent field rejects 5k', async () => {
     const { w, input } = await typed(FinancingStep, 'f-financing-interest_rate_pct', '5k')
     expect(input.value).toBe('5k')
-    expect(w.get('.field-error').exists()).toBe(true)
+    expect(w.find('.field-error').exists()).toBe(true)
   })
 })
