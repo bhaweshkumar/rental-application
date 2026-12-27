@@ -24,6 +24,8 @@
   2026-12-24 (subproject 5c, REQ-501 to REQ-507); implemented, pending acceptance.
 - [Phase 6 UX foundations](phase-6-ux-foundations-spec.md): approved 2026-12-26
   (REQ-601 to REQ-609); implemented and merged 2026-12-26, pending acceptance (Phase 6 e2e specs not yet run).
+- [Phase 6 Strategy foundation](phase-6-strategy-foundation-spec.md): approved
+  2026-12-26 (REQ-701 to REQ-707); spec 1 of 4 for Flip, Wholesale and STR; not built.
 - [Phase 5 Lead notifications](phase-5-lead-notifications-spec.md): proposed
   2026-12-25 (subproject 5e, REQ-541 to REQ-548); implemented, pending acceptance.
 - [Phase 5 Webhook lead intake](phase-5-webhook-lead-intake-spec.md): proposed
