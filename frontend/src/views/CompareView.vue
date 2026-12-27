@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
+import { useRoute } from 'vue-router'
 
 import {
   ApiError,
@@ -14,6 +15,7 @@ import {
 } from '@/api/client'
 import { formatCurrency, formatPercent, formatRatio } from '@/format'
 
+const NOT_LTR = 'Compare supports long-term rentals only.'
 const MIN = 2
 const MAX = 6
 const LABELS: Record<CompareMetric, string> = {
@@ -31,7 +33,10 @@ const FORMATTERS: Record<CompareMetric, (n: number) => string | null> = {
   dscr: formatRatio,
 }
 
+const route = useRoute() as ReturnType<typeof useRoute> | undefined // absent only in isolated component tests
 const items = ref<EvaluationSummary[]>([])
+const notice = ref('')
+const comparable = (i: EvaluationSummary) => (i.strategy ?? 'ltr') === 'ltr'
 const loading = ref(true)
 const loadError = ref<string | null>(null)
 const selected = ref<string[]>([])
@@ -51,11 +56,21 @@ async function load() {
     // Two read-only GETs: archived evaluations are comparable too.
     const [active, archived] = await Promise.all([listEvaluations(false), listEvaluations(true)])
     items.value = [...active.items, ...archived.items.map((i) => ({ ...i, archived: true }))]
+    preselect()
   } catch (e) {
     loadError.value = e instanceof ApiError ? e.message : 'Something went wrong.'
   } finally {
     loading.value = false
   }
+}
+// A /app/deals/compare?ids= link preselects its comparable evaluations; others get the stated reason, never an error.
+function preselect() {
+  const q = route?.query.ids
+  const ids = (Array.isArray(q) ? q : q ? [q] : []).filter((x): x is string => typeof x === 'string')
+  if (!ids.length || selected.value.length) return
+  const byId = new Map(items.value.map((i) => [i.id, i]))
+  selected.value = [...new Set(ids)].filter((id) => byId.has(id) && comparable(byId.get(id)!)).slice(0, MAX)
+  if (ids.some((id) => byId.has(id) && !comparable(byId.get(id)!))) notice.value = NOT_LTR
 }
 onMounted(load)
 
@@ -96,13 +111,15 @@ async function run() {
         <ul>
           <li v-for="item in items" :key="item.id">
             <label>
-              <input v-model="selected" type="checkbox" :value="item.id" :disabled="atMax && !selected.includes(item.id)" />
+              <input v-model="selected" type="checkbox" :value="item.id" :disabled="!comparable(item) || (atMax && !selected.includes(item.id))" :aria-describedby="comparable(item) ? undefined : `why-${item.id}`" />
               {{ item.name }}<template v-if="item.address"> - {{ item.address }}</template>
               <strong v-if="item.archived"> (Archived)</strong>
             </label>
+            <small v-if="!comparable(item)" :id="`why-${item.id}`" data-testid="not-ltr"> {{ NOT_LTR }}</small>
           </li>
         </ul>
       </fieldset>
+      <p v-if="notice" role="status" data-testid="compare-notice">{{ notice }}</p>
       <p role="status" data-testid="selection-count">{{ count }}</p>
       <p>
         <label for="metric">Rank by </label>
@@ -118,7 +135,7 @@ async function run() {
       <template v-if="result">
         <p data-testid="direction">{{ result.direction === 'ascending' ? 'Lower is better' : 'Higher is better' }} for {{ LABELS[result.metric] }}.</p>
         <p v-if="result.excluded.length" data-testid="excluded">
-          Could not be compared: <span v-for="(e, i) in result.excluded" :key="e.id">{{ i ? ', ' : '' }}{{ e.id }} (Not found)</span>.
+          Could not be compared: <span v-for="(e, i) in result.excluded" :key="e.id">{{ i ? ', ' : '' }}{{ e.id }} ({{ e.reason === 'unsupported_strategy' ? NOT_LTR : 'Not found' }})</span>.
         </p>
         <table>
           <caption>Evaluations ranked by {{ LABELS[result.metric] }}</caption>

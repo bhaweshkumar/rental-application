@@ -224,6 +224,9 @@ def compare_evaluations(
             excluded.append({"id": eid, "reason": "not_found"})
     rows = []
     for deal, meta in loaded:
+        if deal.strategy != "ltr":  # Compare ranks LTR metrics only (REQ-912); never a server error
+            excluded.append({"id": deal.id, "reason": "unsupported_strategy"})
+            continue
         try:
             results = svc.compute_results(deal_from_record(deal.deal_data), deal.strategy)
             complete, metrics = results["complete"], _compare_metrics(results)

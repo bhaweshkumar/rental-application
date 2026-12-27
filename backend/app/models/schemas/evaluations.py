@@ -309,7 +309,7 @@ class CompareRow(BaseModel):
 
 class CompareExcluded(BaseModel):
     id: str
-    reason: Literal["not_found"]
+    reason: Literal["not_found", "unsupported_strategy"]
 
 
 class CompareResponse(BaseModel):

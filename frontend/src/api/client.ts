@@ -17,6 +17,7 @@ export interface EvaluationSummary {
   updated_at: string | null
   revision: number
   archived?: boolean
+  strategy?: string // ltr | flip | ...; a missing value reads as ltr
   status?: PipelineStatus // always sent by the server; a missing value reads as analysis
   lead_received_at?: string | null // set for webhook leads; never carries contact data
   lead_unread?: boolean // active lead not yet seen (Phase 5e)

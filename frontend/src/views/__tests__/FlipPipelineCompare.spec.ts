@@ -1,0 +1,115 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import PrimeVue from 'primevue/config'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import type { AnalysisDetail, EvaluationSummary } from '@/api/client'
+import CompareView from '../CompareView.vue'
+import DealsView from '../DealsView.vue'
+import SnapshotView from '../SnapshotView.vue'
+
+vi.mock('@/api/client', async (orig) => ({
+  ...(await orig<typeof import('@/api/client')>()),
+  listEvaluations: vi.fn<typeof import('@/api/client').listEvaluations>(),
+  compareEvaluations: vi.fn<typeof import('@/api/client').compareEvaluations>(),
+  getAnalysis: vi.fn<typeof import('@/api/client').getAnalysis>(),
+}))
+import { compareEvaluations, getAnalysis, listEvaluations } from '@/api/client'
+
+const item = (id: string, strategy?: string): EvaluationSummary => ({
+  id, name: `N-${id}`, address: null, current_step: 'property', complete: true, updated_at: null, revision: 1, strategy, status: 'analysis',
+})
+const list = (...items: EvaluationSummary[]) => ({ items, counts: { total: items.length, incomplete: 0 } })
+const Stub = { template: '<p>x</p>' }
+
+async function mountWith(component: object, path: string, route = '/x') {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: route, component }, { path: '/app/deals/:id/:step', component: Stub }, { path: '/app/deals/new', component: Stub }, { path: '/app/deals/compare', component: Stub }, { path: '/app/deals/import', component: Stub }],
+  })
+  await router.push(path)
+  const w = mount(component, { global: { plugins: [router, PrimeVue] } })
+  await flushPromises()
+  return w
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  vi.mocked(listEvaluations).mockReset()
+  vi.mocked(compareEvaluations).mockReset()
+  vi.mocked(getAnalysis).mockReset()
+})
+
+describe('Deals pipeline strategy label (REQ-912)', () => {
+  it('shows each row strategy, reading a missing one as Long-term rental', async () => {
+    vi.mocked(listEvaluations).mockResolvedValue(list(item('a', 'flip'), item('b', 'ltr'), item('c')) as never)
+    const w = await mountWith(DealsView, '/x')
+    expect(w.findAll('[data-testid=strategy-label]').map((e) => e.text())).toEqual(['Flip', 'Long-term rental', 'Long-term rental'])
+  })
+})
+
+describe('Compare excludes Flip rows (REQ-912)', () => {
+  beforeEach(() => {
+    vi.mocked(listEvaluations).mockImplementation(async (archived) =>
+      list(...(archived ? [] : [item('a', 'ltr'), item('b', 'ltr'), item('f', 'flip')])) as never)
+  })
+
+  it('disables a Flip row with the stated reason and keeps LTR rows selectable', async () => {
+    const w = await mountWith(CompareView, '/x')
+    const boxes = w.findAll('input[type=checkbox]')
+    expect(boxes.map((b) => b.attributes('disabled') !== undefined)).toEqual([false, false, true])
+    expect(w.get('[data-testid=not-ltr]').text()).toBe('Compare supports long-term rentals only.')
+    expect(boxes[2]!.attributes('aria-describedby')).toBe('why-f')
+  })
+
+  it('a direct ?ids= link with a Flip id preselects the LTR ids and shows the message', async () => {
+    const w = await mountWith(CompareView, '/x?ids=a&ids=f&ids=b')
+    expect(w.get('[data-testid=compare-notice]').text()).toBe('Compare supports long-term rentals only.')
+    expect(w.get('[data-testid=selection-count]').text()).toContain('2 of 6 selected')
+    expect(w.findAll('input[type=checkbox]').map((b) => (b.element as HTMLInputElement).checked)).toEqual([true, true, false])
+  })
+
+  it('a server exclusion for an unsupported strategy reads as the same reason', async () => {
+    vi.mocked(compareEvaluations).mockResolvedValue({
+      metric: 'all_in_cost', direction: 'ascending', rows: [], excluded: [{ id: 'f', reason: 'unsupported_strategy' }],
+    })
+    const w = await mountWith(CompareView, '/x')
+    await w.findAll('input[type=checkbox]').slice(0, 2).reduce(async (p, b) => (await p, void (await b.setValue(true))), Promise.resolve())
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.get('[data-testid=excluded]').text()).toContain('Compare supports long-term rentals only.')
+  })
+})
+
+describe('Snapshot view for a Flip record (REQ-910)', () => {
+  it('renders the Flip figures stored in the payload', async () => {
+    const analysis: AnalysisDetail = {
+      id: 's1', origin: 'save', revision: 1, created_at: '2026-12-27T10:00:00Z', outdated: true,
+      payload: {
+        strategy: 'flip', warnings: [],
+        results: {
+          evaluation: { status: 'near', reasons: [], missing_fields: [] },
+          flip: {
+            net_profit: 26300, roi_pct: 22.42, annualized_roi_pct: 44.84, max_allowable_offer: 181500, total_cash_needed: 117300, hold_months: 6,
+            costs: { purchase: 200000, closing: 6000, rehab_base: 45000, contingency: 4500, rehab_total: 49500, holding: 9000, points: 3200, interest: 9600, financing_total: 12800, selling: 26400, all_in: null },
+          },
+        },
+      },
+    }
+    vi.mocked(getAnalysis).mockResolvedValue(analysis)
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/app/deals/:id/history/:kind/:recordId', component: SnapshotView }] })
+    await router.push('/app/deals/e1/history/analysis/s1')
+    const w = mount(SnapshotView, { global: { plugins: [router], stubs: { EvaluationTabs: { template: '<nav />' } } } })
+    await flushPromises()
+    const figures = w.get('[data-testid=flip-figures]').text()
+    expect(figures).toContain('Net profit: $26,300.00')
+    expect(figures).toContain('ROI: 22.42%')
+    expect(figures).toContain('Annualized ROI (simple): 44.84%')
+    expect(figures).toContain('Max allowable offer: $181,500.00')
+    expect(figures).toContain('Hold: 6 months')
+    expect(w.get('[data-testid=flip-snapshot-costs]').text()).toContain('All-in cost: Unknown')
+    expect(w.text()).toContain('Near criteria')
+    expect(w.text()).toContain('Outdated')
+  })
+})

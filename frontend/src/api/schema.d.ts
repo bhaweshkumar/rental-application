@@ -936,9 +936,9 @@ export interface components {
             id: string;
             /**
              * Reason
-             * @constant
+             * @enum {string}
              */
-            reason: "not_found";
+            reason: "not_found" | "unsupported_strategy";
         };
         /** CompareResponse */
         CompareResponse: {

@@ -126,5 +126,6 @@ def test_compare_with_flip_id_is_not_a_server_error(client, h):
     f = _flip(client, h)
     r = client.get(f"{URL}/compare?ids={eid}&ids={f['id']}&metric=cap_rate", headers=h)
     assert r.status_code == 200
-    rows = {x["id"]: x for x in r.json()["data"]["rows"]}
-    assert rows[f["id"]]["status"] == "unknown"
+    data = r.json()["data"]
+    assert data["excluded"] == [{"id": f["id"], "reason": "unsupported_strategy"}]
+    assert [x["id"] for x in data["rows"]] == [eid]
