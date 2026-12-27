@@ -30,6 +30,7 @@ export interface EvaluationDetail {
   name: string
   current_step: string
   revision: number
+  strategy?: string // ltr | flip | wholesale | str; a missing value reads as ltr
   status?: PipelineStatus
   archived?: boolean // set by the detail route (_detail); not in the OpenAPI schema
   inputs: Record<string, unknown>
@@ -194,6 +195,8 @@ export const setProviderConsent = (allowed: boolean) => request<ProviderState>('
 export const testProvider = () => request<{ ok: boolean; code: string | null }>('POST', `${RC}/test`)
 export const lookupProvider = (address: string) => request<LookupResult>('POST', `${RC}/lookup`, { address })
 export const createEvaluation = (body: EvaluationCreate) => request<EvaluationDetail>('POST', '/evaluations', body)
+export interface StrategyInfo { name: string; label: string; enabled: boolean }
+export const listStrategies = () => request<StrategyInfo[]>('GET', '/evaluations/strategies')
 export const getEvaluation = (id: string) => request<EvaluationDetail>('GET', `/evaluations/${encodeURIComponent(id)}`)
 export const updateEvaluation = (id: string, body: EvaluationUpdate) =>
   request<EvaluationDetail>('PUT', `/evaluations/${encodeURIComponent(id)}`, body)

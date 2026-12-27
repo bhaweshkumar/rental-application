@@ -132,10 +132,11 @@ def create_evaluation(
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
-    _require_enabled(request.strategy)
+    strategy = request.strategy or "ltr"
+    _require_enabled(strategy)
     owner_id = _deal_owner_id(db, current_user)
     profile = svc.build_new_profile(request.name, request.address)
-    return _envelope(_detail(_create_deal(db, owner_id, profile, request.strategy)))
+    return _envelope(_detail(_create_deal(db, owner_id, profile, strategy)))
 
 
 @router.get("")

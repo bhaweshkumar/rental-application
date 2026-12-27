@@ -31,7 +31,7 @@ StrategyName = Literal["ltr", "flip", "wholesale", "str"]
 class EvaluationCreate(_Strict):
     name: str = Field(min_length=1, max_length=120)
     address: str = Field(min_length=1, max_length=300)
-    strategy: StrategyName = "ltr"
+    strategy: Optional[StrategyName] = None  # None reads as ltr; optional keeps the generated client type optional
 
 
 class EvaluationStatusUpdate(_Strict):

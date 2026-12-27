@@ -39,6 +39,7 @@ const dropStaleSources = (p: Inputs): Inputs => {
 export const useEvaluationStore = defineStore('evaluation', () => {
   const id = ref<string | null>(null)
   const name = ref<string | null>(null)
+  const strategy = ref<string>('ltr')
   const currentStep = ref<Step | null>(null)
   const revision = ref(0)
   const inputs = ref<Inputs>({})
@@ -67,6 +68,7 @@ export const useEvaluationStore = defineStore('evaluation', () => {
     clearTimer()
     id.value = d.id
     name.value = d.name
+    strategy.value = d.strategy ?? 'ltr'
     currentStep.value = isStep(d.current_step) ? d.current_step : null
     revision.value = d.revision
     archived.value = d.archived === true
@@ -192,7 +194,7 @@ export const useEvaluationStore = defineStore('evaluation', () => {
   })
 
   return {
-    id, name, archived, currentStep, revision, inputs, results, draft, status, error, conflict, statusText,
+    id, name, strategy, archived, currentStep, revision, inputs, results, draft, status, error, conflict, statusText,
     load, patchInputs, setInput, setStep, flush, retry, reloadFromServer, overwrite,
   }
 })
