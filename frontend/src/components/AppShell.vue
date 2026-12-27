@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import CommandPalette from '@/components/CommandPalette.vue'
+import NavIcon from '@/components/NavIcon.vue'
 import ShortcutHelp from '@/components/ShortcutHelp.vue'
 import TopBar from '@/components/TopBar.vue'
 import UndoToast from '@/components/UndoToast.vue'
@@ -65,15 +66,17 @@ const crumbs = computed<Crumb[]>(() => {
           <RouterLink
             :to="item.path"
             class="nav-item"
-            :class="{ active: inSection(item) || isCurrent(item) }"
+            :class="{ active: inSection(item) || isCurrent(item), parent: item.children, expanded: item.children && inSection(item) }"
             :aria-current="current(item)"
             :aria-label="linkName(item)"
           >
+            <NavIcon v-if="item.icon" :name="item.icon" />
             {{ item.label }}
             <span v-if="linkName(item)" class="lead-badge" data-testid="lead-badge" aria-hidden="true">{{ badge }}</span>
             <span v-if="item.status === 'planned'" class="soon">Coming soon</span>
+            <NavIcon v-if="item.children" name="chevron" class="chevron" />
           </RouterLink>
-          <ul v-if="item.children && inSection(item)" class="sub" :aria-label="`${item.label} pages`">
+          <ul v-if="item.children && inSection(item)" class="sub sub-indent" :aria-label="`${item.label} pages`">
             <li v-for="child in item.children" :key="child.id">
               <RouterLink
                 :to="child.path"
@@ -146,11 +149,15 @@ const crumbs = computed<Crumb[]>(() => {
   padding: 0;
 }
 .nav-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--nav-row-height);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius);
   color: var(--p-surface-800);
   font-size: var(--text-sm);
+  font-weight: 500;
   text-decoration: none;
 }
 a.nav-item:hover {
@@ -161,13 +168,30 @@ a.nav-item:hover {
   color: var(--p-primary-color);
   font-weight: 600;
 }
+/* An open parent keeps its tint while its children show. */
+.nav-item.expanded {
+  background: var(--p-primary-50);
+}
 .nav-item[aria-current] {
   box-shadow: inset 0 0 0 var(--border-width) var(--p-primary-color);
+}
+.nav-item[aria-current]:focus-visible {
+  box-shadow: var(--focus-inner), inset 0 0 0 var(--border-width) var(--p-primary-color);
+}
+.chevron {
+  margin-left: auto;
+}
+.expanded .chevron {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chevron {
+    transition: transform var(--motion-slow) var(--ease);
+  }
 }
 .lead-badge {
   display: inline-block;
   min-width: 1.4rem;
-  margin-left: var(--space-2);
   padding: 0 var(--space-1);
   border-radius: var(--radius-pill);
   background: var(--p-primary-color);
@@ -177,7 +201,7 @@ a.nav-item:hover {
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .soon {
-  display: block;
+  margin-left: auto;
   font-size: var(--text-xs);
   font-weight: 400;
   color: var(--color-text-muted);
@@ -207,13 +231,19 @@ a.nav-item:hover {
 .crumbs a {
   color: var(--p-primary-color);
 }
-.sub {
+.nav ul.sub {
   list-style: none;
-  margin: var(--space-1) 0 var(--space-2) var(--space-3);
-  padding: 0;
+  margin: var(--space-1) 0 var(--space-2) var(--space-5);
+  padding: 0 0 0 var(--space-2);
+  border-left: var(--border-width) solid var(--p-surface-300);
 }
 .sub-item {
-  font-size: var(--text-sm);
+  min-height: var(--space-6);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+.sub-item.active {
+  background: transparent;
 }
 main:focus {
   outline: none;

@@ -59,4 +59,6 @@
   --content-max-width: 80rem;
   --drawer-width: 20rem;
   --row-height: 36px;
+  --nav-row-height: 40px;
+  --overlay-backdrop: rgb(15 23 42 / 50%);
 }

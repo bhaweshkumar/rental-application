@@ -60,9 +60,9 @@ Goals:
 
 ### Out of scope
 
-- Dark mode, a collapsing icon sidebar and any icon set (roadmap C7 needs its own
-  decision), a chart library, a font download or webfont (system fonts only), and any
-  rebrand.
+- Dark mode, a collapsing icon sidebar and any external icon library or icon font
+  (roadmap C7; the owner chose inline SVG on 2026-12-27, see REQ-1104), a chart library,
+  a font download or webfont (system fonts only), and any rebrand.
 - Any reference asset: fonts, images, logos, colors, class names or component code.
 - Any change to routes, API, calculations, copy or behavior.
 - New screens and the pipeline board (a later spec).
@@ -137,8 +137,27 @@ My calls in this spec (the owner can overturn any of them):
   width), consistent nav item padding and radius, `aria-current` styling by token color,
   and the "Coming soon" label as a quiet secondary tag. Below 768px the drawer behavior
   is unchanged.
-- Acceptance criteria: no existing nav, shortcut or accessibility test changes; the
-  sidebar and content align to the token grid.
+- Amendment, 2026-12-27 (owner decision, option B): navigation icons and a clear menu
+  versus submenu hierarchy.
+  - Icons are inline SVG in one `NavIcon.vue`, with no dependency, font or image file.
+    Each registry entry in `workspaceNav.ts` gets an `icon` key; the icon is
+    decorative (`aria-hidden="true"`, `focusable="false"`), uses `currentColor` and
+    scales with the type. The paths are drawn for this app, not copied from a library or
+    from the reference. Icons: Home, Deals, Portfolio, Inbox, Reports, Listings, Leasing,
+    Stays, Rent and Ledger, Maintenance, Sales, Settings, and the Market sub-entry gets
+    none.
+  - Top-level entries: icon plus label, medium weight, 40px rows. Sub-entries: no icon,
+    smaller text from the type scale, indented 24px under a 1px left rule. A parent with
+    children shows a chevron that rotates when open (motion tokens, reduced-motion
+    gated). The open parent keeps a tinted background while its children show.
+  - The accessible names, `aria-current` rules, link targets and the "Deals, N new
+    leads" label are unchanged. The chevron is decorative.
+- Acceptance criteria: no existing nav, shortcut or accessibility test changes except
+  where a selector names a restyled class; the sidebar and content align to the token
+  grid; a unit test asserts every `live` and `planned` top-level entry has an icon that
+  renders `aria-hidden` SVG with `currentColor`; a test asserts sub-entries render no
+  icon and carry the indent class; a test asserts the chevron has `aria-hidden` and the
+  parent's accessible name is unchanged.
 
 ### REQ-1105: Lists and tables
 
@@ -236,7 +255,9 @@ My calls in this spec (the owner can overturn any of them):
 - Roughly 34 components carry their own styles. Converting all of them is large; the
   plan stages it by screen and the token-use check applies only to files edited in the
   phase.
-- An icon set would add a lot of polish. It needs a separate decision (C7).
+- Hand-drawn inline SVG icons (owner decision, 2026-12-27) are simpler than a library
+  set, and each new module needs one more path. A library such as `primeicons` stays an
+  option for later through its own C7 decision.
 - Open: should the Deals list become a data table with column sorting in this phase, or
   stay as it is with only density and alignment changes? This spec assumes the second.
 

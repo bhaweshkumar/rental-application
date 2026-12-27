@@ -1,6 +1,7 @@
 // REQ-803: one registry for the workspace navigation. It is a plain list of statuses, not a
 // permission system (organizations and roles are roadmap C14).
 export type NavStatus = 'live' | 'planned' | 'hidden'
+export type NavIconName = 'home' | 'deals' | 'portfolio' | 'inbox' | 'reports' | 'listings' | 'leasing' | 'stays' | 'rent' | 'maintenance' | 'sales' | 'settings'
 export type NavSection = 'home' | 'deals' | 'settings'
 
 export interface NavEntry {
@@ -8,6 +9,8 @@ export interface NavEntry {
   label: string
   path: string
   status: NavStatus
+  /** Decorative icon for top-level entries; sub-entries have none. */
+  icon?: NavIconName
   /** Matches route.meta.section for top-level entries. */
   section?: NavSection
   /** Route names this entry is the current page for. */
@@ -18,9 +21,10 @@ export interface NavEntry {
 const DEAL_ROUTES = ['deals', 'deal-step', 'deal-history', 'deal-snapshot', 'deal-activity'] as const
 
 export const NAV: readonly NavEntry[] = [
-  { id: 'home', label: 'Home', path: '/app', status: 'live', section: 'home', routes: ['home'] },
+  { id: 'home', label: 'Home', path: '/app', status: 'live', icon: 'home', section: 'home', routes: ['home'] },
   {
     id: 'deals',
+    icon: 'deals',
     label: 'Deals',
     path: '/app/deals',
     status: 'live',
@@ -33,16 +37,16 @@ export const NAV: readonly NavEntry[] = [
       { id: 'deals-market', label: 'Market', path: '/app/market', status: 'planned', routes: ['module-deals-market'] },
     ],
   },
-  { id: 'portfolio', label: 'Portfolio', path: '/app/portfolio', status: 'planned', routes: ['module-portfolio'] },
-  { id: 'inbox', label: 'Inbox', path: '/app/inbox', status: 'planned', routes: ['module-inbox'] },
-  { id: 'reports', label: 'Reports', path: '/app/reports', status: 'planned', routes: ['module-reports'] },
-  { id: 'listings', label: 'Listings', path: '/app/listings', status: 'planned', routes: ['module-listings'] },
-  { id: 'leasing', label: 'Leasing', path: '/app/leasing', status: 'planned', routes: ['module-leasing'] },
-  { id: 'stays', label: 'Stays', path: '/app/stays', status: 'planned', routes: ['module-stays'] },
-  { id: 'rent-ledger', label: 'Rent & Ledger', path: '/app/rent', status: 'planned', routes: ['module-rent-ledger'] },
-  { id: 'maintenance', label: 'Maintenance', path: '/app/maintenance', status: 'planned', routes: ['module-maintenance'] },
-  { id: 'sales', label: 'Sales', path: '/app/sales', status: 'planned', routes: ['module-sales'] },
-  { id: 'settings', label: 'Settings', path: '/app/settings/integrations', status: 'live', section: 'settings', routes: ['settings-integrations'] },
+  { id: 'portfolio', label: 'Portfolio', path: '/app/portfolio', status: 'planned', icon: 'portfolio', routes: ['module-portfolio'] },
+  { id: 'inbox', label: 'Inbox', path: '/app/inbox', status: 'planned', icon: 'inbox', routes: ['module-inbox'] },
+  { id: 'reports', label: 'Reports', path: '/app/reports', status: 'planned', icon: 'reports', routes: ['module-reports'] },
+  { id: 'listings', label: 'Listings', path: '/app/listings', status: 'planned', icon: 'listings', routes: ['module-listings'] },
+  { id: 'leasing', label: 'Leasing', path: '/app/leasing', status: 'planned', icon: 'leasing', routes: ['module-leasing'] },
+  { id: 'stays', label: 'Stays', path: '/app/stays', status: 'planned', icon: 'stays', routes: ['module-stays'] },
+  { id: 'rent-ledger', label: 'Rent & Ledger', path: '/app/rent', status: 'planned', icon: 'rent', routes: ['module-rent-ledger'] },
+  { id: 'maintenance', label: 'Maintenance', path: '/app/maintenance', status: 'planned', icon: 'maintenance', routes: ['module-maintenance'] },
+  { id: 'sales', label: 'Sales', path: '/app/sales', status: 'planned', icon: 'sales', routes: ['module-sales'] },
+  { id: 'settings', label: 'Settings', path: '/app/settings/integrations', status: 'live', icon: 'settings', section: 'settings', routes: ['settings-integrations'] },
 ]
 
 // Later modules add entries here instead of editing the top bar.
