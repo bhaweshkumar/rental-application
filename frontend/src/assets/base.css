@@ -6,18 +6,51 @@
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: var(--p-surface-900);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: var(--leading-body);
+  color: var(--color-text);
   background: var(--p-surface-50);
-  line-height: 1.5;
 }
 
+h1,
+h2,
+h3 {
+  line-height: var(--leading-tight);
+}
 h1 {
-  font-size: 1.5rem;
-  margin: 0 0 0.5rem;
+  font-size: var(--text-xl);
+  margin: 0 0 var(--space-2);
+}
+h2 {
+  font-size: var(--text-lg);
+}
+h3 {
+  font-size: var(--text-md);
 }
 
+/* Tabular numerals keep money and percentages aligned. */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Double focus ring (D9): 2px primary outline with a white inner ring. */
 :focus-visible {
-  outline: 2px solid var(--p-primary-color);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: 1px;
+  box-shadow: var(--focus-inner);
+}
+
+/* Every transition lives here, inside the reduced-motion gate (D8). */
+@media (prefers-reduced-motion: no-preference) {
+  a,
+  button,
+  input,
+  select,
+  [role='row'] {
+    transition:
+      background-color var(--motion-base) var(--ease),
+      border-color var(--motion-base) var(--ease),
+      color var(--motion-base) var(--ease);
+  }
 }
