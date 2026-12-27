@@ -6,7 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { ApiError, type EvaluationSummary } from '@/api/client'
 import HomeView from '../HomeView.vue'
-import PropertiesView from '../PropertiesView.vue'
+import DealsView from '../DealsView.vue'
 import EvaluateNewView from '../EvaluateNewView.vue'
 
 vi.mock('@/api/client', async (orig) => ({
@@ -29,9 +29,9 @@ async function render(view: object, path = '/') {
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: Stub },
-      { path: '/evaluate/new', component: Stub },
-      { path: '/properties', component: Stub },
-      { path: '/evaluations/:id/:step', component: Stub },
+      { path: '/app/deals/new', component: Stub },
+      { path: '/app/deals', component: Stub },
+      { path: '/app/deals/:id/:step', component: Stub },
     ],
   })
   await router.push(path)
@@ -64,7 +64,7 @@ describe('HomeView', () => {
     expect(wrapper.get('[data-testid=count-incomplete]').text()).toBe('1')
     expect(wrapper.get('[data-testid=count-complete]').text()).toBe('6')
     expect(wrapper.findAll('section li')).toHaveLength(5)
-    expect(wrapper.findAll('a').find((a) => a.text() === 'Resume evaluation')!.attributes('href')).toBe('/evaluations/2/expenses')
+    expect(wrapper.findAll('a').find((a) => a.text() === 'Resume evaluation')!.attributes('href')).toBe('/app/deals/2/expenses')
   })
 
   it('no resume link when all complete', async () => {
@@ -85,11 +85,11 @@ describe('HomeView', () => {
   })
 })
 
-describe('PropertiesView', () => {
+describe('DealsView', () => {
   it('lists with resume links and duplicates via the API then refreshes', async () => {
     vi.mocked(listEvaluations).mockResolvedValue({ items: [item('1', false, 'financing')], counts: { total: 1, incomplete: 1 } })
-    const { wrapper } = await render(PropertiesView, '/properties')
-    expect(wrapper.get('a[aria-label="Resume N-1"]').attributes('href')).toBe('/evaluations/1/financing')
+    const { wrapper } = await render(DealsView, '/app/deals')
+    expect(wrapper.get('a[aria-label="Resume N-1"]').attributes('href')).toBe('/app/deals/1/financing')
     expect(wrapper.text()).toContain('Incomplete')
     vi.mocked(duplicateEvaluation).mockResolvedValue({ id: '2' } as never)
     vi.mocked(listEvaluations).mockResolvedValue({
@@ -103,7 +103,7 @@ describe('PropertiesView', () => {
 
   it('shows duplicate failure', async () => {
     vi.mocked(listEvaluations).mockResolvedValue({ items: [item('1', true)], counts: { total: 1, incomplete: 0 } })
-    const { wrapper } = await render(PropertiesView, '/properties')
+    const { wrapper } = await render(DealsView, '/app/deals')
     vi.mocked(duplicateEvaluation).mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'Evaluation not found'))
     await wrapper.get('button[aria-label="Duplicate N-1"]').trigger('click')
     await flushPromises()
@@ -113,7 +113,7 @@ describe('PropertiesView', () => {
 
 describe('EvaluateNewView', () => {
   it('blocks empty submit with linked field errors', async () => {
-    const { wrapper } = await render(EvaluateNewView, '/evaluate/new')
+    const { wrapper } = await render(EvaluateNewView, '/app/deals/new')
     await wrapper.get('form').trigger('submit')
     expect(createEvaluation).not.toHaveBeenCalled()
     expect(wrapper.get('#eval-name').attributes('aria-describedby')).toBe('eval-name-err')
@@ -123,23 +123,23 @@ describe('EvaluateNewView', () => {
 
   it('creates then routes to step 1', async () => {
     vi.mocked(createEvaluation).mockResolvedValue({ id: 'new1' } as never)
-    const { wrapper, router } = await render(EvaluateNewView, '/evaluate/new')
+    const { wrapper, router } = await render(EvaluateNewView, '/app/deals/new')
     await wrapper.get('#eval-name').setValue(' Duplex ')
     await wrapper.get('#eval-address').setValue('1 Main St')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(createEvaluation).toHaveBeenCalledWith({ name: 'Duplex', address: '1 Main St' })
-    expect(router.currentRoute.value.path).toBe('/evaluations/new1/property')
+    expect(router.currentRoute.value.path).toBe('/app/deals/new1/property')
   })
 
   it('shows server error and stays on the form', async () => {
     vi.mocked(createEvaluation).mockRejectedValue(new ApiError(0, 'NETWORK', 'Could not reach the server.'))
-    const { wrapper, router } = await render(EvaluateNewView, '/evaluate/new')
+    const { wrapper, router } = await render(EvaluateNewView, '/app/deals/new')
     await wrapper.get('#eval-name').setValue('a')
     await wrapper.get('#eval-address').setValue('b')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.get('[role=alert]').text()).toContain('Could not reach')
-    expect(router.currentRoute.value.path).toBe('/evaluate/new')
+    expect(router.currentRoute.value.path).toBe('/app/deals/new')
   })
 })

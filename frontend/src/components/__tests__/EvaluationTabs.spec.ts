@@ -11,10 +11,10 @@ const Stub = { template: '<p />' }
 const router = createRouter({
   history: createMemoryHistory(),
   routes: [
-    { path: '/evaluations/:id/history', name: 'evaluation-history', component: Stub },
-    { path: '/evaluations/:id/activity', name: 'evaluation-activity', component: Stub },
-    { path: '/evaluations/:id/flip', name: 'evaluation-flip', component: Stub },
-    { path: '/evaluations/:id/:step', name: 'evaluation', component: Stub },
+    { path: '/app/deals/:id/history', name: 'deal-history', component: Stub },
+    { path: '/app/deals/:id/activity', name: 'deal-activity', component: Stub },
+    { path: '/app/deals/:id/flip', name: 'evaluation-flip', component: Stub },
+    { path: '/app/deals/:id/:step', name: 'deal-step', component: Stub },
   ],
 })
 const render = (current: string) => mount(EvaluationTabs, { props: { current, id: 'e1' }, global: { plugins: [router] } })
@@ -26,9 +26,9 @@ afterEach(() => {
 describe('EvaluationTabs registry (REQ-608)', () => {
   it('keeps the three tabs, order, labels, URLs and aria-current', () => {
     expect(links(render('history'))).toEqual([
-      ['Steps', '/evaluations/e1/property', undefined],
-      ['History', '/evaluations/e1/history', 'page'],
-      ['Activity', '/evaluations/e1/activity', undefined],
+      ['Steps', '/app/deals/e1/property', undefined],
+      ['History', '/app/deals/e1/history', 'page'],
+      ['Activity', '/app/deals/e1/activity', undefined],
     ])
     expect(links(render('steps'))[0]![2]).toBe('page')
     expect(links(render('activity'))[2]![2]).toBe('page')
@@ -36,7 +36,7 @@ describe('EvaluationTabs registry (REQ-608)', () => {
 
   it('renders a registered fourth tab with its link and aria-current', () => {
     registerEvaluationTab({ key: 'flip', label: 'Flip', routeName: 'evaluation-flip' })
-    expect(links(render('flip'))[3]).toEqual(['Flip', '/evaluations/e1/flip', 'page'])
+    expect(links(render('flip'))[3]).toEqual(['Flip', '/app/deals/e1/flip', 'page'])
     expect(links(render('steps'))[3]![2]).toBeUndefined()
   })
 

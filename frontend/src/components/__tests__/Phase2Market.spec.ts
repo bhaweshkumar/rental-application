@@ -10,7 +10,7 @@ import AnalysisStep from '../steps/AnalysisStep.vue'
 import PropertyStep from '../steps/PropertyStep.vue'
 import ValueAddStep from '../steps/ValueAddStep.vue'
 
-const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/e/:id/:step', name: 'evaluation', component: { template: '<i/>' } }, { path: '/s', name: 'analysis-snapshot', component: { template: '<i/>' } }] })
+const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/e/:id/:step', name: 'deal-step', component: { template: '<i/>' } }, { path: '/s', name: 'deal-snapshot', component: { template: '<i/>' } }] })
 async function mountIt(C: object, inputs: Record<string, unknown>, results: Record<string, unknown>) {
   const store = useEvaluationStore()
   store.load({ id: 'e1', name: 'Oak', current_step: 'value_add', revision: 1, inputs, results } as EvaluationDetail)

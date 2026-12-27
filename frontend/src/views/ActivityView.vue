@@ -37,9 +37,9 @@ async function load(offset = 0) {
 // Status changes have no record page; the other events link to their snapshot or decision.
 const linkFor = (e: ActivityItem) =>
   e.source_record_id && e.event_type === 'analysis_saved'
-    ? { name: 'analysis-snapshot', params: { id, kind: 'analysis', recordId: e.source_record_id } }
+    ? { name: 'deal-snapshot', params: { id, kind: 'analysis', recordId: e.source_record_id } }
     : e.source_record_id && e.event_type === 'decision_recorded'
-      ? { name: 'analysis-snapshot', params: { id, kind: 'decision', recordId: e.source_record_id } }
+      ? { name: 'deal-snapshot', params: { id, kind: 'decision', recordId: e.source_record_id } }
       : null
 
 onMounted(() => load())

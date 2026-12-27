@@ -68,7 +68,7 @@ const missingFor = (d: Def) =>
   d.needs.flatMap((s) =>
     (missingByStep.value[s] ?? []).map((f) => ({
       label: `${humanize(f)} (${STEP_LABELS[s]})`,
-      to: { name: 'evaluation', params: { id: String(store.id), step: s } },
+      to: { name: 'deal-step', params: { id: String(store.id), step: s } },
     })),
   )
 
@@ -123,7 +123,7 @@ onMounted(() => {
         Save analysis
       </button>
       <p role="status" aria-live="polite" data-testid="save-analysis-status">{{ analysis.message }}</p>
-      <p v-if="analysis.snapshotId"><router-link :to="{ name: 'analysis-snapshot', params: { id: String(store.id), kind: 'analysis', recordId: analysis.snapshotId } }">View saved analysis</router-link></p>
+      <p v-if="analysis.snapshotId"><router-link :to="{ name: 'deal-snapshot', params: { id: String(store.id), kind: 'analysis', recordId: analysis.snapshotId } }">View saved analysis</router-link></p>
     </section>
 
     <section aria-labelledby="key-h">

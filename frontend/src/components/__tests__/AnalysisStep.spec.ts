@@ -54,9 +54,9 @@ const detail = (results: Record<string, unknown>): EvaluationDetail => ({
 async function mountWith(results: Record<string, unknown>, prep?: (s: ReturnType<typeof useEvaluationStore>) => void) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/evaluations/:id/history', name: 'evaluation-history', component: { template: '<div />' } }, { path: '/evaluations/:id/history/:kind/:recordId', name: 'analysis-snapshot', component: { template: '<div />' } }, { path: '/evaluations/:id/:step', name: 'evaluation', component: { template: '<i />' } }],
+    routes: [{ path: '/app/deals/:id/history', name: 'deal-history', component: { template: '<div />' } }, { path: '/app/deals/:id/history/:kind/:recordId', name: 'deal-snapshot', component: { template: '<div />' } }, { path: '/app/deals/:id/:step', name: 'deal-step', component: { template: '<i />' } }],
   })
-  await router.push('/evaluations/e1/analysis')
+  await router.push('/app/deals/e1/analysis')
   const store = useEvaluationStore()
   store.load(detail(results))
   prep?.(store)
@@ -98,7 +98,7 @@ describe('AnalysisStep', () => {
     const card = w.get('[data-testid="metric-total_cash_required"]')
     expect(card.text()).toContain('Purchase price (Property)')
     const link = card.findAll('a').find((a) => a.text().startsWith('Purchase price'))!
-    expect(link.attributes('href')).toBe('/evaluations/e1/property')
+    expect(link.attributes('href')).toBe('/app/deals/e1/property')
   })
 
   it('DSCR with no debt service says No debt', async () => {

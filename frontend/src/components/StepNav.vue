@@ -19,7 +19,7 @@ const next = computed(() => STEPS[index.value + 1])
 async function go(step: Step) {
   await store.setStep(step)
   if (store.status === 'failed' || store.status === 'conflict') return
-  await router.push({ name: 'evaluation', params: { id: route.params.id, step } })
+  await router.push({ name: 'deal-step', params: { id: route.params.id, step } })
 }
 </script>
 

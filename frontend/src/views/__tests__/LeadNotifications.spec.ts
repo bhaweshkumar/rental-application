@@ -5,7 +5,7 @@ import PrimeVue from 'primevue/config'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { ApiError, type EvaluationDetail, type EvaluationSummary } from '@/api/client'
-import PropertiesView from '../PropertiesView.vue'
+import DealsView from '../DealsView.vue'
 import StepView from '../EvaluationStepView.vue'
 
 vi.mock('@/api/client', async (orig) => ({
@@ -31,9 +31,9 @@ const list = (...items: EvaluationSummary[]) => ({
 async function renderList() {
   setActivePinia(createPinia())
   const Stub = { template: '<p>x</p>' }
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Stub }, { path: '/compare', component: Stub }, { path: '/evaluate/new', component: Stub }, { path: '/evaluations/:id/:step', component: Stub }] })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Stub }, { path: '/app/deals/compare', component: Stub }, { path: '/app/deals/new', component: Stub }, { path: '/app/deals/:id/:step', component: Stub }] })
   await router.push('/')
-  const w = mount(PropertiesView, { attachTo: document.body, global: { plugins: [router, PrimeVue] } })
+  const w = mount(DealsView, { attachTo: document.body, global: { plugins: [router, PrimeVue] } })
   await flushPromises()
   return w
 }
@@ -43,7 +43,7 @@ beforeEach(() => {
   vi.mocked(getLeadNotifications).mockResolvedValue({ unread: 0 })
 })
 
-describe('PropertiesView lead notifications', () => {
+describe('DealsView lead notifications', () => {
   it('marks unread rows with New beside the Lead tag', async () => {
     vi.mocked(listEvaluations).mockResolvedValue(list(row('a', 'new'), row('b', 'seen'), row('c', 'none')))
     const w = await renderList()
@@ -103,7 +103,7 @@ describe('PropertiesView lead notifications', () => {
   })
 })
 
-describe('PropertiesView lead notifications, partial failure and empty state', () => {
+describe('DealsView lead notifications, partial failure and empty state', () => {
   it('reports failures honestly and keeps unread rows unread', async () => {
     vi.mocked(listEvaluations).mockResolvedValue(list(row('a', 'new'), row('c', 'new')))
     vi.mocked(markAllLeadsSeen).mockResolvedValue({ marked: 1, failed: 1 })
@@ -141,12 +141,12 @@ describe('Evaluation open clears the lead', () => {
     setActivePinia(createPinia())
     const Stub = { template: '<div />' }
     const router = createRouter({ history: createMemoryHistory(), routes: [
-      { path: '/evaluations/:id/:step', name: 'evaluation', component: StepView },
-      { path: '/evaluations/:id/history', name: 'evaluation-history', component: Stub },
-      { path: '/evaluations/:id/activity', name: 'evaluation-activity', component: Stub },
-      { path: '/evaluations/:id/history/:kind/:recordId', name: 'analysis-snapshot', component: Stub },
+      { path: '/app/deals/:id/:step', name: 'deal-step', component: StepView },
+      { path: '/app/deals/:id/history', name: 'deal-history', component: Stub },
+      { path: '/app/deals/:id/activity', name: 'deal-activity', component: Stub },
+      { path: '/app/deals/:id/history/:kind/:recordId', name: 'deal-snapshot', component: Stub },
     ] })
-    await router.push('/evaluations/e1/property')
+    await router.push('/app/deals/e1/property')
     const w = mount({ template: '<RouterView />' }, { global: { plugins: [router, PrimeVue] } })
     await flushPromises()
     return w

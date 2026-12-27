@@ -47,7 +47,7 @@ function choose(type: DecisionType) {
         <h3 id="missing-h">Missing fields</h3>
         <ul>
           <li v-for="[step, fields] in missingSteps" :key="step">
-            <router-link :to="{ name: 'evaluation', params: { id: String(evaluation.id), step } }">{{ STEP_LABELS[step] }}</router-link>:
+            <router-link :to="{ name: 'deal-step', params: { id: String(evaluation.id), step } }">{{ STEP_LABELS[step] }}</router-link>:
             {{ fields.map(humanize).join(', ') }}
           </li>
         </ul>

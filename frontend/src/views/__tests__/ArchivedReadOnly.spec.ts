@@ -27,11 +27,11 @@ async function mountAt(path: string) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/evaluations/:id/:step', name: 'evaluation', component: View },
-      { path: '/evaluations/:id/history', name: 'evaluation-history', component: Stub },
-      { path: '/evaluations/:id/activity', name: 'evaluation-activity', component: Stub },
-      { path: '/evaluations/:id/history/:kind/:recordId', name: 'analysis-snapshot', component: Stub },
-      { path: '/properties', component: Stub },
+      { path: '/app/deals/:id/:step', name: 'deal-step', component: View },
+      { path: '/app/deals/:id/history', name: 'deal-history', component: Stub },
+      { path: '/app/deals/:id/activity', name: 'deal-activity', component: Stub },
+      { path: '/app/deals/:id/history/:kind/:recordId', name: 'deal-snapshot', component: Stub },
+      { path: '/app/deals', component: Stub },
     ],
   })
   await router.push(path)
@@ -48,10 +48,10 @@ beforeEach(() => {
 describe('archived evaluation is read-only', () => {
   it('shows the banner, disables every control, and sends nothing on edit', async () => {
     get.mockResolvedValue(detail(true))
-    const w = await mountAt('/evaluations/e1/income')
+    const w = await mountAt('/app/deals/e1/income')
     const banner = w.get('[data-testid="archived-banner"]')
     expect(banner.text()).toContain('archived and read-only')
-    expect(banner.get('a').attributes('href')).toBe('/properties')
+    expect(banner.get('a').attributes('href')).toBe('/app/deals')
     const controls = w.findAll('fieldset.steps input, fieldset.steps select, fieldset.steps button')
     expect(controls.length).toBeGreaterThan(0)
     expect(controls.every((c) => (c.element as HTMLInputElement).matches(':disabled'))).toBe(true)
@@ -60,12 +60,12 @@ describe('archived evaluation is read-only', () => {
     await store.flush()
     expect(update).not.toHaveBeenCalled()
     expect(w.text()).toContain('archived and read-only. Changes are not saved.')
-    expect(w.findAll('a').some((a) => a.attributes('href') === '/evaluations/e1/history')).toBe(true)
+    expect(w.findAll('a').some((a) => a.attributes('href') === '/app/deals/e1/history')).toBe(true)
   })
 
   it('value-add step is read-only when archived and Next reaches Analysis without any value-add data', async () => {
     get.mockResolvedValue(detail(true))
-    const w = await mountAt('/evaluations/e1/value_add')
+    const w = await mountAt('/app/deals/e1/value_add')
     const controls = w.findAll('fieldset.steps input, fieldset.steps button')
     expect(controls.length).toBeGreaterThan(0)
     expect(controls.every((c) => (c.element as HTMLInputElement).matches(':disabled'))).toBe(true)
@@ -75,7 +75,7 @@ describe('archived evaluation is read-only', () => {
 
   it('archived preset-mismatch note button is disabled and sends nothing', async () => {
     get.mockResolvedValue({ ...detail(true), inputs: { value_add: { rehab_level: 'Heavy', rehab_rate_per_sqft: 20 } } })
-    const w = await mountAt('/evaluations/e1/value_add')
+    const w = await mountAt('/app/deals/e1/value_add')
     const btn = w.get('[data-testid=use-preset-rate]')
     expect((btn.element as HTMLButtonElement).matches(':disabled')).toBe(true)
     await btn.trigger('click')
@@ -85,7 +85,7 @@ describe('archived evaluation is read-only', () => {
 
   it('an unarchived evaluation shows no banner and enabled inputs', async () => {
     get.mockResolvedValue(detail(false))
-    const w = await mountAt('/evaluations/e1/income')
+    const w = await mountAt('/app/deals/e1/income')
     expect(w.find('[data-testid="archived-banner"]').exists()).toBe(false)
     expect((w.get('fieldset.steps input').element as HTMLInputElement).matches(':disabled')).toBe(false)
   })
@@ -93,7 +93,7 @@ describe('archived evaluation is read-only', () => {
   it('a 409 EVALUATION_ARCHIVED on save says archived and read-only, not a generic failure', async () => {
     get.mockResolvedValue(detail(false))
     update.mockRejectedValue(new ApiError(409, 'EVALUATION_ARCHIVED', 'archived'))
-    const w = await mountAt('/evaluations/e1/income')
+    const w = await mountAt('/app/deals/e1/income')
     const store = useEvaluationStore()
     store.patchInputs({ income: { monthly_rent: 5 } })
     await store.flush()

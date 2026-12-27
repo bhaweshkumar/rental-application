@@ -15,7 +15,7 @@ const imp = vi.mocked(importCrmDeals)
 const impCsv = vi.mocked(importPropertyCsv)
 
 async function pick(file: File, format?: 'csv') {
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/evaluations/:id/history', component: { template: '<i />' } }] })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/app/deals/:id/history', component: { template: '<i />' } }] })
   const w = mount(CrmImport, { global: { plugins: [router] } })
   if (format) await w.get('input[type=radio][value=csv]').setValue(true)
   const input = w.get('input[type=file]')
@@ -49,7 +49,7 @@ describe('CrmImport', () => {
     expect(t).toContain('Imported: 1 Main St')
     expect(t).toContain('Skipped record 2: duplicate of existing evaluation')
     expect(t).toContain('Failed record 4: record has no usable address')
-    expect(w.findAll('a').map((a) => a.attributes('href'))).toEqual(['/evaluations/ex9/history'])
+    expect(w.findAll('a').map((a) => a.attributes('href'))).toEqual(['/app/deals/ex9/history'])
     expect(w.emitted('imported')).toHaveLength(1)
     expect(imp.mock.calls[0]![0].name).toBe('deals.json')
   })

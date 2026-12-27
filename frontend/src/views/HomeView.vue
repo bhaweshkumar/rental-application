@@ -9,17 +9,17 @@ import { useEvaluationsStore } from '@/stores/evaluations'
 
 const store = useEvaluationsStore()
 onMounted(() => store.load())
-const stepPath = (id: string, step: string) => `/evaluations/${id}/${step}`
+const stepPath = (id: string, step: string) => `/app/deals/${id}/${step}`
 </script>
 
 <template>
   <h1>Home</h1>
   <p>
-    <RouterLink to="/evaluate/new" custom v-slot="{ navigate, href }">
+    <RouterLink to="/app/deals/new" custom v-slot="{ navigate, href }">
       <Button as="a" :href="href" label="Evaluate a property" @click="navigate" />
     </RouterLink>
-    <RouterLink to="/properties" custom v-slot="{ navigate, href }">
-      <Button as="a" :href="href" label="My Properties" severity="secondary" @click="navigate" />
+    <RouterLink to="/app/deals" custom v-slot="{ navigate, href }">
+      <Button as="a" :href="href" label="Deals" severity="secondary" @click="navigate" />
     </RouterLink>
   </p>
 
