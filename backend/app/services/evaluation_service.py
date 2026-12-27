@@ -8,6 +8,7 @@ from dataclasses import fields
 from typing import Optional
 
 from app.models.domain.domain import DealProfile
+from app.services.calc.flip_service import calculate_flip, flip_inputs_from_profile
 from app.services.calc.market_service import apply_market_assumptions, set_vacancy_override
 from app.services.calc.results_blocks import (
     build_depreciation_block, build_market_block, build_profit_first_block, build_projection_block, build_refinance_block,
@@ -51,7 +52,7 @@ def live_provider_sources(profile: DealProfile) -> dict:
     return {k: e for k, e in stored.items() if k in _SOURCE_FIELDS and _SOURCE_FIELDS[k](profile) == e.get("value")}
 
 
-ENGINE_VERSION = "2026.12.7"
+ENGINE_VERSION = "2026.12.8"
 # API step name -> verdict_service step name
 _MISSING_STEPS = {"property": "property", "income": "rent", "financing": "financing", "expenses": "expenses"}
 
@@ -290,6 +291,10 @@ def compute_ltr_results(profile: DealProfile) -> dict:
             "annual_debt_service": _num(cap.annual_debt_service, has_price),
         },
     }
+
+
+def compute_flip_results(profile: DealProfile) -> dict:
+    return calculate_flip(flip_inputs_from_profile(profile), ENGINE_VERSION)
 
 
 def expense_view(profile: DealProfile) -> dict:

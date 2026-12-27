@@ -5,6 +5,7 @@ from typing import Optional
 
 from app.models.domain import DealProfile, VersionedAssessment
 from app.models.domain.serialization import deal_from_record as _deal_from_record
+from app.services.calc.flip_service import calculate_flip, flip_inputs_from_profile
 from app.services.calc.results_blocks import (
     build_depreciation_block, build_market_block, build_profit_first_block, build_projection_block, build_refinance_block,
     build_value_add_block,
@@ -42,6 +43,8 @@ def build_snapshot_payload(
     """
     if origin not in {"save", "decision"}:
         raise ValueError("origin must be 'save' or 'decision'.")
+    if strategy == "flip":
+        return _flip_snapshot_payload(deal, origin, revision, engine_version, evaluation_inputs)
     working = copy.deepcopy(deal)
     refresh_deal_calculations(working)
     assessment = build_assessment(working)
@@ -82,6 +85,34 @@ def build_snapshot_payload(
         "availability": {name: metric["state"] for name, metric in metrics.items()},
         "warnings": get_warnings(working),
         "missing_fields": list(evaluation.missing_fields),
+    }
+
+
+def _flip_snapshot_payload(deal: DealProfile, origin: str, revision: int, engine_version: str, evaluation_inputs: Optional[dict]) -> dict:
+    """Schema v2 payload for a Flip evaluation (REQ-910): inputs, criteria, the Flip block and Flip's own missing list."""
+    block = calculate_flip(flip_inputs_from_profile(deal), engine_version)
+    return {
+        "schema_version": SNAPSHOT_SCHEMA_VERSION,
+        "engine_version": engine_version,
+        "origin": origin,
+        "strategy": "flip",
+        "source_revision": revision,
+        "inputs": {"evaluation": evaluation_inputs},
+        "assumptions": {
+            "criteria": {name: c["value"] for name, c in block["criteria"].items()},
+            "purchase_mode": deal.other_details.get("wizard_purchase_mode"),
+        },
+        "results": {
+            # status/reasons/missing_fields/criteria_results keep the key History reads for every strategy
+            "evaluation": {
+                "status": block["verdict"]["status"], "reasons": block["verdict"]["reasons"],
+                "missing_fields": block["missing_fields"], "criteria_results": block["criteria_results"],
+            },
+            "flip": block,
+        },
+        "availability": {},
+        "warnings": block["warnings"],
+        "missing_fields": list(block["missing_fields"]),
     }
 
 

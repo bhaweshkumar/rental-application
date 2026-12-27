@@ -570,7 +570,7 @@ def decision_readiness(
         "reasons": results["verdict"]["reasons"],
         "missing_fields": missing,
         "missing_fields_by_step": results["missing_fields_by_step"],
-        "warnings": get_warnings(profile),
+        "warnings": results["warnings"] if "warnings" in results else get_warnings(profile),
         "decisions": {
             "pursue": {"allowed": not missing, "blocked_by": missing},
             "pass": {"allowed": not missing, "blocked_by": missing},
