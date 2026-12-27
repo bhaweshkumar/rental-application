@@ -93,6 +93,43 @@ test.describe('axe', () => {
     await scan(page)
   })
 
+  test('metric math popover open', async ({ page }) => {
+    await page.goto(`/evaluations/${id}/analysis`)
+    await expect(page.getByTestId('value-noi')).toHaveText('$19,536.00')
+    await page.getByTestId('math-button-noi').click()
+    await expect(page.getByTestId('math-noi')).toBeVisible()
+    await scan(page)
+  })
+
+  test('command palette and shortcut help open', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible()
+    await scan(page)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('?')
+    await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
+    await scan(page)
+  })
+
+  test('undo toast visible', async ({ page, request }) => {
+    const res = await request.post('/api/v1/evaluations', { data: { name: 'A11y toast', address: '3 Oak St' } })
+    const toastId = (await res.json()).data.id as string
+    await page.goto('/properties')
+    await page.getByTestId(`archive-${toastId}`).click()
+    await expect(page.getByTestId('undo-toast')).toBeVisible()
+    await scan(page)
+    await page.getByTestId('undo-toast-undo').click() // leave the evaluation active
+  })
+
+  test('no horizontal overflow at a narrow width with the tab bar', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await page.goto(`/evaluations/${id}/history`)
+    await expect(page.getByRole('navigation', { name: 'Evaluation sections' })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  })
+
   test('canary: axe does flag a real violation', async ({ page }) => {
     await page.goto('/')
     await page.evaluate(() => document.querySelector('main')!.insertAdjacentHTML('beforeend', '<img src="x.png"><button></button>'))
