@@ -24,6 +24,8 @@
   2026-12-26, implemented and merged 2026-12-26, pending acceptance (e2e run not yet executed); plan for the Phase 6 UX foundations spec.
 - [Phase 6 Strategy Foundation](2026-12-26-phase-6-strategy-foundation.md): approved
   2026-12-26, implemented, pending acceptance (a11y e2e picker assertion written, not run); plan for the Phase 6 strategy foundation spec.
+- [Phase 7 Workspace Shell](2026-12-27-phase-7-workspace-shell.md): approved
+  2026-12-27, not yet built; plan for the Phase 7 workspace shell and route re-home spec.
 - [Phase 5 Lead Notifications](2026-12-25-phase-5-lead-notifications.md):
   implemented, pending acceptance (e2e run not yet executed); plan for the Phase 5e spec.
 - [Phase 5 Webhook Lead Intake](2026-12-24-phase-5-webhook-lead-intake.md):
