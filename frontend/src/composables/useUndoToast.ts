@@ -16,6 +16,8 @@ let seq = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 let remaining = TOAST_MS
 let startedAt = 0
+let held = false // pointer or focus is on the toast
+let undoing = false
 
 function clear() {
   clearTimeout(timer)
@@ -32,25 +34,42 @@ function dismiss() {
   toast.value = null
 }
 function pause() {
+  held = true
   if (!timer) return
   remaining = Math.max(0, remaining - (Date.now() - startedAt))
   clear()
 }
 function resume() {
+  held = false
   if (toast.value && !timer) arm(remaining || TOAST_MS)
 }
 function show(message: string, undo?: () => Promise<string>, failed = false) {
   toast.value = { seq: ++seq, message, undo, failed }
-  arm(TOAST_MS)
+  // A replacement under the pointer or focus waits for resume() instead of starting a fresh 8 s.
+  if (held) {
+    clear()
+    remaining = TOAST_MS
+  } else arm(TOAST_MS)
 }
 async function runUndo() {
   const current = toast.value
-  if (!current?.undo) return
+  if (!current?.undo || undoing) return
+  undoing = true
   try {
-    show(await current.undo())
+    const text = await current.undo()
+    // A newer toast arrived while the request was in flight: keep it.
+    if (toast.value?.seq === current.seq) {
+      held = false // the focused Undo button is about to disappear
+      show(text)
+    }
   } catch (e) {
     // Without an Undo button: the earlier change stays and is not retried from here.
-    show(e instanceof Error ? e.message : 'Could not undo.', undefined, true)
+    if (toast.value?.seq === current.seq) {
+      held = false
+      show(e instanceof Error ? e.message : 'Could not undo.', undefined, true)
+    }
+  } finally {
+    undoing = false
   }
 }
 

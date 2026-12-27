@@ -7,10 +7,10 @@ const { toast, dismiss, pause, resume, runUndo } = useUndoToast()
 <template>
   <div
     v-if="toast"
-    :key="toast.seq"
     class="undo-toast"
     :class="{ failed: toast.failed }"
     role="status"
+    aria-live="off"
     data-testid="undo-toast"
     @mouseenter="pause"
     @mouseleave="resume"

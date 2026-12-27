@@ -49,6 +49,8 @@ describe('PropertiesView undo toast', () => {
     await flushPromises()
     expect(w.get('[data-testid="undo-toast"]').text()).toContain('N-a archived.')
     expect(w.get('[data-testid="archive-announcement"]').text()).toBe('N-a archived.')
+    const live = w.findAll('[role=status]').filter((e) => e.attributes('aria-live') !== 'off' && e.text().includes('N-a archived.'))
+    expect(live.map((e) => e.attributes('data-testid'))).toEqual(['archive-announcement'])
     await w.get('[data-testid="undo-toast-undo"]').trigger('click')
     await flushPromises()
     expect(unarchiveEvaluation).toHaveBeenCalledWith('a')

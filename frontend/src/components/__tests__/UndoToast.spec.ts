@@ -101,3 +101,69 @@ describe('UndoToast (REQ-604)', () => {
     expect(w.find('button').exists()).toBe(false)
   })
 })
+
+describe('UndoToast fix wave', () => {
+  it('an undo result does not replace a newer toast (success and failure)', async () => {
+    const w = mountToast()
+    let resolve!: (s: string) => void
+    api.show('one', () => new Promise<string>((r) => (resolve = r)))
+    await flushPromises()
+    const click = w.get('button').trigger('click')
+    api.show('two', async () => 'x')
+    resolve('one undone')
+    await click
+    await flushPromises()
+    expect(w.text()).toContain('two')
+    expect(w.text()).not.toContain('one undone')
+
+    let reject!: (e: Error) => void
+    api.show('three', () => new Promise<string>((_, r) => (reject = r)))
+    await flushPromises()
+    const click2 = w.get('button').trigger('click')
+    api.show('four', async () => 'x')
+    reject(new Error('late failure'))
+    await click2
+    await flushPromises()
+    expect(w.text()).toContain('four')
+    expect(w.text()).not.toContain('late failure')
+  })
+
+  it('two rapid Undo clicks run the inverse once with no error', async () => {
+    const undo = vi.fn<() => Promise<string>>(async () => 'done')
+    const w = mountToast()
+    api.show('m', undo)
+    await flushPromises()
+    const b = w.get('button')
+    void b.trigger('click')
+    void b.trigger('click')
+    await flushPromises()
+    expect(undo).toHaveBeenCalledTimes(1)
+    expect(w.text()).toContain('done')
+    expect(w.find('.failed').exists()).toBe(false)
+  })
+
+  it('only one live region carries the message', async () => {
+    const w = mountToast()
+    api.show('Maple St archived.', async () => 'x')
+    await flushPromises()
+    const live = [...document.querySelectorAll('[role=status], [aria-live]')].filter((e) => e.getAttribute('aria-live') !== 'off' && e.textContent?.includes('Maple St archived.'))
+    expect(live).toHaveLength(0)
+    expect(w.get('[role=status]').attributes('aria-live')).toBe('off')
+    expect(w.get('button').text()).toBe('Undo')
+  })
+
+  it('a replacement while hovered does not start a fresh timer until the pointer leaves', async () => {
+    const w = mountToast()
+    api.show('a', async () => 'x')
+    await flushPromises()
+    await w.get('[role=status]').trigger('mouseenter')
+    api.show('b', async () => 'x')
+    vi.advanceTimersByTime(30000)
+    await flushPromises()
+    expect(w.text()).toContain('b')
+    await w.get('[role=status]').trigger('mouseleave')
+    vi.advanceTimersByTime(8000)
+    await flushPromises()
+    expect(w.find('[role=status]').exists()).toBe(false)
+  })
+})
