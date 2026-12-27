@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import InputText from 'primevue/inputtext'
 
 import ProviderSourceLabel from '@/components/ProviderSourceLabel.vue'
+import { parseShorthand } from '@/shorthand'
 import { helpText, parseNumber, validateText, type FieldDef } from '@/stepFields'
 import { useEvaluationStore } from '@/stores/evaluation'
 
@@ -70,6 +71,12 @@ function useSuggested() {
 }
 
 function onBlur() {
+  // Only dollar fields take 250k / 1.2m; percent, rate, year and count fields keep strict validation.
+  const full = props.field.kind === 'number' && props.field.unit === 'usd' ? parseShorthand(text.value) : null
+  if (full !== null) {
+    text.value = full
+    onInput()
+  }
   localError.value = check()
   if (store.status === 'dirty') void store.flush()
 }
