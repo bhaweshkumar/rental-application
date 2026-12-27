@@ -131,8 +131,9 @@ def calculate_wholesale(i: WholesaleInputs, engine_version: str) -> dict:
 
     if missing:
         status, reasons = "incomplete", ["Missing or invalid inputs: " + ", ".join(missing)]
-    elif prof[0] == "fail" or sp[0] == "fail":
-        status, reasons = "misses_criteria", [c[1] for c in (prof, sp) if c[0] == "fail"]
+    elif net < 0 or prof[0] == "fail" or sp[0] == "fail":  # a loss misses whatever the minimum is
+        loss = ("fail", "Net wholesale profit is negative.")
+        status, reasons = "misses_criteria", [c[1] for c in (loss if net < 0 else prof, sp) if c[0] == "fail"]
     else:
         status, reasons = "meets_criteria", ["Net wholesale profit and the spread meet the criteria."]
 

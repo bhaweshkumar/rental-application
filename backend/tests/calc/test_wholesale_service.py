@@ -128,3 +128,18 @@ def test_comparisons_use_cents_not_raw_floats():
 def test_incomplete_is_incomplete_not_misses():
     r = calc(arv=None, assignment_fee=500, marketing_cost=1000, closing_costs=1000)
     assert r["verdict"]["status"] == "incomplete" and r["complete"] is False
+
+
+LOSS = dict(assignment_fee=500, marketing_cost=1000, closing_costs=1000)  # net -1500
+
+
+@pytest.mark.parametrize("min_profit", [None, 0, -50000])
+def test_loss_misses_with_its_own_reason_whatever_the_minimum(min_profit):
+    r = calc(**LOSS, min_net_profit=min_profit)
+    assert r["verdict"] == {"status": "misses_criteria", "reasons": ["Net wholesale profit is negative."]}
+
+
+def test_below_minimum_keeps_its_own_reason():
+    r = calc(min_net_profit=20000)  # net 10500, not a loss
+    assert r["verdict"]["status"] == "misses_criteria"
+    assert r["verdict"]["reasons"] == ["Net wholesale profit is below the $20,000 minimum."]

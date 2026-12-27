@@ -170,6 +170,10 @@ My calls in this spec (the owner can overturn any of them):
   field, ARV round-trip shared with Flip, and keyboard operation; accessibility checks
   pass.
 
+- Note (fix wave): on a Wholesale deal the Property step labels the purchase price "Contract price" and hides
+  rent-ready repairs (stored data untouched). A net wholesale profit below 0 is `misses_criteria` with the reason
+  "Net wholesale profit is negative.", whatever `min_net_profit` is.
+
 ### REQ-1009: Wholesale analysis and decision
 
 - Behavior: Analysis shows five KPI tiles (Assignment fee, End-buyer MAO, Spread vs

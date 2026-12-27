@@ -11,6 +11,12 @@ import type { LeadDetails } from '@/api/client'
 
 const store = useEvaluationStore()
 const lead = computed(() => store.inputs.lead as LeadDetails | undefined)
+// Wholesale: the purchase price is the contract price, and rent-ready repairs do not apply (REQ-1008 note).
+const fields = computed(() =>
+  store.strategy !== 'wholesale'
+    ? FIELDS.property
+    : FIELDS.property.filter((f) => f.key !== 'rent_ready_repairs').map((f) => (f.key === 'purchase_price' ? { ...f, label: 'Contract price' } : f)),
+)
 const market = computed(() => (store.results as { market?: { risk_label?: string } }).market)
 </script>
 
@@ -19,7 +25,7 @@ const market = computed(() => (store.results as { market?: { risk_label?: string
     <p>Facts about the property and the purchase. Values are estimates for decision support.</p>
     <PageSection title="Property facts" id="property-facts">
       <div class="form-grid">
-        <template v-for="f in FIELDS.property" :key="f.key">
+        <template v-for="f in fields" :key="f.key">
           <FieldInput :field="f" />
           <div v-if="f.key === 'state' && market" class="full"><RiskLabel :market="market" /></div>
         </template>

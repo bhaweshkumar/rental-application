@@ -157,5 +157,4 @@ th, td { text-align: left; padding: var(--space-1) var(--space-3); border-bottom
 td { text-align: right; }
 .disclaimer { margin-top: var(--space-5); padding: var(--space-3) var(--space-4); border: var(--border); border-radius: var(--radius); font-size: var(--text-sm); }
 .engine { color: var(--color-text-muted); }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

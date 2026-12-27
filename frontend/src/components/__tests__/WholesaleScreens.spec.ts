@@ -7,6 +7,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { ApiError, getDecisionReadiness, type DecisionReadiness, type EvaluationDetail } from '@/api/client'
 import { useEvaluationStore } from '@/stores/evaluation'
 import DecisionStep from '../steps/DecisionStep.vue'
+import PropertyStep from '../steps/PropertyStep.vue'
 import ValueAddStep from '../steps/ValueAddStep.vue'
 import WholesaleAnalysisStep from '../steps/WholesaleAnalysisStep.vue'
 import WholesalePlanStep from '../steps/WholesalePlanStep.vue'
@@ -189,5 +190,24 @@ describe('Wholesale decision readiness (REQ-1009)', () => {
     expect(w.get('[data-testid=decide-pursue]').attributes('aria-disabled')).toBe('true')
     await w.get('input[name=WHOLESALE_REPAIRS_ZERO]').setValue(true)
     expect(w.get('[data-testid=decide-pursue]').attributes('aria-disabled')).toBeUndefined()
+  })
+})
+
+describe('Wholesale verdict tone and Property step', () => {
+  it.each([['meets_criteria', 'chip-success'], ['misses_criteria', 'chip-danger'], ['incomplete', 'chip-warning']])('%s uses %s', async (status, cls) => {
+    const w = await mountStep(WholesaleAnalysisStep, detail({ results: { ...WORKED, verdict: { status, reasons: [] } } }))
+    expect(w.get('[data-testid=verdict-status] .chip').classes()).toContain(cls)
+  })
+
+  it('Property step shows Contract price and no rent-ready repairs for Wholesale only', async () => {
+    const w = await mountStep(PropertyStep, detail())
+    expect(w.find('#f-top-purchase_price').exists()).toBe(true)
+    expect(w.get('label[for=f-top-purchase_price]').text()).toContain('Contract price')
+    expect(w.find('#f-top-rent_ready_repairs').exists()).toBe(false)
+    for (const strategy of ['ltr', 'flip']) {
+      const o = await mountStep(PropertyStep, detail({ strategy }))
+      expect(o.get('label[for=f-top-purchase_price]').text()).toContain('Purchase price')
+      expect(o.find('#f-top-rent_ready_repairs').exists()).toBe(true)
+    }
   })
 })
