@@ -1,5 +1,6 @@
 // Field definitions for workspace steps 1-4. Bounds mirror backend/app/models/schemas/evaluations.py
 // (asserted by src/__tests__/stepFields.spec.ts). Only fields in spec Appendix A are listed.
+import { formatNumber } from './format'
 import type { Step } from './steps'
 
 export const MONEY_MAX = 1e12

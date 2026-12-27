@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { formatCurrency, formatRatio } from '@/format'
+import { formatCurrency, formatNumber, formatRatio } from '@/format'
 import { parseNumber } from '@/stepFields'
 import { useEvaluationStore } from '@/stores/evaluation'
 
