@@ -5,6 +5,7 @@ import Button from 'primevue/button'
 import Message from 'primevue/message'
 
 import LocalMetricsPanel from '@/components/LocalMetricsPanel.vue'
+import KpiGrid from '@/components/ui/KpiGrid.vue'
 import { useEvaluationsStore } from '@/stores/evaluations'
 
 const store = useEvaluationsStore()
@@ -36,14 +37,11 @@ const stepPath = (id: string, step: string) => `/app/deals/${id}/${step}`
       ({{ store.resumable.name }})
     </p>
 
-    <dl aria-label="Evaluation counts" class="counts">
-      <dt>Total evaluations</dt>
-      <dd class="num" data-testid="count-total">{{ store.counts.total }}</dd>
-      <dt>In progress</dt>
-      <dd class="num" data-testid="count-incomplete">{{ store.counts.incomplete }}</dd>
-      <dt>Complete</dt>
-      <dd class="num" data-testid="count-complete">{{ store.complete }}</dd>
-    </dl>
+    <KpiGrid as="dl" aria-label="Evaluation counts" class="counts">
+      <div><dt>Total evaluations</dt><dd class="num" data-testid="count-total">{{ store.counts.total }}</dd></div>
+      <div><dt>In progress</dt><dd class="num" data-testid="count-incomplete">{{ store.counts.incomplete }}</dd></div>
+      <div><dt>Complete</dt><dd class="num" data-testid="count-complete">{{ store.complete }}</dd></div>
+    </KpiGrid>
 
     <p v-if="store.counts.total === 0">No evaluations yet. Start by evaluating a property.</p>
     <section v-else aria-labelledby="recent-h">
@@ -63,12 +61,8 @@ const stepPath = (id: string, step: string) => `/app/deals/${id}/${step}`
 
 <style scoped>
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.counts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: var(--space-3);
-  margin: 0 0 var(--space-4);
-}
+.counts { margin: 0 0 var(--space-4); }
+.counts > div { padding: var(--space-3) var(--space-4); border: var(--border); border-radius: var(--radius); background: var(--color-surface); }
 .counts dt { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-muted); }
 .counts dd { margin: 0 0 var(--space-2); font-size: var(--text-xl); font-weight: 700; }
 </style>

@@ -67,6 +67,15 @@ describe('HomeView', () => {
     expect(wrapper.findAll('a').find((a) => a.text() === 'Resume evaluation')!.attributes('href')).toBe('/app/deals/2/expenses')
   })
 
+  it('wraps each count label and value in one group inside the dl', async () => {
+    vi.mocked(listEvaluations).mockResolvedValue({ items: [item('1', true)], counts: { total: 1, incomplete: 0 } })
+    const { wrapper } = await render(HomeView)
+    const groups = wrapper.get('dl.counts').findAll(':scope > div')
+    expect(groups).toHaveLength(3)
+    for (const g of groups) expect(g.findAll('dt, dd').map((e) => e.element.tagName)).toEqual(['DT', 'DD'])
+    expect(groups[0]!.get('dd').attributes('data-testid')).toBe('count-total')
+  })
+
   it('no resume link when all complete', async () => {
     vi.mocked(listEvaluations).mockResolvedValue({ items: [item('1', true)], counts: { total: 1, incomplete: 0 } })
     const { wrapper } = await render(HomeView)

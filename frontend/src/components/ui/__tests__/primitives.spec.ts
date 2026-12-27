@@ -65,3 +65,20 @@ describe('layout primitives', () => {
     for (const n of ['CardGrid', 'KpiGrid', 'FieldRow', 'PageSection', 'KpiTile']) expect(source(n)).not.toMatch(/(?<!max-)(?<!min-)width:\s*\d+px/)
   })
 })
+
+describe('KpiGrid list mode and KpiTile attributes', () => {
+  it('renders a ul with li children when as="ul"', () => {
+    const w = mount(KpiGrid, { props: { as: 'ul' }, slots: { default: '<li>a</li><li>b</li>' } })
+    expect(w.element.tagName).toBe('UL')
+    expect(w.findAll('li')).toHaveLength(2)
+    expect(mount(KpiGrid).element.tagName).toBe('DIV')
+  })
+
+  it('KpiTile ties the label id and value test id and reserves room for an action', () => {
+    const w = mount(KpiTile, { props: { label: 'NOI', value: '$1', labelId: 'x-h', valueTestid: 'v' }, slots: { formula: '<button>i</button>' }, attrs: { 'aria-labelledby': 'x-h' } })
+    expect(w.attributes('aria-labelledby')).toBe('x-h')
+    expect(w.get('h3').attributes('id')).toBe('x-h')
+    expect(w.get('[data-testid=v]').text()).toBe('$1')
+    expect(w.classes()).toContain('has-action')
+  })
+})

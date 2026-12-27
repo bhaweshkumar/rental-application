@@ -124,8 +124,10 @@ onMounted(() => {
 
     <section aria-labelledby="key-h">
       <h2 id="key-h">Key figures</h2>
-      <KpiGrid>
-        <MetricCard v-for="m in TILES" :key="m.id" :id="m.id" :label="m.label" :unit="m.unit" :value="m.value" unavailable-text="Unknown" :explanation="m.explanation" :inputs="m.inputs" :missing="m.missing" :updating="updating" />
+      <KpiGrid as="ul">
+        <li v-for="m in TILES" :key="m.id">
+          <MetricCard :id="m.id" :label="m.label" :unit="m.unit" :value="m.value" unavailable-text="Unknown" :explanation="m.explanation" :inputs="m.inputs" :missing="m.missing" :updating="updating" />
+        </li>
       </KpiGrid>
     </section>
 

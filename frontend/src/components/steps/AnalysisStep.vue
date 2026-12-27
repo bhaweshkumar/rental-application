@@ -129,15 +129,19 @@ onMounted(() => {
 
     <section aria-labelledby="key-h">
       <h2 id="key-h">Key metrics</h2>
-      <KpiGrid>
-        <MetricCard v-for="m in key" :key="m.key" :id="m.key" :label="m.label" :unit="m.unit" :value="m.value" :explanation="m.explanation" :inputs="m.inputs" :missing="m.missing" :updating="updating" :note="m.note" />
+      <KpiGrid as="ul">
+        <li v-for="m in key" :key="m.key">
+          <MetricCard :id="m.key" :label="m.label" :unit="m.unit" :value="m.value" :explanation="m.explanation" :inputs="m.inputs" :missing="m.missing" :updating="updating" :note="m.note" />
+        </li>
       </KpiGrid>
     </section>
 
     <section aria-labelledby="detail-h">
       <h2 id="detail-h">Income, expenses, and financing details</h2>
-      <KpiGrid>
-        <MetricCard v-for="m in detail" :key="m.key" :id="m.key" :label="m.label" :unit="m.unit" :value="m.value" :explanation="m.explanation" :inputs="m.inputs" :missing="m.missing" :updating="updating" />
+      <KpiGrid as="ul">
+        <li v-for="m in detail" :key="m.key">
+          <MetricCard :id="m.key" :label="m.label" :unit="m.unit" :value="m.value" :explanation="m.explanation" :inputs="m.inputs" :missing="m.missing" :updating="updating" />
+        </li>
       </KpiGrid>
     </section>
 

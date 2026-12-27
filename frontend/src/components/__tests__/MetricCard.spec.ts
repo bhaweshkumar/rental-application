@@ -62,3 +62,13 @@ describe('MetricCard show the math (REQ-607)', () => {
     expect(w.text()).toBe('NOI (per year)$1.00xDriven by: y')
   })
 })
+
+describe('MetricCard composes KpiTile', () => {
+  it('renders a KpiTile article that keeps ids, test ids and text', () => {
+    const w = card('$5.00')
+    expect(w.get('article').classes()).toEqual(expect.arrayContaining(['kpi-tile', 'metric-card']))
+    expect(w.get('article').attributes('data-testid')).toBe('metric-noi')
+    expect(w.get('h3').attributes('id')).toBe('m-noi-h')
+    expect(card(null).get('[data-testid="value-noi"]').text()).toBe('Not available yet')
+  })
+})
