@@ -37,19 +37,22 @@ export const useEvaluationsStore = defineStore('evaluations', () => {
   const resumable = computed(() => items.value.find((i) => !i.complete) ?? null)
 
   // Other callers (Home) call load() and so always get the active set.
+  let latest = 0
   async function load(showArchived = false) {
+    const mine = ++latest
     loading.value = true
     error.value = null
     archived.value = showArchived
     try {
       const data = await listEvaluations(showArchived)
+      if (mine !== latest) return // a newer load owns the state
       items.value = data.items
       counts.value = data.counts
       loaded.value = true
     } catch (e) {
-      error.value = message(e)
+      if (mine === latest) error.value = message(e)
     } finally {
-      loading.value = false
+      if (mine === latest) loading.value = false
     }
   }
 

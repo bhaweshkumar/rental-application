@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { ApiError, getProviderState, lookupProvider, type LookupResult, type ProviderSourceKey } from '@/api/client'
+import { formatCurrencyWhole, formatNumber } from '@/format'
 import { useEvaluationStore } from '@/stores/evaluation'
 
 type Obj = Record<string, unknown>
@@ -55,8 +56,8 @@ async function lookup() {
   }
 }
 
-const usd = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
-const fmtNum = (n: number) => n.toLocaleString('en-US')
+const usd = (n: number) => formatCurrencyWhole(n) ?? ''
+const fmtNum = (n: number) => formatNumber(n) ?? ''
 const asRange = (lo: number | null, hi: number | null) => (lo === null || hi === null ? '' : `${usd(lo)} to ${usd(hi)}`)
 const missing = (field: string) => (((store.results.missing_fields_by_step as Obj | undefined)?.property as string[] | undefined) ?? []).includes(field)
 

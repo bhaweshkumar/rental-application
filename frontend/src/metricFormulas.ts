@@ -1,0 +1,28 @@
+// Static words only: the frontend never calculates money (ADR-6). Each sentence is checked against
+// rental_platform/services/underwriting_service.py, financing_service.py and verdict_service.py;
+// update it when those formulas change. Keys are the MetricCard ids rendered in AnalysisStep.
+export const METRIC_FORMULAS: Record<string, string> = {
+  noi: 'Effective gross income minus annual operating expenses, in dollars per year.',
+  cap_rate:
+    'NOI divided by the purchase price, times 100, in percent per year. Not available unless the purchase price is above 0.',
+  cash_on_cash_return:
+    'NOI minus annual debt service, divided by total cash required, times 100, in percent per year. Not available unless total cash required is above 0.',
+  dscr:
+    'NOI divided by annual debt service, shown as a ratio (x). Not applicable to cash purchases, and not available unless annual debt service is above 0.',
+  monthly_cash_flow: 'NOI minus annual debt service, divided by 12, in dollars per month.',
+  total_cash_required: 'Down payment plus closing costs plus rent-ready repairs, in dollars, one time.',
+  effective_gross_income:
+    'Monthly rent plus other monthly income, times 12, times (1 minus vacancy percent divided by 100), in dollars per year.',
+  annual_operating_expenses:
+    'Your expenses as one yearly figure: the monthly total times 12, the annual total as entered, or the itemized amounts added up with monthly items times 12. Excludes the loan payment, in dollars per year.',
+  monthly_payment:
+    'The standard loan payment (principal and interest) from the loan amount, annual interest rate, and term in years, in dollars per month. At a 0% rate the loan is divided evenly over the months.',
+  annual_debt_service: 'Monthly loan payment times 12, in dollars per year. 0 for cash purchases.',
+  loan_amount:
+    'When you enter loan-to-value: purchase price times that percent divided by 100. When you enter a down payment: purchase price minus the down payment. In dollars, one time. 0 for cash purchases.',
+  down_payment:
+    'The amount you entered, or, when you enter loan-to-value, the purchase price minus the loan amount, in dollars, one time. The full purchase price for cash purchases.',
+  closing_costs: 'Purchase price times the closing cost percent divided by 100, in dollars, one time.',
+}
+
+export const ESTIMATE_NOTE = 'These are estimates for decision support, not guaranteed returns or advice.'

@@ -1,5 +1,6 @@
 // Field definitions for workspace steps 1-4. Bounds mirror backend/app/models/schemas/evaluations.py
 // (asserted by src/__tests__/stepFields.spec.ts). Only fields in spec Appendix A are listed.
+import { formatNumber } from './format'
 import type { Step } from './steps'
 
 export const MONEY_MAX = 1e12
@@ -146,9 +147,8 @@ export const MISSING_LABELS: Record<string, string> = {
   refinance_ltv_pct: 'Refinance loan-to-value (LTV)',
 }
 
-const nf = new Intl.NumberFormat('en-US')
 const UNIT_TEXT: Record<Unit, string> = { usd: 'US dollars', pct: 'percent', years: 'years', months: 'months', sqft: 'square feet', year: 'four-digit year', units: 'whole units' }
-const num = (f: FieldDef, n: number) => (f.unit === 'year' ? String(n) : nf.format(n))
+const num = (f: FieldDef, n: number) => (f.unit === 'year' ? String(n) : (formatNumber(n) ?? ''))
 
 export function helpText(f: FieldDef): string {
   if (f.kind === 'select') return ''

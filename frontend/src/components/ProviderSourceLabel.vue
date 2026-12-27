@@ -2,13 +2,14 @@
 import { computed } from 'vue'
 
 import type { ProviderSource, ProviderSourceKey } from '@/api/client'
+import { formatCurrencyWhole } from '@/format'
 import { SOURCE_GROUP, useEvaluationStore } from '@/stores/evaluation'
 
 const props = defineProps<{ group: string | null; fieldKey: string }>()
 const store = useEvaluationStore()
 
 const GROUP = SOURCE_GROUP
-const usd = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+const usd = (n: number) => formatCurrencyWhole(n) ?? ''
 
 // Shown only while the field still holds the applied value; an edit hides it at once (REQ-523, REQ-528).
 const text = computed(() => {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { formatCurrency, formatRatio } from '@/format'
+import { formatCurrency, formatNumber, formatRatio } from '@/format'
 import { parseNumber } from '@/stepFields'
 import { useEvaluationStore } from '@/stores/evaluation'
 
@@ -42,7 +42,7 @@ function onInput(d: Def, v: string) {
   text.value[d.key] = v
   const n = parseNumber(v)
   if (n === null) { errors.value[d.key] = ''; return } // clearing never sends; use "Reset to default"
-  if (!Number.isFinite(n) || n < 0 || n > d.max) { errors.value[d.key] = `Enter a value from 0 to ${d.max.toLocaleString('en-US')}.`; return }
+  if (!Number.isFinite(n) || n < 0 || n > d.max) { errors.value[d.key] = `Enter a value from 0 to ${formatNumber(d.max)}.`; return }
   errors.value[d.key] = ''
   commit(d, n)
 }

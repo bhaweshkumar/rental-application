@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import FieldInput from '@/components/FieldInput.vue'
+import { formatCurrency } from '@/format'
 import { FIELDS, type FieldDef } from '@/stepFields'
 import { useEvaluationStore } from '@/stores/evaluation'
 
@@ -15,7 +16,6 @@ const METHODS: { value: Method; label: string }[] = [
 ]
 const exp = computed(() => (store.draft.expenses ?? {}) as { mode?: Method; total_amount?: number | null; totals?: Partial<Record<Method, number>> })
 const method = computed(() => exp.value.mode ?? '')
-const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 // The server keeps one figure per method. The other method's figure is only a suggestion (never sent unprompted).
 const totalField = computed<FieldDef>(() => {
   const annual = method.value === 'annual_total'
@@ -23,7 +23,7 @@ const totalField = computed<FieldDef>(() => {
   const from = exp.value.totals?.[annual ? 'monthly_total' : 'annual_total']
   if (from === undefined || from === null) return base
   const suggested = annual ? from * 12 : Math.round((from / 12) * 100) / 100
-  return { ...base, suggested, suggestedText: `Suggested from ${annual ? 'monthly' : 'annual'} total: ${usd.format(suggested)} ${base.period}` }
+  return { ...base, suggested, suggestedText: `Suggested from ${annual ? 'monthly' : 'annual'} total: ${formatCurrency(suggested) ?? ''} ${base.period}` }
 })
 const choose = (next: Method) => store.setInput('expenses', 'mode', next)
 </script>

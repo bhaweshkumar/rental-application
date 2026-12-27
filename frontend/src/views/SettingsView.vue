@@ -16,6 +16,8 @@ import {
   type ProviderState,
   type WebhookState,
 } from '@/api/client'
+import { setShortcutsEnabled, shortcutsEnabled } from '@/composables/useShortcuts'
+import { formatCurrencyWhole, formatNumber } from '@/format'
 
 const state = ref<ProviderState | null>(null)
 const hosted = ref(false)
@@ -143,8 +145,8 @@ const copy = async () => {
 const ready = computed(() => !!state.value?.configured && !!state.value?.consent)
 // Unknown is null and reads "Unavailable", never 0.
 const show = (v: number | string | null, fmt: (n: number) => string = String) => (v === null || v === undefined ? 'Unavailable' : typeof v === 'number' ? fmt(v) : v)
-const money = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
-const num = (n: number) => n.toLocaleString('en-US')
+const money = (n: number) => formatCurrencyWhole(n) ?? ''
+const num = (n: number) => formatNumber(n) ?? ''
 const range = (lo: number | null, hi: number | null) => (lo === null || hi === null ? 'Unavailable' : `${money(lo)} to ${money(hi)}`)
 const PROP_ROWS = [
   ['formatted_address', 'Address'], ['property_type', 'Property type'], ['bedrooms', 'Bedrooms'], ['bathrooms', 'Bathrooms'],
@@ -154,6 +156,14 @@ const PROP_ROWS = [
 
 <template>
   <h1>Settings</h1>
+  <section aria-labelledby="shortcuts-h">
+    <h2 id="shortcuts-h">Keyboard shortcuts</h2>
+    <label class="shortcut-toggle">
+      <input type="checkbox" data-testid="shortcuts-toggle" :checked="shortcutsEnabled" @change="setShortcutsEnabled(($event.target as HTMLInputElement).checked)" />
+      Single-key shortcuts (g then a letter, n, ?)
+    </label>
+    <p>Stored on this device only. Cmd or Ctrl+K always works.</p>
+  </section>
   <p v-if="hosted" role="status">Provider settings are available only when the app runs locally on your computer.</p>
   <p v-else-if="loadError" role="alert">{{ loadError }}</p>
   <template v-else-if="state">
@@ -252,6 +262,8 @@ const PROP_ROWS = [
 </template>
 
 <style scoped>
+.shortcut-toggle { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.shortcut-toggle input { width: 1.5rem; height: 1.5rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 section { margin-bottom: 1.5rem; }
 </style>

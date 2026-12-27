@@ -6,11 +6,13 @@ import Message from 'primevue/message'
 
 import { ApiError, PIPELINE_STATUSES, type EvaluationSummary, type PipelineStatus } from '@/api/client'
 import CrmImport from '@/components/CrmImport.vue'
+import { useUndoToast } from '@/composables/useUndoToast'
 import { statusLabel } from '@/format'
 import { useEvaluationsStore } from '@/stores/evaluations'
 import { useLeadNotificationsStore } from '@/stores/leadNotifications'
 
 const store = useEvaluationsStore()
+const toast = useUndoToast()
 const leads = useLeadNotificationsStore()
 const newOnly = ref(false)
 const markingAll = ref(false)
@@ -41,6 +43,15 @@ const sections = computed(() =>
   })),
 )
 
+// The toast shows whatever Error message this throws, so API failures keep their own text.
+async function undoCall(call: () => Promise<void>, fallback: string) {
+  try {
+    await call()
+  } catch (e) {
+    throw new Error(e instanceof ApiError ? e.message : fallback)
+  }
+}
+
 // The select is controlled by the item's status, so a failed change leaves the old value (reset below for the DOM).
 async function changeStatus(item: EvaluationSummary, ev: Event) {
   const el = ev.target as HTMLSelectElement
@@ -53,7 +64,12 @@ async function changeStatus(item: EvaluationSummary, ev: Event) {
     void leads.refresh()
     // The PATCH succeeded; if the reload failed, the load-error message below is shown instead.
     if (store.error) return
-    announcement.value = `${item.name} moved from ${statusLabel(statusOf(item))} to ${statusLabel(status)}.`
+    const from = statusOf(item)
+    announcement.value = `${item.name} moved from ${statusLabel(from)} to ${statusLabel(status)}.`
+    toast.show(`${item.name} moved to ${statusLabel(status)}.`, async () => {
+      await undoCall(() => store.setStatus(item.id, from), 'Could not change status.')
+      return `${item.name} moved back to ${statusLabel(from)}.`
+    })
   } catch (e) {
     el.value = statusOf(item)
     actionError.value = e instanceof ApiError ? e.message : 'Could not change status.'
@@ -99,6 +115,10 @@ async function setArchived(id: string, name: string, value: boolean) {
     await store.setArchived(id, value)
     void leads.refresh()
     announcement.value = value ? `${name} archived.` : `${name} restored to your active evaluations.`
+    toast.show(announcement.value, async () => {
+      await undoCall(() => store.setArchived(id, !value), `Could not ${value ? 'unarchive' : 'archive'}.`)
+      return !value ? `${name} archived.` : `${name} restored to your active evaluations.`
+    })
   } catch (e) {
     actionError.value = e instanceof ApiError ? e.message : `Could not ${value ? 'archive' : 'unarchive'}.`
   } finally {

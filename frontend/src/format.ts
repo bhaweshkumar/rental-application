@@ -15,6 +15,12 @@ export const formatCurrency = (n: Num) => fixed(n, (s) => `$${s}`)
 export const formatPercent = (n: Num) => fixed(n, (s) => `${s}%`)
 export const formatRatio = (n: Num) => fixed(n, (s) => `${s}x`)
 
+const whole = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+const plain = new Intl.NumberFormat('en-US')
+const finite = (n: Num): n is number => typeof n === 'number' && Number.isFinite(n)
+export const formatCurrencyWhole = (n: Num) => (finite(n) ? whole.format(n) : null)
+export const formatNumber = (n: Num) => (finite(n) ? plain.format(n) : null)
+
 // Assessment labels (Q-3): API values stay lowercase; display text comes from this one map.
 export const ASSESSMENT_LABELS: Record<string, string> = {
   pass: 'Meets criteria',

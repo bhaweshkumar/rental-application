@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatCurrency, formatPercent, formatRatio } from '@/format'
+import { formatCurrency, formatCurrencyWhole, formatNumber, formatPercent, formatRatio } from '@/format'
 
 describe('format', () => {
   it('currency: zero, negative, rounding, large, null', () => {
@@ -28,5 +28,23 @@ describe('format', () => {
     expect(formatRatio(-0.5)).toBe('-0.50x')
     expect(formatRatio(1e6)).toBe('1,000,000.00x')
     expect(formatRatio(null)).toBeNull()
+  })
+  it('currencyWhole: whole dollars, same as the old local helpers', () => {
+    expect(formatCurrencyWhole(0)).toBe('$0')
+    expect(formatCurrencyWhole(1234.5)).toBe('$1,235')
+    expect(formatCurrencyWhole(-1234.4)).toBe('-$1,234')
+    expect(formatCurrencyWhole(1e12)).toBe('$1,000,000,000,000')
+    expect(formatCurrencyWhole(null)).toBeNull()
+    expect(formatCurrencyWhole(undefined)).toBeNull()
+    expect(formatCurrencyWhole(Number.NaN)).toBeNull()
+  })
+  it('number: en-US grouping', () => {
+    expect(formatNumber(0)).toBe('0')
+    expect(formatNumber(1234567)).toBe('1,234,567')
+    expect(formatNumber(-1500)).toBe('-1,500')
+    expect(formatNumber(1.23456)).toBe('1.235')
+    expect(formatNumber(1e12)).toBe('1,000,000,000,000')
+    expect(formatNumber(null)).toBeNull()
+    expect(formatNumber(Number.POSITIVE_INFINITY)).toBeNull()
   })
 })
