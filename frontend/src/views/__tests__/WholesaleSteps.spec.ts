@@ -75,6 +75,25 @@ describe('Wholesale step list and redirects (REQ-1007)', () => {
     expect(replace).toHaveBeenCalledOnce()
   })
 
+  it('walks the Wholesale steps in order from Property to Decision', async () => {
+    update.mockImplementation(async (_id, body) => detail({ revision: body.expected_revision + 1 }))
+    const { w, router } = await mountAt('/app/deals/e1/property')
+    const seen = [router.currentRoute.value.params.step]
+    for (let i = 0; i < 3; i++) {
+      await w.findAll('button').find((b) => b.text().startsWith('Next'))!.trigger('click')
+      await flushPromises()
+      seen.push(router.currentRoute.value.params.step)
+    }
+    expect(seen).toEqual(['property', 'wholesale', 'analysis', 'decision'])
+  })
+
+  it('renders the Wholesale plan on its own step and sets the title', async () => {
+    const { w } = await mountAt('/app/deals/e1/wholesale')
+    expect(w.get('h1').text()).toContain('Wholesale plan')
+    expect(w.find('#f-wholesale-assignment_fee').exists()).toBe(true)
+    expect(document.title).toBe('Wholesale plan · Oak')
+  })
+
   it('keeps the LTR flow unchanged: seven steps', async () => {
     get.mockResolvedValue(detail({ strategy: 'ltr' }))
     const { w, router, replace } = await mountAt('/app/deals/e1/income')
