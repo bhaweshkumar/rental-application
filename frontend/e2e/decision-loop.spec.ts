@@ -27,21 +27,21 @@ async function seed(request: APIRequestContext, fill: boolean) {
 
 test('incomplete evaluation blocks pursue with a reason and links to the missing step', async ({ page, request }) => {
   const id = await seed(request, false)
-  await page.goto(`/evaluations/${id}/decision`)
+  await page.goto(`/app/deals/${id}/decision`)
   await expect(page.getByTestId('decision-status')).toContainText('Needs review')
   await expect(page.getByTestId('decide-pursue')).toHaveAttribute('aria-disabled', 'true')
   await expect(page.locator('#why-pursue')).toContainText('Fill in the missing fields first')
-  await expect(page.locator('section[aria-labelledby="missing-h"] a').first()).toHaveAttribute('href', `/evaluations/${id}/property`)
+  await expect(page.locator('section[aria-labelledby="missing-h"] a').first()).toHaveAttribute('href', `/app/deals/${id}/property`)
 })
 
 test('save analysis, record pursue, then an edit marks history outdated and the snapshot stays read-only', async ({ page, request }) => {
   const id = await seed(request, true)
 
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await page.getByTestId('save-analysis').click()
   await expect(page.getByTestId('save-analysis-status')).toContainText('Analysis saved.')
 
-  await page.goto(`/evaluations/${id}/decision`)
+  await page.goto(`/app/deals/${id}/decision`)
   await expect(page.getByTestId('decide-pursue')).not.toHaveAttribute('aria-disabled', 'true')
   await page.getByTestId('decide-pursue').click()
   await expect(page.getByTestId('decision-message')).toContainText('Recorded: pursue.')
@@ -52,7 +52,7 @@ test('save analysis, record pursue, then an edit marks history outdated and the 
   })
   expect(put.ok()).toBeTruthy()
 
-  await page.goto(`/evaluations/${id}/history`)
+  await page.goto(`/app/deals/${id}/history`)
   await expect(page.getByText('Saved analysis')).toBeVisible()
   await expect(page.getByText('Outdated: inputs changed since this record was made').first()).toBeVisible()
 
@@ -63,7 +63,7 @@ test('save analysis, record pursue, then an edit marks history outdated and the 
 
 test('decision, history, and activity pages have no axe violations', async ({ page, request }) => {
   const id = await seed(request, true)
-  for (const path of [`/evaluations/${id}/decision`, `/evaluations/${id}/history`, `/evaluations/${id}/activity`]) {
+  for (const path of [`/app/deals/${id}/decision`, `/app/deals/${id}/history`, `/app/deals/${id}/activity`]) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()

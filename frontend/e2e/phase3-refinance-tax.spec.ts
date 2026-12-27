@@ -41,7 +41,7 @@ const VA = { arv: 300000, refinance_ltv_pct: 75 }
 test('refinance: hand figures, closing costs unknown until entered, explicit 0 is known', async ({ page, request }) => {
   const id = await create(request)
   await put(request, id, { ...BASE, value_add: VA })
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   const refi = page.getByTestId('refinance')
   await expect(page.getByTestId('refi-arv')).toHaveText('$300,000.00')
   await expect(page.getByTestId('refi-ltv')).toHaveText('75.00%')
@@ -66,7 +66,7 @@ test('refinance: hand figures, closing costs unknown until entered, explicit 0 i
 test('refinance: cash purchase has no loan to pay off', async ({ page, request }) => {
   const id = await create(request)
   await put(request, id, { ...BASE, financing: { purchase_mode: 'cash' }, value_add: VA, refinance: { stabilization_months: 12, closing_costs: 4000 } })
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(page.getByTestId('refi-payoff')).toHaveText('No loan to pay off')
   await expect(page.getByTestId('refi-cash')).toHaveText('$221,000.00')
 })
@@ -74,7 +74,7 @@ test('refinance: cash purchase has no loan to pay off', async ({ page, request }
 test('value-add cash out is labeled and points to Refinance', async ({ page, request }) => {
   const id = await create(request)
   await put(request, id, { ...BASE, value_add: VA })
-  await page.goto(`/evaluations/${id}/value_add`)
+  await page.goto(`/app/deals/${id}/value_add`)
   await expect(page.getByText('before payoff and closing costs').first()).toBeVisible()
   await expect(page.getByTestId('va-refi-pointer')).toContainText('Refinance section')
 })
@@ -82,7 +82,7 @@ test('value-add cash out is labeled and points to Refinance', async ({ page, req
 test('depreciation: unavailable until land share, then hand figures; cost segregation needs saved shares', async ({ page, request }) => {
   const id = await create(request)
   await put(request, id, BASE)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(page.getByTestId('dep-status')).toContainText('unavailable')
   await expect(page.getByTestId('dep-y1-total')).toHaveText('Unavailable')
   await expect(page.getByTestId('depreciation')).toContainText('not tax advice')
@@ -106,7 +106,7 @@ test('depreciation: unavailable until land share, then hand figures; cost segreg
 test('out-of-range refinance and depreciation values are rejected in the form', async ({ page, request }) => {
   const id = await create(request)
   await put(request, id, BASE)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   for (const [label, bad] of [['Stabilization period', '121'], ['Refinance interest rate', '101'], ['Land share of purchase price', '-1']] as const) {
     const f = page.getByLabel(label, { exact: true })
     await f.fill(bad)

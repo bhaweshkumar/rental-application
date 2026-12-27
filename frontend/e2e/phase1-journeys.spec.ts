@@ -65,7 +65,7 @@ const value = (page: Page, k: string) => page.getByTestId(`value-${k}`)
 
 test('financed: results, saved analysis, pursue, and the snapshot in history', async ({ page, request }) => {
   const { id } = await seed(request, FILLED)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(value(page, 'noi')).toHaveText('$19,536.00')
   await expect(value(page, 'dscr')).toHaveText('1.63x')
   await expect(value(page, 'total_cash_required')).toHaveText('$57,500.00')
@@ -75,11 +75,11 @@ test('financed: results, saved analysis, pursue, and the snapshot in history', a
 
   await page.getByTestId('save-analysis').click()
   await expect(page.getByTestId('save-analysis-status')).toContainText('Analysis saved.')
-  await page.goto(`/evaluations/${id}/decision`)
+  await page.goto(`/app/deals/${id}/decision`)
   await page.getByTestId('decide-pursue').click()
   await expect(page.getByTestId('decision-message')).toContainText('Recorded: pursue.')
 
-  await page.goto(`/evaluations/${id}/history`)
+  await page.goto(`/app/deals/${id}/history`)
   await expect(page.getByRole('link', { name: 'Decision: Pursue' })).toBeVisible()
   await page.getByRole('link', { name: 'Saved analysis' }).click()
   await expect(page.getByText('Net operating income: $19,536.00')).toBeVisible()
@@ -88,11 +88,11 @@ test('financed: results, saved analysis, pursue, and the snapshot in history', a
 
 test('financed: rate, term, and closing costs never sent keep the evaluation incomplete until entered', async ({ page, request }) => {
   const { id } = await seed(request, GAPS)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(page.getByTestId('incomplete')).toBeVisible()
   await expect(value(page, 'dscr')).toHaveText('Not available yet')
 
-  await page.goto(`/evaluations/${id}/financing`)
+  await page.goto(`/app/deals/${id}/financing`)
   await page.getByLabel('Interest rate').fill('7')
   await page.getByLabel('Loan term').fill('25')
   await page.getByLabel('Closing costs').fill('2')
@@ -108,7 +108,7 @@ test('financed: rate, term, and closing costs never sent keep the evaluation inc
 
 test('cash: DSCR not applicable, initial cash includes closing costs and repairs, pursue allowed', async ({ page, request }) => {
   const { id } = await seed(request, CASH)
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   await expect(page.getByTestId('status-dscr')).toContainText('Not applicable')
   await expect(page.getByTestId('status-dscr')).toContainText('DSCR does not apply to cash purchases.')
   await expect(page.getByTestId('status-dscr')).not.toContainText('Not met')
@@ -120,7 +120,7 @@ test('cash: DSCR not applicable, initial cash includes closing costs and repairs
   await expect(value(page, 'monthly_cash_flow')).toHaveText('$1,628.00')
   await scan(page)
 
-  await page.goto(`/evaluations/${id}/decision`)
+  await page.goto(`/app/deals/${id}/decision`)
   await expect(page.getByTestId('decide-pursue')).not.toHaveAttribute('aria-disabled', 'true')
   await page.getByTestId('decide-pursue').click()
   await expect(page.getByTestId('decision-message')).toContainText('Recorded: pursue.')
@@ -130,7 +130,7 @@ test('cash: the financing step hides loan fields and keeps closing costs', async
   const res = await request.post('/api/v1/evaluations', { data: { name: `P1 ${Math.random().toString(36).slice(2, 8)}`, address: '1 Oak St' } })
   const id = (await res.json()).data.id as string
   const loanFields = ['Down payment entry', 'Loan-to-value (LTV)', 'Interest rate', 'Loan term']
-  await page.goto(`/evaluations/${id}/financing`)
+  await page.goto(`/app/deals/${id}/financing`)
   await expect(page.getByRole('radio', { name: 'Cash' })).not.toBeChecked()
   await expect(page.getByRole('radio', { name: 'Financed' })).not.toBeChecked()
   await expect(page.getByLabel('Closing costs')).toHaveCount(0) // nothing to enter until a mode is chosen
@@ -155,20 +155,20 @@ test('incomplete: pursue blocked with a gaps list and link; investigate allowed 
   const blocked = await decide(request, gaps.id, gaps.revision, 'pursue')
   expect(blocked.status()).toBe(422)
 
-  await page.goto(`/evaluations/${gaps.id}/decision`)
+  await page.goto(`/app/deals/${gaps.id}/decision`)
   await expect(page.getByTestId('decide-pursue')).toHaveAttribute('aria-disabled', 'true')
   await expect(page.locator('#why-pursue')).toContainText('Fill in the missing fields first')
   await expect(page.getByTestId('decide-investigate_further')).not.toHaveAttribute('aria-disabled', 'true')
   const link = page.locator('section[aria-labelledby="missing-h"] a')
-  await expect(link).toHaveAttribute('href', `/evaluations/${gaps.id}/financing`)
+  await expect(link).toHaveAttribute('href', `/app/deals/${gaps.id}/financing`)
   await link.click()
   await expect(page).toHaveURL(/\/financing$/)
   await expect(page.getByLabel('Interest rate')).toBeVisible()
 
-  await page.goto(`/evaluations/${gaps.id}/decision`)
+  await page.goto(`/app/deals/${gaps.id}/decision`)
   await page.getByTestId('decide-investigate_further').click()
   await expect(page.getByTestId('decision-message')).toContainText('Recorded: investigate_further.')
-  await page.goto(`/evaluations/${gaps.id}/history`)
+  await page.goto(`/app/deals/${gaps.id}/history`)
   await page.getByRole('link', { name: 'Decision: Investigate further' }).click()
   await expect(page.getByRole('heading', { name: 'Missing at this time' })).toBeVisible()
   await expect(page.locator('section[aria-labelledby="miss-h"] p')).not.toHaveText('')
@@ -185,11 +185,11 @@ test('incomplete: pursue blocked with a gaps list and link; investigate allowed 
 
 test('edited after a decision: history marks it Outdated, the snapshot stays read-only and unchanged, a new decision works', async ({ page, request }) => {
   const { id, revision } = await seed(request, FILLED)
-  await page.goto(`/evaluations/${id}/decision`)
+  await page.goto(`/app/deals/${id}/decision`)
   await page.getByTestId('decide-pursue').click()
   await expect(page.getByTestId('decision-message')).toContainText('Recorded: pursue.')
 
-  await page.goto(`/evaluations/${id}/history`)
+  await page.goto(`/app/deals/${id}/history`)
   await expect(page.getByText('Outdated: inputs changed since this record was made')).toHaveCount(0)
   const first = page.getByRole('link', { name: 'Decision: Pursue' })
   const snapshotPath = (await first.getAttribute('href'))!
@@ -202,7 +202,7 @@ test('edited after a decision: history marks it Outdated, the snapshot stays rea
   const afterInput = (await edit.json()).data.revision as number
   expect(afterInput).toBe(revision + 1)
 
-  await page.goto(`/evaluations/${id}/history`)
+  await page.goto(`/app/deals/${id}/history`)
   await expect(page.getByText('Outdated: inputs changed since this record was made')).toHaveCount(1)
   await page.goto(snapshotPath)
   await expect(page.getByText('Net operating income: $19,536.00')).toBeVisible() // still the values at decision time
@@ -211,18 +211,18 @@ test('edited after a decision: history marks it Outdated, the snapshot stays rea
   await expect(page.locator('input, textarea')).toHaveCount(0)
 
   // A new decision on the edited evaluation is possible and is current.
-  await page.goto(`/evaluations/${id}/decision`)
+  await page.goto(`/app/deals/${id}/decision`)
   await expect(page.getByText('Outdated: inputs changed since this decision.')).toBeVisible()
   await page.getByTestId('decide-pursue').click()
   await expect(page.getByTestId('decision-message')).toContainText('Recorded: pursue.')
-  await page.goto(`/evaluations/${id}/history`)
+  await page.goto(`/app/deals/${id}/history`)
   await expect(page.getByText('Outdated: inputs changed since this record was made')).toHaveCount(1)
 
   // A criterion target edit is an edit too: both decisions are now Outdated.
   const target = await request.put(`/api/v1/evaluations/${id}`, { data: { expected_revision: afterInput, inputs: { criteria: { dscr_target: 1.5 } } } })
   expect(target.ok()).toBeTruthy()
   expect((await target.json()).data.revision).toBe(afterInput + 1)
-  await page.goto(`/evaluations/${id}/history`)
+  await page.goto(`/app/deals/${id}/history`)
   await expect(page.getByText('Outdated: inputs changed since this record was made')).toHaveCount(2)
   await page.goto(snapshotPath)
   await expect(page.getByText('Net operating income: $19,536.00')).toBeVisible()
@@ -234,7 +234,7 @@ test('archive: leaves the active list, read-only when opened, unarchive restores
   expect((await decide(request, id, revision, 'pursue')).ok()).toBeTruthy()
   const counted = { ...before, pursue: before.pursue + 1, complete_decisions: before.complete_decisions + 1 }
 
-  await page.goto('/properties')
+  await page.goto('/app/deals')
   await expect(page.getByRole('link', { name: `Resume ${name}`, exact: true })).toBeVisible()
   await page.getByTestId(`archive-${id}`).click()
   await expect(page.getByTestId('archive-announcement')).toContainText(`${name} archived.`)
@@ -248,26 +248,26 @@ test('archive: leaves the active list, read-only when opened, unarchive restores
   await scan(page)
 
   // Opening the URL directly: banner, disabled inputs, and the API refuses edits.
-  await page.goto(`/evaluations/${id}/financing`)
+  await page.goto(`/app/deals/${id}/financing`)
   await expect(page.getByTestId('archived-banner')).toContainText('archived and read-only')
   await expect(page.getByRole('radio', { name: 'Cash' })).toBeDisabled()
   await expect(page.getByLabel('Closing costs')).toBeDisabled()
   await scan(page)
-  await page.goto(`/evaluations/${id}/decision`)
+  await page.goto(`/app/deals/${id}/decision`)
   await expect(page.getByTestId('decide-pursue')).toBeDisabled()
   const refused = await request.put(`/api/v1/evaluations/${id}`, { data: { expected_revision: revision, inputs: { purchase_price: 250000 } } })
   expect(refused.status()).toBe(409)
 
   await expectPanel(page, counted) // archived decisions still count
 
-  await page.goto('/properties')
+  await page.goto('/app/deals')
   await page.getByTestId('archived-toggle').click()
   await page.getByTestId(`unarchive-${id}`).click()
   await expect(page.getByTestId('archive-announcement')).toContainText(`${name} restored to your active evaluations.`)
-  await page.goto(`/evaluations/${id}/financing`)
+  await page.goto(`/app/deals/${id}/financing`)
   await expect(page.getByTestId('archived-banner')).toHaveCount(0)
   await expect(page.getByRole('radio', { name: 'Cash' })).toBeEnabled()
   await expect(page.getByLabel('Closing costs')).toBeEnabled()
-  await page.goto('/properties')
+  await page.goto('/app/deals')
   await expect(page.getByRole('link', { name: `Resume ${name}`, exact: true })).toBeVisible()
 })

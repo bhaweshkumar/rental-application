@@ -41,7 +41,7 @@ test('create, fill, reach Analysis, restart backend, resume: identical values', 
   rmSync(DB, { force: true })
   await startBackend()
 
-  await page.goto('/evaluate/new')
+  await page.goto('/app/deals/new')
   await page.getByLabel('Evaluation name').fill('Restart check')
   await page.getByLabel('Property address').fill('9 Elm Ct')
   await page.getByRole('button', { name: 'Start evaluation' }).click()

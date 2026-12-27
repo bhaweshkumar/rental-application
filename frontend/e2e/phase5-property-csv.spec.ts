@@ -8,7 +8,7 @@ const tag = () => Math.random().toString(36).slice(2, 8)
 test('CSV import creates an incomplete evaluation, skips a duplicate and lists ignored columns', async ({ page }) => {
   const street = `${tag()} Maple St`
   const csv = `Property Address,State,Price,Rent,Owner Name\n${street},TX,"$200,000",1500,x\n${street},TX,,,\n`
-  await page.goto('/properties')
+  await page.goto('/app/deals/import')
   await page.getByLabel('Property list (CSV)').check()
   await page.getByLabel('Property list CSV file').setInputFiles({ name: 'p.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
 

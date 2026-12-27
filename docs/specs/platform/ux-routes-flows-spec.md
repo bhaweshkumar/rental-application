@@ -288,6 +288,8 @@ Tabs appear only when there is relevant data or the user has the capability. A d
 
 ### 4.6 App workspace — Money, maintenance, sales, inbox, reports, settings
 
+> **Amendment (2026-12-27, Phase 7 workspace shell):** provider keys, the lead webhook and the shortcut toggle of the local app live at `/app/settings/integrations`. This package had no section for them. See `docs/specs/phase-7-workspace-shell-spec.md`.
+
 | Route | Page | Module | Phase |
 |---|---|---|---|
 | `/app/money/rent-roll` | Rent roll | M11 | P3 |

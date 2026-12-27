@@ -25,13 +25,13 @@ test('backend down shows an error and Retry recovers', async ({ page }) => {
 
 test('create, resume visibility, and duplicate independence', async ({ page }) => {
   const name = `E2E ${uid()}`
-  await page.goto('/evaluate/new')
+  await page.goto('/app/deals/new')
   await page.getByRole('button', { name: 'Start evaluation' }).click()
   await expect(page.locator('#eval-name-err')).toBeVisible()
   await page.getByLabel('Evaluation name').fill(name)
   await page.getByLabel('Property address').fill('1 Test St')
   await page.getByRole('button', { name: 'Start evaluation' }).click()
-  await expect(page).toHaveURL(/\/evaluations\/[^/]+\/property$/)
+  await expect(page).toHaveURL(/\/app\/deals\/[^/]+\/property$/)
   const id = page.url().split('/').at(-2)!
 
   // New evaluation is incomplete: Home offers resume to its current step.
@@ -39,11 +39,11 @@ test('create, resume visibility, and duplicate independence', async ({ page }) =
   const resume = page.getByRole('link', { name: 'Resume evaluation' })
   await expect(resume).toBeVisible()
   // Resume targets the latest incomplete evaluation, which other specs sharing the DB may own.
-  await expect(resume).toHaveAttribute('href', /^\/evaluations\/[^/]+\/[a-z]+$/)
-  await expect(page.getByRole('link', { name })).toHaveAttribute('href', new RegExp(`^/evaluations/${id}/`))
+  await expect(resume).toHaveAttribute('href', /^\/app\/deals\/[^/]+\/[a-z]+$/)
+  await expect(page.getByRole('link', { name })).toHaveAttribute('href', new RegExp(`^/app/deals/${id}/`))
 
-  // Duplicate from My Properties; copy is a separate record.
-  await page.goto('/properties')
+  // Duplicate from Deals; copy is a separate record.
+  await page.goto('/app/deals')
   await page.getByRole('button', { name: `Duplicate ${name}`, exact: true }).click()
   await expect(page.getByRole('button', { name: `Duplicate ${name} (copy)` })).toBeVisible()
   const copyHref = await page.getByRole('link', { name: `Resume ${name} (copy)` }).getAttribute('href')

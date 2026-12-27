@@ -80,7 +80,7 @@ are in Appendix B of `docs/specs/2026-12-21-vue-redesign-slice-1-spec.md`.
   block (phase, state, risk label with as-of date and disclaimer, vacancy with
   "Default for <phase>" or "Your override"). Risk labels are assumptions, not scores;
   states other than Texas, Indiana, Alabama, New Jersey and California are Unknown.
-- Compare (`/compare`) ranks 2 to 6 saved evaluations by one metric through
+- Compare (`/app/deals/compare`) ranks 2 to 6 saved evaluations by one metric through
   `GET /api/v1/evaluations/compare`. It is read-only, and Unknown values are shown as
   Unknown.
 - No database migration: Alembic head stays `0001_initial_schema`; value-add inputs
@@ -174,7 +174,7 @@ root `README.md`. The e2e backends use `LOCAL_AUTH_DISABLED=true` and need no fi
 
 ## Phase 4 pipeline
 
-- My Properties groups the active set into four sections in a fixed order (Analysis, Under Contract, Closed,
+- Deals (`/app/deals`, formerly My Properties) groups the active set into four sections in a fixed order (Analysis, Under Contract, Closed,
   Rejected), each heading showing its count, with empty sections saying so. Each row has a labeled status selector
   and a polite live-region announcement ("moved from X to Y"); a failed change shows an error and restores the
   selector. The archived view shows status as read-only text. Any status may change to any other.
@@ -187,7 +187,7 @@ root `README.md`. The e2e backends use `LOCAL_AUTH_DISABLED=true` and need no fi
 
 ## Phase 5 property CSV import
 
-- The import panel on My Properties has a format choice: "CRM deals (JSON)" or "Property list (CSV)". The choice
+- The CRM import (`/app/deals/import`, linked from Deals) has a format choice: "CRM deals (JSON)" or "Property list (CSV)". The choice
   changes the accepted file types, help text (with the recognized headers) and endpoint
   (`POST /api/v1/imports/property-csv`). The CSV report adds the ignored columns.
 - Blank cells stay unknown; nothing is zero-filled. Rows matching an existing address (archived included) or an
@@ -197,11 +197,11 @@ root `README.md`. The e2e backends use `LOCAL_AUTH_DISABLED=true` and need no fi
 
 ## Phase 5e lead notifications
 
-- The My Properties nav link shows a badge with the unread lead count (99+ above 99; accessible name "My Properties,
-  3 new leads"; a polite live region announces increases). The count loads on start, refreshes when the tab becomes
+- The Deals nav link and the top bar bell show the unread lead count (99+ above 99; accessible names "Deals,
+  3 new leads" and "Notifications, 3 new leads"; the bell opens `/app/deals?leads=new`; a polite live region announces increases). The count loads on start, refreshes when the tab becomes
   visible and polls every 60 seconds while it is visible; it stops after a 401 or 403 and keeps the last count on a
   failed poll.
-- Opening an unread active lead marks it seen. My Properties has a "New" filter, a "New" marker on unread rows and a
+- Opening an unread active lead marks it seen. Deals has a "New" filter, a "New" marker on unread rows and a
   "Mark all seen" button. Seen state is `other_details.lead.seen_at`; it never changes revision, `updated_at` or list order.
 - `e2e/phase5-lead-notifications.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
   (throwaway database, no other server on ports 8000 and 5173).
@@ -211,13 +211,13 @@ root `README.md`. The e2e backends use `LOCAL_AUTH_DISABLED=true` and need no fi
 - Settings has a Webhook section: generate or rotate a secret (shown once, with a copy button), delete it, and the
   endpoint path (`POST /api/v1/webhooks/leads`, header `X-Webhook-Secret`, optional `X-Delivery-Id`). The app does not
   expose itself publicly; a sender such as Zapier needs a tunnel you open yourself.
-- Leads arrive unenriched. My Properties tags them "Lead"; the Property step shows a read-only "Lead details" block.
+- Leads arrive unenriched. Deals tags them "Lead"; the Property step shows a read-only "Lead details" block.
 - `e2e/phase5-webhook-lead.spec.ts` is written but not yet executed; run it like the Phase 2 journeys
   (throwaway database, no other server on ports 8000 and 5173).
 
 ## Phase 5a provider settings
 
-- Settings (`/settings`, in the main navigation) holds the RentCast API key (password field, never shown again, only
+- Settings (`/app/settings/integrations`, in the main navigation) holds the RentCast API key (password field, never shown again, only
   the last 4 characters), a consent switch (off by default), test connection (one request) and a lookup preview
   (up to 3 requests, saves nothing). Local mode only; hosted mode shows an explanatory message.
 - The key and consent live in files under `~/.rental-platform/` (override with `PROVIDER_CONFIG_DIR`), mode 0600 in a
@@ -243,3 +243,15 @@ treats `GET /` returning 200 as healthy. It does not run `npm install`.
   value is edited. The record is stored as `inputs.provider_sources` and kept in saved snapshots.
 - `e2e/phase5-enrichment.spec.ts` mocks the provider API and is written but not yet executed; run it like the
   Phase 5a spec, after stopping the servers on :8000 and :5173.
+
+## Phase 7 workspace shell
+
+- All screens live under `/app` (`docs/specs/phase-7-workspace-shell-spec.md`): `/app` (Home), `/app/deals`,
+  `/app/deals/new`, `/app/deals/compare`, `/app/deals/import`, `/app/deals/:id/:step`, `/app/deals/:id/history`,
+  `/app/deals/:id/activity` and `/app/settings/integrations`. Old paths (`/evaluate/new`, `/properties`, `/compare`,
+  `/evaluations/...`, `/settings`) redirect with `replace`, keeping params, query and hash
+  (`src/router/legacyRedirects.ts`). API paths (`/api/v1/evaluations/...`) are unchanged.
+- `src/workspaceNav.ts` is the navigation registry (live, planned or hidden entries, and the "+ New" menu).
+  `TopBar.vue` holds the search button, "+ New", the lead bell and the account menu; `PageHeader.vue` shows the deal
+  name and strategy chip on deal routes.
+- `e2e/` specs use the new paths and include one redirect journey; they have not been run (see the spec).

@@ -29,7 +29,7 @@ async function seed(request: APIRequestContext, fill: boolean) {
 
 test('blocked decision page (incomplete inputs) has no axe violations', async ({ page, request }) => {
   const id = await seed(request, false)
-  await page.goto(`/evaluations/${id}/decision`)
+  await page.goto(`/app/deals/${id}/decision`)
   await expect(page.getByTestId('decide-pursue')).toHaveAttribute('aria-disabled', 'true')
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()
   expect(violations.map((v) => v.id)).toEqual([])
@@ -38,21 +38,21 @@ test('blocked decision page (incomplete inputs) has no axe violations', async ({
 test('keyboard only: save analysis, record pursue, open history and the saved snapshot', async ({ page, request }) => {
   const id = await seed(request, true)
 
-  await page.goto(`/evaluations/${id}/analysis`)
+  await page.goto(`/app/deals/${id}/analysis`)
   const save = page.getByTestId('save-analysis')
   await save.focus()
   await expect(save).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('save-analysis-status')).toContainText('Analysis saved.')
 
-  await page.goto(`/evaluations/${id}/decision`)
+  await page.goto(`/app/deals/${id}/decision`)
   const pursue = page.getByTestId('decide-pursue')
   await pursue.focus()
   await expect(pursue).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('decision-message')).toContainText('Recorded: pursue.')
 
-  await page.goto(`/evaluations/${id}/history`)
+  await page.goto(`/app/deals/${id}/history`)
   const snapshotLink = page.getByRole('link', { name: 'Saved analysis' })
   await snapshotLink.focus()
   await expect(snapshotLink).toBeFocused()

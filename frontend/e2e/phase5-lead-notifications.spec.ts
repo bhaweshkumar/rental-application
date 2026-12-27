@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test'
 const tag = () => Math.random().toString(36).slice(2, 8)
 
 test('badge counts new leads, opening one clears it, Mark all seen clears the rest', async ({ page, request }) => {
-  await page.goto('/settings')
+  await page.goto('/app/settings/integrations')
   await page.getByTestId('webhook-generate').click()
   const secret = (await page.getByTestId('webhook-secret').textContent()) ?? ''
   const post = (address: string) =>
@@ -15,8 +15,8 @@ test('badge counts new leads, opening one clears it, Mark all seen clears the re
   expect((await post(a)).status()).toBe(201)
   expect((await post(b)).status()).toBe(201)
 
-  await page.goto('/properties')
-  const nav = page.getByRole('link', { name: /^My Properties, \d+ new leads?$/ })
+  await page.goto('/app/deals')
+  const nav = page.getByRole('link', { name: /^Deals, \d+ new leads?$/ })
   await expect(nav).toBeVisible()
   const before = Number(/(\d+) new/.exec((await nav.getAttribute('aria-label')) ?? '')?.[1])
   expect(before).toBeGreaterThanOrEqual(2)
@@ -30,11 +30,11 @@ test('badge counts new leads, opening one clears it, Mark all seen clears the re
 
   await rowA.getByRole('link', { name: /Resume/ }).click()
   await expect(page.getByTestId('lead-details')).toBeVisible()
-  await page.goto('/properties')
+  await page.goto('/app/deals')
   await expect(page.getByRole('listitem').filter({ hasText: a }).getByTestId('new-marker')).toHaveCount(0)
 
   await page.getByTestId('mark-all-seen').click()
   await expect(page.getByTestId('new-marker')).toHaveCount(0)
-  await expect(page.getByRole('link', { name: /new lead/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /\d+ new leads?/ })).toHaveCount(0)
   await expect(page.getByTestId('mark-all-seen')).toBeFocused()
 })

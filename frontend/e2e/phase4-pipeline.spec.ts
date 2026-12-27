@@ -11,7 +11,7 @@ test('status change moves the row, persists after reload, and shows in Activity'
   expect(res.ok()).toBeTruthy()
   const id = (await res.json()).data.id as string
 
-  await page.goto('/properties')
+  await page.goto('/app/deals')
   const analysis = page.locator('[data-testid="section-analysis"]')
   await expect(analysis.getByText(name)).toBeVisible()
 
@@ -27,6 +27,6 @@ test('status change moves the row, persists after reload, and shows in Activity'
   expect(detail.data.revision).toBe(1)
   expect(detail.data.status).toBe('under_contract')
 
-  await page.goto(`/evaluations/${id}/activity`)
+  await page.goto(`/app/deals/${id}/activity`)
   await expect(page.getByText('Status changed: Analysis to Under Contract')).toBeVisible()
 })

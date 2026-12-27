@@ -9,7 +9,7 @@ async function seed(request: APIRequestContext) {
 
 test('fill steps 1-4, leave, return: data persists', async ({ page, request }) => {
   const id = await seed(request)
-  await page.goto(`/evaluations/${id}/property`)
+  await page.goto(`/app/deals/${id}/property`)
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Property')
   await expect(page.getByLabel('Property address')).toHaveValue('12 Pine Rd')
 
@@ -42,8 +42,8 @@ test('fill steps 1-4, leave, return: data persists', async ({ page, request }) =
   await expect(page.getByRole('status').filter({ hasText: /Saved/ })).toBeVisible()
 
   // Leave the workspace entirely, then return.
-  await page.goto('/properties')
-  await page.goto(`/evaluations/${id}/property`)
+  await page.goto('/app/deals')
+  await page.goto(`/app/deals/${id}/property`)
   await expect(page.getByLabel('Asset type')).toHaveValue('Condo')
   await expect(page.getByLabel('State')).toHaveValue('Texas')
   await expect(page.getByLabel('Square feet')).toHaveValue('950')
@@ -60,7 +60,7 @@ test('fill steps 1-4, leave, return: data persists', async ({ page, request }) =
 
 test('out-of-bounds value shows a linked error and is not saved', async ({ page, request }) => {
   const id = await seed(request)
-  await page.goto(`/evaluations/${id}/financing`)
+  await page.goto(`/app/deals/${id}/financing`)
   await page.getByRole('radio', { name: 'Financed' }).check()
   const ltv = page.getByLabel('Loan-to-value (LTV)')
   await ltv.fill('0')
@@ -84,7 +84,7 @@ test('API 422 error appears next to its field', async ({ page, request }) => {
       },
     })
   })
-  await page.goto(`/evaluations/${id}/property`)
+  await page.goto(`/app/deals/${id}/property`)
   await page.getByLabel('Square feet').fill('900')
   await page.getByLabel('Square feet').blur()
   await expect(page.locator('#f-property-sq_ft-err')).toContainText('server says no')
@@ -92,7 +92,7 @@ test('API 422 error appears next to its field', async ({ page, request }) => {
 
 test('keyboard: Tab moves between labeled fields', async ({ page, request }) => {
   const id = await seed(request)
-  await page.goto(`/evaluations/${id}/income`)
+  await page.goto(`/app/deals/${id}/income`)
   await page.getByLabel('Monthly rent').focus()
   await page.keyboard.press('Tab')
   await expect(page.getByLabel('Other monthly income')).toBeFocused()

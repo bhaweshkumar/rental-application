@@ -7,7 +7,7 @@ const tag = () => Math.random().toString(36).slice(2, 8)
 
 test('generate a secret, post a lead, see the Lead tag and details, rotate, delete', async ({ page, request }) => {
   const street = `${tag()} Lead Ave`
-  await page.goto('/settings')
+  await page.goto('/app/settings/integrations')
   await page.getByTestId('webhook-generate').click()
   const secret = (await page.getByTestId('webhook-secret').textContent()) ?? ''
   expect(secret.length).toBeGreaterThan(20)
@@ -18,13 +18,13 @@ test('generate a secret, post a lead, see the Lead tag and details, rotate, dele
   expect(first.status()).toBe(201)
   expect((await hook(secret, { address: street.toUpperCase() })).status()).toBe(200)
 
-  await page.goto('/properties')
+  await page.goto('/app/deals')
   const row = page.getByRole('listitem').filter({ hasText: street })
   await expect(row.getByTestId('lead-tag')).toBeVisible()
   await row.getByRole('link', { name: /Resume/ }).click()
   await expect(page.getByTestId('lead-details')).toContainText('Dummy Seller')
 
-  await page.goto('/settings')
+  await page.goto('/app/settings/integrations')
   await page.getByTestId('webhook-generate').click()
   await expect(page.getByTestId('webhook-secret')).not.toHaveText(secret)
   expect((await hook(secret, { address: `${tag()} Old St` })).status()).toBe(401)
