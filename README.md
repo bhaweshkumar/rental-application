@@ -246,10 +246,18 @@ Phase 8 (Flip strategy, `docs/specs/phase-8-flip-strategy-spec.md`) needs no mig
 either. `flip` is enabled in the strategy registry (`backend/app/services/strategies.py`),
 its calculations live in `backend/app/services/calc/flip_service.py`, and its inputs are
 stored under the `flip` and `flip_criteria` keys of the existing evaluation JSON.
-`ENGINE_VERSION` is `2026.12.8`; LTR results and snapshots are unchanged, and Flip
+`ENGINE_VERSION` was `2026.12.8` then; LTR results and snapshots are unchanged, and Flip
 snapshots carry `strategy: "flip"` and a `results.flip` block (`schema_version` stays 2).
-Wholesale and short-term rental stay disabled. Status: implemented, pending acceptance;
-the Flip e2e specs are written but have not been run.
+Status: implemented, pending acceptance; the Flip e2e specs are written but have not been run.
+
+Phase 9 (Wholesale strategy, `docs/specs/phase-9-wholesale-strategy-spec.md`) needs no
+migration either. `wholesale` is enabled in the registry, its calculations live in
+`backend/app/services/calc/wholesale_service.py`, and its inputs are stored under the
+`wholesale` and `wholesale_criteria` keys of the evaluation JSON (ARV is the shared
+`value_add.arv`; the contract price is `purchase_price`). `ENGINE_VERSION` is `2026.12.9`;
+LTR and Flip results are unchanged, and Wholesale snapshots carry `strategy: "wholesale"` and a
+`results.wholesale` block (`schema_version` stays 2). Short-term rental stays disabled.
+Status: implemented, pending acceptance; the Wholesale e2e specs are written but have not been run.
 
 Phase 1 completion introduced no schema change: the Alembic head stays
 `0001_initial_schema`, and `ENGINE_VERSION` was `2026.12.3`. New inputs (purchase mode,

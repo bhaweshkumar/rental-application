@@ -37,9 +37,14 @@ interface FlipPayload {
   net_profit: Num; roi_pct: Num; annualized_roi_pct: Num; max_allowable_offer: Num; total_cash_needed: Num; hold_months: Num
   costs: Record<string, Num>
 }
+interface WholesalePayload {
+  end_buyer_max_price: Num; max_contract_price: Num; end_buyer_price: Num; spread: Num; fee_achievable: boolean | null
+  net_wholesale_profit: Num; end_buyer_profit_estimate: Num
+  costs: Record<string, Num>
+}
 interface RecordPayload {
   strategy?: string
-  results: { evaluation: EvalPayload; flip?: FlipPayload }
+  results: { evaluation: EvalPayload; flip?: FlipPayload; wholesale?: WholesalePayload }
   warnings: WarningItem[]
 }
 const payload = computed(() => (analysis.value?.payload ?? decision.value?.payload ?? null) as RecordPayload | null)
@@ -56,6 +61,19 @@ const FLIP_FIGURES = computed(() => {
     ['Hold', f.hold_months === null ? null : `${formatNumber(f.hold_months)} months`],
   ] as [string, string | null][]
 })
+// A Wholesale record renders the Wholesale figures it stored (REQ-1010).
+const wholesale = computed(() => payload.value?.results.wholesale ?? null)
+const WHOLESALE_FIGURES = computed(() => {
+  const w = wholesale.value
+  if (!w) return []
+  return [
+    ['Assignment fee', formatCurrency(w.costs.assignment_fee)], ['End-buyer MAO', formatCurrency(w.end_buyer_max_price)],
+    ['Spread vs contract', formatCurrency(w.spread)], ['Net wholesale profit', formatCurrency(w.net_wholesale_profit)],
+    ['End-buyer profit estimate', formatCurrency(w.end_buyer_profit_estimate)],
+    ['Max contract price', formatCurrency(w.max_contract_price)], ['End-buyer price', formatCurrency(w.end_buyer_price)],
+  ] as [string, string | null][]
+})
+const WHOLESALE_COST_LABELS: Record<string, string> = { assignment_fee: 'Assignment fee', marketing: 'Marketing cost', closing: 'Closing costs', total: 'Total costs' }
 const COST_LABELS: Record<string, string> = {
   purchase: 'Purchase price', closing: 'Closing costs', rehab_base: 'Rehab base', contingency: 'Contingency', rehab_total: 'Rehab total',
   holding: 'Holding costs', points: 'Loan points', interest: 'Loan interest', financing_total: 'Financing total', selling: 'Selling costs', all_in: 'All-in cost',
@@ -89,6 +107,16 @@ const title = computed(() => (kind === 'decision' ? `Decision: ${DECISION_LABELS
       <h2>Cost breakdown</h2>
       <ul class="metrics" data-testid="flip-snapshot-costs">
         <li v-for="(label, key) in COST_LABELS" :key="key">{{ label }}: {{ formatCurrency(flip.costs[key]) ?? 'Unknown' }}</li>
+      </ul>
+    </template>
+    <template v-else-if="wholesale">
+      <p data-testid="snapshot-strategy">Strategy when recorded: Wholesale</p>
+      <ul class="metrics" data-testid="wholesale-figures">
+        <li v-for="[label, value] in WHOLESALE_FIGURES" :key="label">{{ label }}: {{ value ?? 'Unknown' }}</li>
+      </ul>
+      <h2>Cost breakdown</h2>
+      <ul class="metrics" data-testid="wholesale-snapshot-costs">
+        <li v-for="(label, key) in WHOLESALE_COST_LABELS" :key="key">{{ label }}: {{ formatCurrency(wholesale.costs[key]) ?? 'Unknown' }}</li>
       </ul>
     </template>
     <ul v-else class="metrics">

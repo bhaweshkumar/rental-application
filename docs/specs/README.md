@@ -31,8 +31,8 @@
 - [Phase 10 UI polish](phase-10-ui-polish-spec.md): implemented, pending acceptance (e2e and visual review not done); approved 2026-12-27
   (REQ-1101 to REQ-1109); design tokens, layout grids and density, presentation only;
   not yet implemented.
-- [Phase 9 Wholesale strategy](phase-9-wholesale-strategy-spec.md): approved 2026-12-27
-  (REQ-1001 to REQ-1011); spec 3 of 4 for Flip, Wholesale and STR; not yet implemented.
+- [Phase 9 Wholesale strategy](phase-9-wholesale-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
+  (REQ-1001 to REQ-1011); spec 3 of 4 for Flip, Wholesale and STR.
 - [Phase 8 Flip strategy](phase-8-flip-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
   (REQ-901 to REQ-912); spec 2 of 4 for Flip, Wholesale and STR; built on the Phase 6
   foundation and the Phase 7 `/app` route tree; not yet implemented.
