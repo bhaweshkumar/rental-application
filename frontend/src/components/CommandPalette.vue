@@ -22,7 +22,7 @@ watch(paletteOpen, async (o) => {
   active.value = 0
   await nextTick()
   input.value?.focus()
-  // The archived view shares this store; reloading would swap the list under My Properties.
+  // The archived view shares this store; reloading would swap the list under Deals.
   if (!store.archived && (!store.loaded || store.error)) await store.load()
 })
 watch(query, () => (active.value = 0))
@@ -40,7 +40,7 @@ const options = computed<Option[]>(() => {
     : store.items
         .filter((i) => !i.archived && match(i.name))
         .slice(0, MAX_EVALUATIONS)
-        .map((i) => ({ id: `eval-${i.id}`, label: i.name, run: go(`/evaluations/${i.id}/${i.current_step}`) }))
+        .map((i) => ({ id: `eval-${i.id}`, label: i.name, run: go(`/app/deals/${i.id}/${i.current_step}`) }))
   return [...commands.filter((c) => match(c.label)), ...evaluations]
 })
 

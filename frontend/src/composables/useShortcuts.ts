@@ -5,13 +5,13 @@ export const SHORTCUTS_KEY = 'rental.shortcuts'
 export const G_TIMEOUT_MS = 1500
 
 export const NAV_COMMANDS = [
-  { label: 'New evaluation', to: '/evaluate/new', keys: 'n' },
-  { label: 'Home', to: '/', keys: 'g then h' },
-  { label: 'My Properties', to: '/properties', keys: 'g then p' },
-  { label: 'Compare', to: '/compare', keys: 'g then c' },
-  { label: 'Settings', to: '/settings', keys: 'g then s' },
+  { label: 'New evaluation', to: '/app/deals/new', keys: 'n' },
+  { label: 'Home', to: '/app', keys: 'g then h' },
+  { label: 'Deals', to: '/app/deals', keys: 'g then p' },
+  { label: 'Compare', to: '/app/deals/compare', keys: 'g then c' },
+  { label: 'Settings', to: '/app/settings/integrations', keys: 'g then s' },
 ] as const
-const G_TARGETS: Record<string, string> = { h: '/', p: '/properties', c: '/compare', s: '/settings' }
+const G_TARGETS: Record<string, string> = { h: '/app', p: '/app/deals', c: '/app/deals/compare', s: '/app/settings/integrations' }
 
 // Storage can throw (private mode, blocked cookies): default on, and the toggle still works for the session.
 function readEnabled(): boolean {
@@ -66,7 +66,7 @@ export function useShortcuts() {
       return
     }
     if (e.key === 'g') pendingG = setTimeout(clearG, G_TIMEOUT_MS)
-    else if (e.key === 'n') void router.push('/evaluate/new')
+    else if (e.key === 'n') void router.push('/app/deals/new')
     else if (e.key === '?') helpOpen.value = true
   }
 
