@@ -231,3 +231,46 @@ describe('keyboard shortcuts (REQ-606)', () => {
     s.unmount()
   })
 })
+
+describe('palette fix wave', () => {
+  it('reuses loaded items instead of reloading on each open', async () => {
+    press('k', { ctrlKey: true })
+    await flushPromises()
+    press('k', { ctrlKey: true })
+    await flushPromises()
+    press('k', { ctrlKey: true })
+    await flushPromises()
+    expect(listEvaluations).toHaveBeenCalledTimes(1)
+  })
+
+  it('a stale load response cannot land after a newer one', async () => {
+    const { useEvaluationsStore } = await import('@/stores/evaluations')
+    const store = useEvaluationsStore()
+    let first!: (v: ReturnType<typeof list>) => void
+    vi.mocked(listEvaluations).mockReset()
+    vi.mocked(listEvaluations).mockImplementationOnce(() => new Promise((r) => (first = r)))
+    vi.mocked(listEvaluations).mockResolvedValueOnce(list(ev('n', 'Newer')))
+    const slow = store.load()
+    await store.load()
+    first(list(ev('o', 'Older')))
+    await slow
+    expect(store.items.map((i) => i.name)).toEqual(['Newer'])
+  })
+
+  it('says commands only while archived evaluations are open', async () => {
+    const { useEvaluationsStore } = await import('@/stores/evaluations')
+    useEvaluationsStore().archived = true
+    press('k', { ctrlKey: true })
+    await flushPromises()
+    expect(document.body.textContent).toContain('Showing commands only while archived evaluations are open.')
+    expect(options()).toEqual(['New evaluation', 'Home', 'My Properties', 'Compare', 'Settings', 'Keyboard shortcuts'])
+  })
+
+  it('removes its key listener on unmount', async () => {
+    w.unmount()
+    press('n')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+    await boot() // afterEach unmounts this one
+  })
+})

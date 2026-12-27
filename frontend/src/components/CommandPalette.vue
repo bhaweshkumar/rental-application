@@ -23,7 +23,7 @@ watch(paletteOpen, async (o) => {
   await nextTick()
   input.value?.focus()
   // The archived view shares this store; reloading would swap the list under My Properties.
-  if (!store.archived) await store.load()
+  if (!store.archived && (!store.loaded || store.error)) await store.load()
 })
 watch(query, () => (active.value = 0))
 
@@ -91,6 +91,7 @@ function onKey(e: KeyboardEvent) {
         >{{ o.label }}</li>
       </ul>
       <p v-if="options.length === 0" role="status">No matches</p>
+      <p v-if="store.archived" role="status">Showing commands only while archived evaluations are open.</p>
       <p v-if="store.error" role="status" class="error">Could not load evaluations: {{ store.error }}</p>
     </div>
   </div>

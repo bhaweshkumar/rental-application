@@ -16,12 +16,12 @@ export const METRIC_FORMULAS: Record<string, string> = {
   annual_operating_expenses:
     'Your expenses as one yearly figure: the monthly total times 12, the annual total as entered, or the itemized amounts added up with monthly items times 12. Excludes the loan payment, in dollars per year.',
   monthly_payment:
-    'The standard loan payment (principal and interest) from the loan amount, annual interest rate, and term in years, in dollars per month.',
+    'The standard loan payment (principal and interest) from the loan amount, annual interest rate, and term in years, in dollars per month. At a 0% rate the loan is divided evenly over the months.',
   annual_debt_service: 'Monthly loan payment times 12, in dollars per year. 0 for cash purchases.',
   loan_amount:
-    'Purchase price times loan-to-value percent divided by 100, or the purchase price minus the down payment, in dollars, one time. 0 for cash purchases.',
+    'When you enter loan-to-value: purchase price times that percent divided by 100. When you enter a down payment: purchase price minus the down payment. In dollars, one time. 0 for cash purchases.',
   down_payment:
-    'Purchase price minus the loan amount, in dollars, one time. The full purchase price for cash purchases.',
+    'The amount you entered, or, when you enter loan-to-value, the purchase price minus the loan amount, in dollars, one time. The full purchase price for cash purchases.',
   closing_costs: 'Purchase price times the closing cost percent divided by 100, in dollars, one time.',
 }
 
