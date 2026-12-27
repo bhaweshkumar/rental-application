@@ -44,6 +44,8 @@ class Deal(SQLModel, table=True):
     address: Optional[str] = Field(default=None, max_length=500)
     asset_type: Optional[str] = Field(default=None, max_length=100)
     status: DealStatus = Field(default=DealStatus.analysis, index=True)
+    # ltr | flip | wholesale | str; the registry in app/services/strategies.py says which are enabled.
+    strategy: str = Field(default="ltr", sa_column_kwargs={"server_default": "ltr"})
 
     # Full DealProfile payload serialised to JSON
     deal_data: Optional[dict[str, Any]] = Field(default=None, sa_column=Column(JSON))

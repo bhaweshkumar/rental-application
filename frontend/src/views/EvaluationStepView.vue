@@ -17,7 +17,7 @@ import FinancingStep from '@/components/steps/FinancingStep.vue'
 import IncomeStep from '@/components/steps/IncomeStep.vue'
 import ValueAddStep from '@/components/steps/ValueAddStep.vue'
 import PropertyStep from '@/components/steps/PropertyStep.vue'
-import { isStep, STEP_LABELS } from '@/steps'
+import { isStep, STEP_LABELS, STRATEGY_LABELS } from '@/steps'
 import { useEvaluationStore } from '@/stores/evaluation'
 
 const route = useRoute()
@@ -71,6 +71,7 @@ onBeforeRouteLeave(async () => {
   <h1 id="step-title" ref="heading" tabindex="-1">
     {{ STEP_LABELS[step] }}<template v-if="store.name"> · {{ store.name }}</template>
   </h1>
+  <p v-if="store.name" data-testid="strategy-label">Strategy: {{ STRATEGY_LABELS[store.strategy] ?? store.strategy }}</p>
   <p v-if="loading" role="status">Loading evaluation…</p>
   <div v-else-if="loadError" role="alert">
     <p>{{ loadError }}</p>

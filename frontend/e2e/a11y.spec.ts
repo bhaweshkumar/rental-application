@@ -49,6 +49,14 @@ test.describe('axe', () => {
     await scan(page)
   })
 
+  test('evaluate new strategy picker', async ({ page }) => {
+    await page.goto('/evaluate/new')
+    const group = page.getByRole('radiogroup')
+    await expect(group.getByRole('radio')).toHaveCount(4)
+    await expect(group.getByRole('radio', { name: /Flip.*Coming soon/ })).toHaveAttribute('aria-disabled', 'true')
+    await scan(page)
+  })
+
   for (const step of STEPS) {
     test(`evaluation step ${step}`, async ({ page }) => {
       await page.goto(`/evaluations/${id}/${step}`)

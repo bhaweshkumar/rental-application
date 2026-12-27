@@ -239,6 +239,8 @@ My calls in this spec (the owner can overturn any of them):
 | Compare with mixed strategies. | Out of scope; defined in each strategy spec. No non-LTR evaluation can exist after this spec. |
 | Criteria defaults for new strategies. | Defined in each strategy spec as labeled assumptions (A1 principle 5). |
 | [Assumption] The `deals` table has no other writer than the repository layer. | Verify in plan Task 1. |
+| Non-LTR snapshots store the LTR engine's `missing_fields`, and `deal_repo.py` (~L1049) counts `decisions_with_gaps` from the payload `missing_fields`. | Recorded, not fixed here (no non-LTR evaluation can exist yet). The Flip spec must define strategy-specific snapshot `missing_fields` and fix that counting. |
+| `stepsFor` in `frontend/src/steps.ts` is only used by tests. | The steps views still use `STEPS`. The first strategy spec must wire the strategy into the steps views. |
 
 **Confidence:** Medium-high. The structure follows facts from a read-only code
 survey, but the survey did not read the criteria defaults or the full snapshot

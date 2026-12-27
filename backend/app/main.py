@@ -14,6 +14,7 @@ from .middleware.error_handler import (
     validation_exception_handler,
 )
 from .routers.router import api_v1_router
+from .services.strategies import StrategyNotAvailable
 
 settings = get_settings()
 
@@ -48,6 +49,14 @@ def create_app() -> FastAPI:
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)
+
+    async def _strategy_not_available(request, exc: StrategyNotAvailable):
+        return await http_exception_handler(
+            request,
+            StarletteHTTPException(409, detail={"code": "strategy_not_available", "strategy": str(exc.args[0])}),
+        )
+
+    app.add_exception_handler(StrategyNotAvailable, _strategy_not_available)
 
     # ── routers ───────────────────────────────────────────────────────────
     app.include_router(api_v1_router, prefix="/api/v1")

@@ -161,3 +161,13 @@ describe('EvaluationStepView', () => {
     expect(w.get('#f-expenses-monthly_hoa-help').text()).toContain('per month')
   })
 })
+
+describe('EvaluationStepView strategy label', () => {
+  it('shows the strategy name, reading a missing strategy as Long-term rental', async () => {
+    const { w } = await mountAt('/evaluations/e1/property')
+    expect(w.get('[data-testid=strategy-label]').text()).toBe('Strategy: Long-term rental')
+    get.mockResolvedValueOnce(detail({ id: 'e2', strategy: 'flip' }))
+    const { w: w2 } = await mountAt('/evaluations/e2/property')
+    expect(w2.get('[data-testid=strategy-label]').text()).toBe('Strategy: Flip')
+  })
+})

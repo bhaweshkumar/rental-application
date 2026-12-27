@@ -25,6 +25,7 @@ from rental_platform.services.verdict_service import (
     user_criteria,
 )
 
+from app.services import strategies
 from app.models.schemas.evaluations import (
     DepreciationInputs, EvaluationInputs, ProfitFirstTaps, ProjectionInputs, RefinanceInputs, ValueAddInputs,
 )
@@ -215,11 +216,9 @@ def _missing(profile: DealProfile) -> dict[str, list[str]]:
     return {api: get_missing_fields_for_step(step, profile) for api, step in _MISSING_STEPS.items()}
 
 
-def is_complete(profile: DealProfile) -> bool:
-    """Complete means no missing field under the single engine (ADR-2, REQ-DEC-02)."""
-    p = copy.deepcopy(profile)
-    refresh_deal_calculations(p)
-    return not evaluate_deal_assessment(p).missing_fields
+def is_complete(profile: DealProfile, strategy: str = "ltr") -> bool:
+    """Complete means no missing field under the strategy's engine (ADR-2, REQ-DEC-02)."""
+    return not strategies.get(strategy).missing_fields(profile)
 
 
 def _num(value: Optional[float], available: bool = True):
@@ -238,7 +237,11 @@ _OUTPUT_METRICS = {
 }
 
 
-def compute_results(profile: DealProfile) -> dict:
+def compute_results(profile: DealProfile, strategy: str = "ltr") -> dict:
+    return strategies.get(strategy).compute_results(profile)
+
+
+def compute_ltr_results(profile: DealProfile) -> dict:
     p = copy.deepcopy(profile)
     refresh_deal_calculations(p)
     vo, cap = p.verdict_outputs, p.capital_markets_details

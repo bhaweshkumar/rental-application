@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 
-import { ApiError, type ApiErrorDetail } from '@/api/client'
+import { ApiError, listStrategies, type ApiErrorDetail, type StrategyInfo } from '@/api/client'
+import StrategyPicker from '@/components/StrategyPicker.vue'
 import { useEvaluationsStore } from '@/stores/evaluations'
 
 const store = useEvaluationsStore()
@@ -16,6 +17,20 @@ const submitting = ref(false)
 const formError = ref<string | null>(null)
 const apiFieldErrors = ref<Record<string, string>>({})
 const submitted = ref(false)
+const strategies = ref<StrategyInfo[]>([])
+const strategy = ref('ltr')
+const strategiesLoaded = ref(false)
+
+// The enabled list comes from the API. If it cannot load, a notice shows and the server default (ltr) applies.
+onMounted(async () => {
+  try {
+    strategies.value = await listStrategies()
+  } catch {
+    strategies.value = []
+  } finally {
+    strategiesLoaded.value = true
+  }
+})
 
 // Bounds mirror EvaluationCreate: name 1..120, address 1..300.
 const errors = computed(() => ({
@@ -31,7 +46,11 @@ async function submit() {
   if (errors.value.name || errors.value.address) return
   submitting.value = true
   try {
-    const created = await store.create({ name: name.value.trim(), address: address.value.trim() })
+    const created = await store.create({
+      name: name.value.trim(),
+      address: address.value.trim(),
+      ...(strategy.value !== 'ltr' ? { strategy: strategy.value as 'flip' | 'wholesale' | 'str' } : {}), // ltr is the server default
+    })
     await router.push(`/evaluations/${created.id}/property`)
   } catch (e) {
     if (e instanceof ApiError && e.status === 422 && e.detail.length) {
@@ -77,6 +96,10 @@ async function submit() {
         :aria-describedby="submitted && errors.address ? 'eval-address-err' : undefined"
       />
       <small v-if="submitted && errors.address" id="eval-address-err" role="alert">{{ errors.address }}</small>
+    </p>
+    <StrategyPicker v-if="strategies.length" v-model="strategy" :strategies="strategies" />
+    <p v-if="strategiesLoaded && !strategies.length" role="status" data-testid="strategy-notice">
+      Strategy list unavailable. Creating a long-term rental.
     </p>
     <Button type="submit" label="Start evaluation" :loading="submitting" />
   </form>

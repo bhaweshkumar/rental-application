@@ -408,6 +408,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/strategies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Strategies
+         * @description Declared before `/{evaluation_id}` so it is not shadowed. `enabled` drives the picker.
+         */
+        get: operations["list_strategies_api_v1_evaluations_strategies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/{evaluation_id}": {
         parameters: {
             query?: never;
@@ -1091,6 +1111,8 @@ export interface components {
             address: string;
             /** Name */
             name: string;
+            /** Strategy */
+            strategy?: ("ltr" | "flip" | "wholesale" | "str") | null;
         };
         /**
          * EvaluationInputs
@@ -1131,6 +1153,8 @@ export interface components {
             /** Expected Revision */
             expected_revision: number;
             inputs: components["schemas"]["EvaluationInputs"];
+            /** Strategy */
+            strategy?: ("ltr" | "flip" | "wholesale" | "str") | null;
         };
         /** ExpenseInputs */
         ExpenseInputs: {
@@ -2283,6 +2307,28 @@ export interface operations {
         };
     };
     lead_notifications_seen_all_api_v1_evaluations_lead_notifications_seen_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    list_strategies_api_v1_evaluations_strategies_get: {
         parameters: {
             query?: never;
             header?: never;

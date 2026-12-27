@@ -19,14 +19,17 @@ def enforce_decision_rules(
     decision_type: str,
     payload: dict,
     acknowledged: Optional[list[str]],
+    missing: Optional[list[str]] = None,
 ) -> None:
     """Pursue and pass need no missing fields and every current warning acknowledged.
 
     Investigate further is always allowed; missing fields and warnings are stored.
+    `missing` is the strategy registry's list; it defaults to the payload's.
     """
     if decision_type == "investigate_further":
         return
-    missing = payload["missing_fields"]
+    if missing is None:
+        missing = payload["missing_fields"]
     if missing:
         from rental_platform.services.verdict_service import missing_fields_by_step
 
