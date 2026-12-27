@@ -155,7 +155,13 @@ All answered on 2026-12-25 (see the decisions table). Remaining open items befor
   - **Operating expenses:** STR cost lines on a new STR step: platform fee percent, cleaning cost per turn, supplies, utilities, management percent, STR tax percent, and fixed monthly costs (insurance, taxes, HOA, software). The LTR Expenses step is not used.
   - **Furnishing and setup cost:** a one-time input added to total cash invested, so cash-on-cash return is honest. It does not reduce net operating income.
   - STR reuses the strategy registry, the `/app/deals/:id/:step` route, the Financing step and Change strategy, and the Phase 10 design system. It adds no top-level route.
-- Status: foundation (spec 1, Phase 6), Flip (spec 2, Phase 8), Wholesale (spec 3, Phase 9), the workspace shell (Phase 7) and the UI polish (Phase 10) are merged, pending owner acceptance. STR (spec 4) is scoped. Next step: draft the STR spec.
+- Phase 12 scoping answers from the owner on 2026-12-27 (PrimeVue component adoption). Context: PrimeVue 4.5.5 is MIT-licensed and its core components are free; the app imports only Button, Message, InputText and Menu, and hand-writes its tables, selects and dialogs. No earlier decision ruled `DataTable` out.
+  - **Scope:** tables and lists only. `DataTable` replaces the hand-written lists and tables on Compare, Deals, History and Activity. Native selects, checkboxes, textareas and the three hand-built dialogs (CommandPalette, ChangeStrategy, ShortcutHelp) stay as they are for now.
+  - **Table features:** client-side column sorting and text and status filters. No pagination yet.
+  - **Styling:** PrimeVue styled mode. The Phase 10 tokens are mapped into the Aura preset in `frontend/src/theme.ts`, so there is one theme and little new CSS.
+  - **Tests:** existing unit tests that pin hand-written markup are rewritten to assert behavior (visible text, roles, sort order), not tags or class names.
+  - No new dependency (the `primevue` package is already installed), no new route.
+- Status: foundation (spec 1, Phase 6), Flip (spec 2, Phase 8), Wholesale (spec 3, Phase 9), the workspace shell (Phase 7), the UI polish (Phase 10) and STR (spec 4, Phase 11) are merged, pending owner acceptance. Phase 12 (PrimeVue tables) is scoped. Next step: draft the Phase 12 spec.
 
 ### Task 5: P-D3 Market data and wholesale (placeholder)
 
