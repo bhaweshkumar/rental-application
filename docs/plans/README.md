@@ -28,6 +28,7 @@
 - [Placeholder Module Routes](2026-12-27-placeholder-modules.md): approved (amends Phase 7, REQ-809)
 - [Phase 10 UI Polish](2026-12-27-phase-10-ui-polish.md): implemented, pending acceptance (e2e and visual review not done; 5 tasks, REQ-1101 to REQ-1109)
 - [Phase 9 Wholesale Strategy](2026-12-27-phase-9-wholesale-strategy.md): implemented, pending acceptance (e2e not run) (6 tasks, REQ-1001 to REQ-1011)
+- [Phase 11 Short-Term Rental Strategy](2026-12-27-phase-11-str-strategy.md): approved, not yet built (6 tasks, REQ-1201 to REQ-1211)
 - [Phase 8 Flip Strategy](2026-12-27-phase-8-flip-strategy.md): implemented, pending acceptance (e2e not run) (6 tasks, REQ-901 to REQ-912)
   2026-12-27, implemented, pending acceptance (e2e not run); plan for the Phase 7 workspace shell and route re-home spec.
 - [Phase 5 Lead Notifications](2026-12-25-phase-5-lead-notifications.md):
