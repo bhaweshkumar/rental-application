@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 
 import { RouterLink } from 'vue-router'
@@ -17,10 +17,11 @@ import FinancingStep from '@/components/steps/FinancingStep.vue'
 import IncomeStep from '@/components/steps/IncomeStep.vue'
 import ValueAddStep from '@/components/steps/ValueAddStep.vue'
 import PropertyStep from '@/components/steps/PropertyStep.vue'
-import { isStep, STEP_LABELS, STRATEGY_LABELS } from '@/steps'
+import { isStep, stepLabel, stepsFor, STRATEGY_LABELS } from '@/steps'
 import { useEvaluationStore } from '@/stores/evaluation'
 
 const route = useRoute()
+const router = useRouter()
 const store = useEvaluationStore()
 const loading = ref(true)
 const loadError = ref('')
@@ -29,6 +30,20 @@ const heading = useTemplateRef<HTMLElement>('heading')
 
 const step = computed(() => (isStep(route.params.step) ? route.params.step : 'property'))
 const id = computed(() => String(route.params.id))
+const label = computed(() => stepLabel(store.strategy, step.value))
+// REQ-907: a step the strategy lacks (income on a Flip deal, flip on an LTR deal) replaces itself with the first step.
+const allowed = computed(() => store.id !== id.value || stepsFor(store.strategy).includes(step.value))
+watch(
+  [loading, allowed, () => store.strategy],
+  () => {
+    if (loading.value || allowed.value) return
+    void router.replace({ name: 'deal-step', params: { id: id.value, step: stepsFor(store.strategy)[0]! } })
+  },
+  { immediate: true },
+)
+watch([label, () => store.name], () => {
+  document.title = store.name ? `${label.value} · ${store.name}` : label.value
+}, { immediate: true })
 let token = 0
 
 // Always reload from the server on entry so leaving and returning shows saved values.
@@ -69,7 +84,7 @@ onBeforeRouteLeave(async () => {
 
 <template>
   <h1 id="step-title" ref="heading" tabindex="-1">
-    {{ STEP_LABELS[step] }}<template v-if="store.name"> · {{ store.name }}</template>
+    {{ label }}<template v-if="store.name"> · {{ store.name }}</template>
   </h1>
   <p v-if="store.name" data-testid="strategy-label">Strategy: {{ STRATEGY_LABELS[store.strategy] ?? store.strategy }}</p>
   <p v-if="loading" role="status">Loading evaluation…</p>
@@ -77,7 +92,7 @@ onBeforeRouteLeave(async () => {
     <p>{{ loadError }}</p>
     <Button type="button" label="Try again" severity="secondary" @click="load" />
   </div>
-  <template v-else>
+  <template v-else-if="allowed">
     <SaveStatus />
     <EvaluationTabs current="steps" :id="id" />
     <StepNav :step="step" />

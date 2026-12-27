@@ -8,7 +8,7 @@ import TopBar from '@/components/TopBar.vue'
 import UndoToast from '@/components/UndoToast.vue'
 import { dealLabel } from '@/composables/useDealLabel'
 import { useShortcuts } from '@/composables/useShortcuts'
-import { isStep, STEP_LABELS } from '@/steps'
+import { isStep, stepLabel } from '@/steps'
 import { useEvaluationStore } from '@/stores/evaluation'
 import { useLeadNotificationsStore } from '@/stores/leadNotifications'
 import { NAV, type NavEntry } from '@/workspaceNav'
@@ -47,7 +47,8 @@ const crumbs = computed<Crumb[]>(() => {
   const known = dealLabel(id, evaluation)
   const dealTo = `/app/deals/${encodeURIComponent(id)}/${evaluation.id === id && evaluation.currentStep ? evaluation.currentStep : 'property'}`
   const dealCrumb = { label: known ? known.name : 'Deal', to: dealTo }
-  const step = isStep(route.params.step) ? STEP_LABELS[route.params.step] : ''
+  const strategy = evaluation.id === id ? evaluation.strategy : 'ltr'
+  const step = isStep(route.params.step) ? stepLabel(strategy, route.params.step) : ''
   const section = route.name === 'deal-step' ? step || 'Evaluation' : String(route.meta.title ?? '')
   return [home, deals, dealCrumb, { label: section }]
 })

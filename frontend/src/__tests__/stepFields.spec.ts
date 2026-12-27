@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { ASSET_TYPES, FIELDS, FINANCING_MODES, MARKET_PHASES, US_STATES, helpText, nextYear, validateText, type FieldDef } from '../stepFields'
+import { ASSET_TYPES, FIELDS, FINANCING_MODES, FLIP_CRITERIA_FIELDS, FLIP_LOAN_MODES, MARKET_PHASES, US_STATES, helpText, nextYear, validateText, type FieldDef } from '../stepFields'
 
 const read = (rel: string) => readFileSync(resolve(process.cwd(), '..', rel), 'utf8') // vitest root is frontend/
 const schema = read('backend/app/models/schemas/evaluations.py')
@@ -10,7 +10,7 @@ const constants = read('backend/app/constants/real_estate.py')
 
 const num = (s: string) => Number(s.replaceAll('_', ''))
 const CLASS_OF: Record<string, string> = {
-  property: 'PropertyInputs', income: 'IncomeInputs', expenses: 'ExpenseInputs', financing: 'FinancingInputs', value_add: 'ValueAddInputs', top: 'EvaluationInputs',
+  property: 'PropertyInputs', income: 'IncomeInputs', expenses: 'ExpenseInputs', financing: 'FinancingInputs', value_add: 'ValueAddInputs', flip: 'FlipInputs', flip_criteria: 'FlipCriteriaInputs', top: 'EvaluationInputs',
 }
 const group1 = (re: RegExp, s: string) => re.exec(s)?.[1] ?? ''
 const opt = (v: string) => (v === '' ? undefined : num(v))
@@ -28,7 +28,7 @@ function backendBounds(f: FieldDef) {
   let type = group1(/Optional\[(\w+)\]/, line)
   if (/^[A-Z]/.test(type)) ({ type, args } = aliasOf(type)) // Money, Pct, IntPct, LtvPct
   return {
-    min: opt(group1(/\bge=([\d_.e+]+)/, args)),
+    min: opt(group1(/\bge=(-?[\d_.e+]+)/, args)),
     max: opt(group1(/\ble=([\d_.e+]+)/, args)),
     integer: type === 'int',
     maxLength: opt(group1(/max_length=(\d+)/, args)),
@@ -51,7 +51,14 @@ describe('frontend bounds mirror backend schema', () => {
     }
   }
 
+  for (const f of FLIP_CRITERIA_FIELDS) {
+    it(`flip_criteria.${f.key}`, () => {
+      expect({ min: f.min, max: f.max?.(), integer: Boolean(f.integer), maxLength: undefined }).toEqual(backendBounds(f))
+    })
+  }
+
   it('every selectable list equals the backend list', () => {
+    expect([...FLIP_LOAN_MODES]).toEqual([...group1(/\n    loan_mode: Optional\[Literal\[([^\]]*)\]\]/, schema).matchAll(/"([^"]*)"/g)].map((m) => m[1]))
     const list = (src: string, name: string) =>
       [...group1(new RegExp(`${name} = \\[([^\\]]*)\\]`), src).matchAll(/"([^"]*)"/g)].map((m) => m[1])
     expect([...ASSET_TYPES]).toEqual(list(constants, 'ASSET_TYPE_OPTIONS'))

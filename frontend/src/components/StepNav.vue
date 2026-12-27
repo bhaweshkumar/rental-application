@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 
-import { OPTIONAL_STEPS, STEPS, STEP_LABELS, type Step } from '@/steps'
+import { isOptionalStep, stepLabel, stepsFor, type Step } from '@/steps'
 import { useEvaluationStore } from '@/stores/evaluation'
 
 const props = defineProps<{ step: Step }>()
@@ -11,9 +11,11 @@ const store = useEvaluationStore()
 const route = useRoute()
 const router = useRouter()
 
-const index = computed(() => STEPS.indexOf(props.step))
-const prev = computed(() => STEPS[index.value - 1])
-const next = computed(() => STEPS[index.value + 1])
+const steps = computed(() => stepsFor(store.strategy))
+const label = (s: Step) => stepLabel(store.strategy, s)
+const index = computed(() => steps.value.indexOf(props.step))
+const prev = computed(() => steps.value[index.value - 1])
+const next = computed(() => steps.value[index.value + 1])
 
 // Save first (setStep flushes). A failed save keeps the user here, where the error and Retry are shown.
 async function go(step: Step) {
@@ -26,16 +28,16 @@ async function go(step: Step) {
 <template>
   <nav aria-label="Evaluation steps" class="step-nav">
     <ol class="progress">
-      <li v-for="(s, i) in STEPS" :key="s">
+      <li v-for="(s, i) in steps" :key="s">
         <button type="button" :aria-current="s === step ? 'step' : undefined" :class="{ current: s === step, done: i < index }" @click="go(s)">
-          <span class="num">{{ i + 1 }}</span> {{ STEP_LABELS[s] }}<span v-if="OPTIONAL_STEPS.includes(s)" class="optional"> (Optional)</span><span v-if="i < index" class="sr-only"> (completed)</span>
+          <span class="num">{{ i + 1 }}</span> {{ label(s) }}<span v-if="isOptionalStep(store.strategy, s)" class="optional"> (Optional)</span><span v-if="i < index" class="sr-only"> (completed)</span>
         </button>
       </li>
     </ol>
-    <p class="count">Step {{ index + 1 }} of {{ STEPS.length }}</p>
+    <p class="count">Step {{ index + 1 }} of {{ steps.length }}</p>
     <div class="actions">
       <Button v-if="prev" type="button" label="Back" severity="secondary" @click="go(prev)" />
-      <Button v-if="next" type="button" :label="`Next: ${STEP_LABELS[next]}`" @click="go(next)" />
+      <Button v-if="next" type="button" :label="`Next: ${label(next)}`" @click="go(next)" />
     </div>
   </nav>
 </template>

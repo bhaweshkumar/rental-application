@@ -43,6 +43,8 @@ const pct = (group: string, key: string, label: string, integer = false, min = 0
   group, key, label, kind: 'number', unit: 'pct', min, max: () => 100, integer,
 })
 
+export const FLIP_LOAN_MODES = ['LTV %', 'Loan amount $'] as const
+
 export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> = {
   property: [
     { group: 'property', key: 'address', label: 'Property address', kind: 'text', maxLength: 300 },
@@ -84,7 +86,26 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
     money('value_add', 'arv', 'After-repair value (ARV)', undefined, true),
     { ...pct('value_add', 'refinance_ltv_pct', 'Refinance loan-to-value (LTV)'), clearable: true },
   ],
+  // Phase 8 Flip plan (REQ-902). Hard-money loan fields show only for a financed purchase.
+  flip: [
+    { group: 'flip', key: 'hold_months', label: 'Hold period', kind: 'number', unit: 'months', min: 1, max: () => 60, integer: true, clearable: true },
+    money('flip', 'monthly_holding_costs', 'Holding costs', 'per month', true),
+    { ...pct('flip', 'selling_costs_pct', 'Selling costs (percent of ARV)'), clearable: true },
+    { group: 'flip', key: 'loan_mode', label: 'Hard-money loan entry', kind: 'select', options: FLIP_LOAN_MODES, clearable: true },
+    { ...pct('flip', 'loan_ltv_pct', 'Hard-money loan-to-value (LTV)', false, 1), clearable: true },
+    money('flip', 'loan_amount', 'Hard-money loan amount', undefined, true),
+    { ...pct('flip', 'loan_rate_pct', 'Hard-money interest rate'), clearable: true },
+    { ...pct('flip', 'points_pct', 'Points (percent of loan)'), clearable: true },
+  ],
 }
+
+// Phase 8 Flip criteria (REQ-905). The defaults are labeled assumptions; they are never sent until the user confirms them.
+const crit = (f: FieldDef, n: number, text: string): FieldDef => ({ ...f, clearable: true, suggested: n, suggestedText: `Default (assumption, REQ-905): ${text}` })
+export const FLIP_CRITERIA_FIELDS: FieldDef[] = [
+  crit({ ...pct('flip_criteria', 'mao_pct', 'Maximum allowable offer rule (percent of ARV)', false, 1) }, 70, '70% of ARV minus rehab'),
+  crit(money('flip_criteria', 'min_net_profit', 'Minimum net profit'), 25000, '$25,000'),
+  crit({ ...pct('flip_criteria', 'min_roi_pct', 'Minimum ROI', false, -100), max: () => 100_000 }, 15, '15%'),
+]
 
 // Phase 3 projection inputs (spec A1 REQ-006). Defaults are suggestions only; never sent until the user confirms.
 // Exit cap rate must be > 0; 0.01 is the smallest value the form accepts (the API accepts any value above 0).
@@ -145,6 +166,14 @@ export const MISSING_LABELS: Record<string, string> = {
   contingency_pct: 'Contingency',
   arv: 'After-repair value (ARV)',
   refinance_ltv_pct: 'Refinance loan-to-value (LTV)',
+  hold_months: 'Hold period',
+  monthly_holding_costs: 'Holding costs',
+  selling_costs_pct: 'Selling costs',
+  loan_mode: 'Hard-money loan entry',
+  loan_ltv_pct: 'Hard-money loan-to-value (LTV)',
+  loan_amount: 'Hard-money loan amount',
+  loan_rate_pct: 'Hard-money interest rate',
+  points_pct: 'Points',
 }
 
 const UNIT_TEXT: Record<Unit, string> = { usd: 'US dollars', pct: 'percent', years: 'years', months: 'months', sqft: 'square feet', year: 'four-digit year', units: 'whole units' }

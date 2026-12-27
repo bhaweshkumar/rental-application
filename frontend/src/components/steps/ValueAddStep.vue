@@ -6,7 +6,7 @@ import ValueAddChart from '@/components/steps/ValueAddChart.vue'
 import FieldInput from '@/components/FieldInput.vue'
 import { formatCurrency } from '@/format'
 import { FIELDS, MISSING_LABELS, REHAB_LEVELS, REHAB_PRESETS } from '@/stepFields'
-import { STEP_LABELS, type Step } from '@/steps'
+import { stepLabel, type Step } from '@/steps'
 import { useEvaluationStore } from '@/stores/evaluation'
 
 const store = useEvaluationStore()
@@ -80,7 +80,7 @@ const OUTPUTS = [
         Missing: {{ m.text }}
         <template v-if="m.step">
           (set on the
-          <RouterLink :to="{ name: 'deal-step', params: { id: String(store.id), step: m.step } }">{{ STEP_LABELS[m.step] }} step</RouterLink>)
+          <RouterLink :to="{ name: 'deal-step', params: { id: String(store.id), step: m.step } }">{{ stepLabel(store.strategy, m.step) }} step</RouterLink>)
         </template>
         <span v-if="m.k === 'sq_ft'" data-testid="sqft-default-note">
           The square footage shown on the Property step is a default until you enter it there.

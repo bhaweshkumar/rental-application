@@ -126,11 +126,11 @@ class ValueAddInputs(_Strict):
 class FlipInputs(_Strict):
     """Flip hold, holding, selling and hard-money terms. Only sent values are stored; explicit null removes a value."""
 
-    hold_months: Optional[Annotated[int, Field(ge=1, le=60)]] = None
+    hold_months: Optional[int] = Field(default=None, ge=1, le=60)
     monthly_holding_costs: Optional[Money] = None
     selling_costs_pct: Optional[Pct] = None
     loan_mode: Optional[Literal["LTV %", "Loan amount $"]] = None
-    loan_ltv_pct: Optional[Annotated[float, Field(ge=1, le=100, allow_inf_nan=False)]] = None
+    loan_ltv_pct: Optional[float] = Field(default=None, ge=1, le=100, allow_inf_nan=False)
     loan_amount: Optional[Money] = None
     loan_rate_pct: Optional[Pct] = None
     points_pct: Optional[Pct] = None
@@ -139,9 +139,9 @@ class FlipInputs(_Strict):
 class FlipCriteriaInputs(_Strict):
     """Flip benchmarks. Explicit 0 is valid and not a default; explicit null reverts to the default."""
 
-    mao_pct: Optional[Annotated[float, Field(ge=1, le=100, allow_inf_nan=False)]] = None
+    mao_pct: Optional[float] = Field(default=None, ge=1, le=100, allow_inf_nan=False)
     min_net_profit: Optional[Money] = None
-    min_roi_pct: Optional[Annotated[float, Field(ge=-100, le=100_000, allow_inf_nan=False)]] = None
+    min_roi_pct: Optional[float] = Field(default=None, ge=-100, le=100_000, allow_inf_nan=False)
 
 
 class ProjectionInputs(_Strict):
