@@ -54,7 +54,7 @@ const negative = computed(() => props.value?.startsWith('-') === true && !props.
       </p>
       <p class="estimate">{{ ESTIMATE_NOTE }}</p>
     </div>
-    <p class="value" :class="{ negative }" :data-testid="`value-${id}`">
+    <p class="value num" :class="{ negative }" :data-testid="`value-${id}`">
       <template v-if="updating">Updating…</template>
       <template v-else-if="value !== null">{{ value }}</template>
       <template v-else>{{ unavailableText ?? 'Not available yet' }}</template>
@@ -72,16 +72,15 @@ const negative = computed(() => props.value?.startsWith('-') === true && !props.
 </template>
 
 <style scoped>
-.metric-card { position: relative; border: 1px solid #94a3b8; border-radius: 8px; padding: 0.75rem 1rem; background: #fff; }
-.metric-card h3 { margin: 0 0 0.25rem; font-size: 1rem; }
-.metric-card small { font-weight: 400; color: #475569; }
-.value { font-size: 1.5rem; font-weight: 700; margin: 0.25rem 0; }
-.math-button { position: absolute; top: 0.25rem; right: 0.25rem; min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; background: transparent; color: #0f4c81; font: inherit; font-weight: 700; cursor: pointer; }
+.metric-card { position: relative; min-width: 0; border: var(--border); border-radius: var(--radius); padding: var(--space-3) var(--space-4); background: var(--color-surface); font-size: var(--text-sm); }
+.metric-card h3 { margin: 0 0 var(--space-1); font-size: var(--text-sm); color: var(--color-text-muted); }
+.metric-card small { font-weight: 400; font-size: var(--text-xs); }
+.value { font-size: var(--text-xl); font-weight: 700; margin: var(--space-1) 0; overflow-wrap: anywhere; }
+.math-button { position: absolute; top: var(--space-1); right: var(--space-1); min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--status-info-text); font: inherit; font-weight: 700; cursor: pointer; }
 .math-button::before { content: 'i'; display: inline-block; width: 1.5rem; height: 1.5rem; line-height: 1.3rem; border: 2px solid currentColor; border-radius: 50%; }
-.math-button:focus-visible { outline: 3px solid var(--p-primary-color, #0f766e); outline-offset: 2px; }
-.math { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border: 1px solid #94a3b8; border-radius: 6px; background: #f8fafc; color: #1e293b; }
-.math p { margin: 0.25rem 0; }
-.estimate { color: #334155; font-size: 0.875rem; }
-.value.negative { color: #b91c1c; } /* 6.5:1 on white */
-.note, .inputs, .missing { color: #334155; margin: 0.25rem 0; }
+.math { margin: var(--space-2) 0; padding: var(--space-2) var(--space-3); border: var(--border); border-radius: var(--radius); background: var(--p-surface-50); color: var(--color-text); }
+.math p { margin: var(--space-1) 0; }
+.estimate { color: var(--color-text-muted); font-size: var(--text-xs); }
+.value.negative { color: var(--status-danger-text); }
+.note, .inputs, .missing { color: var(--color-text-muted); margin: var(--space-1) 0; }
 </style>

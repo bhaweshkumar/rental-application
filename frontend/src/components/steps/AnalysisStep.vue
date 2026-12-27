@@ -8,7 +8,8 @@ import ProfitFirstSection from '@/components/steps/ProfitFirstSection.vue'
 import ProjectionSection from '@/components/steps/ProjectionSection.vue'
 import RefinanceSection from '@/components/steps/RefinanceSection.vue'
 import MetricCard from '@/components/MetricCard.vue'
-import { assessmentLabel, formatCurrency, formatPercent, formatRatio } from '@/format'
+import KpiGrid from '@/components/ui/KpiGrid.vue'
+import { assessmentLabel, verdictTone, formatCurrency, formatPercent, formatRatio } from '@/format'
 import { FIELDS, MISSING_LABELS } from '@/stepFields'
 import { stepLabel, type Step } from '@/steps'
 import { useAnalysisStore } from '@/stores/analysis'
@@ -104,7 +105,7 @@ onMounted(() => {
       <h2 id="verdict-h">Verdict</h2>
       <p v-if="updating">Updating…</p>
       <template v-else-if="verdict?.status">
-        <p data-testid="verdict-status"><strong>Status:</strong> {{ verdictText }}</p>
+        <p data-testid="verdict-status"><strong>Status:</strong> <span class="chip" :class="`chip-${verdictTone(verdict.status)}`">{{ verdictText }}</span></p>
         <ul v-if="verdict.reasons?.length">
           <li v-for="reason in verdict.reasons" :key="reason">{{ reason }}</li>
         </ul>
@@ -128,20 +129,16 @@ onMounted(() => {
 
     <section aria-labelledby="key-h">
       <h2 id="key-h">Key metrics</h2>
-      <ul class="cards">
-        <li v-for="m in key" :key="m.key">
-          <MetricCard :id="m.key" :label="m.label" :unit="m.unit" :value="m.value" :explanation="m.explanation" :inputs="m.inputs" :missing="m.missing" :updating="updating" :note="m.note" />
-        </li>
-      </ul>
+      <KpiGrid>
+        <MetricCard v-for="m in key" :key="m.key" :id="m.key" :label="m.label" :unit="m.unit" :value="m.value" :explanation="m.explanation" :inputs="m.inputs" :missing="m.missing" :updating="updating" :note="m.note" />
+      </KpiGrid>
     </section>
 
     <section aria-labelledby="detail-h">
       <h2 id="detail-h">Income, expenses, and financing details</h2>
-      <ul class="cards">
-        <li v-for="m in detail" :key="m.key">
-          <MetricCard :id="m.key" :label="m.label" :unit="m.unit" :value="m.value" :explanation="m.explanation" :inputs="m.inputs" :missing="m.missing" :updating="updating" />
-        </li>
-      </ul>
+      <KpiGrid>
+        <MetricCard v-for="m in detail" :key="m.key" :id="m.key" :label="m.label" :unit="m.unit" :value="m.value" :explanation="m.explanation" :inputs="m.inputs" :missing="m.missing" :updating="updating" />
+      </KpiGrid>
     </section>
 
     <section v-if="market" aria-labelledby="market-h" data-testid="market-block">
@@ -167,7 +164,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
-.disclaimer { margin-top: 1.5rem; padding: 0.75rem 1rem; border: 1px solid #94a3b8; border-radius: 6px; }
-.engine { color: #475569; }
+.disclaimer { margin-top: var(--space-5); padding: var(--space-3) var(--space-4); border: var(--border); border-radius: var(--radius); font-size: var(--text-sm); }
+.engine { color: var(--color-text-muted); }
 </style>

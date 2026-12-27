@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageSection from '@/components/ui/PageSection.vue'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -59,6 +60,7 @@ const OUTPUTS = [
   <section aria-labelledby="step-title">
     <p v-if="isFlip" data-testid="flip-rehab-note"><strong>Required for Flip.</strong> Rehab and ARV feed the cost, profit and max allowable offer figures.</p>
     <p v-else data-testid="optional-note"><strong>Optional step.</strong> Skip it if you are not planning a rehab or refinance. It never blocks Analysis or Decision.</p>
+    <PageSection title="Rehab and value" id="rehab">
     <fieldset class="mode">
       <legend>Rehab level</legend>
       <label v-for="l in REHAB_LEVELS" :key="l" class="radio">
@@ -66,17 +68,18 @@ const OUTPUTS = [
         {{ l }}
       </label>
     </fieldset>
+    <div class="form-grid">
     <FieldInput :field="rateField" />
-    <p v-if="mismatch" role="status" data-testid="rate-mismatch">
+    <p v-if="mismatch" class="full" role="status" data-testid="rate-mismatch">
       Entered rate ${{ savedRate }} per sq ft differs from the {{ mismatch.level }} preset (${{ mismatch.preset }}). The rate you entered is what the calculation uses.
       <button type="button" data-testid="use-preset-rate" @click="usePreset">Use ${{ mismatch.preset }}</button>
     </p>
     <FieldInput :field="contingency!" />
     <FieldInput :field="arv!" />
-    <template v-if="!isFlip">
-    <FieldInput :field="refiLtv!" />
-
-    <h2>Value-add results (estimates, USD)</h2>
+    <FieldInput v-if="!isFlip" :field="refiLtv!" />
+    </div>
+    </PageSection>
+    <PageSection v-if="!isFlip" title="Value-add results (estimates, USD)" id="va-results">
     <p v-if="updating" role="status">Updating…</p>
     <ul v-if="missingItems.length" data-testid="va-missing">
       <li v-for="m in missingItems" :key="m.k">
@@ -107,17 +110,17 @@ const OUTPUTS = [
       <RouterLink :to="{ name: 'deal-step', params: { id: String(store.id), step: 'analysis' } }">Analysis step</RouterLink>
       for the full estimate.
     </p>
-    </template>
+    </PageSection>
   </section>
 </template>
 
 <style scoped>
-.mode { border: 0; padding: 0; margin: 0 0 1rem; }
+.mode { border: 0; padding: 0; margin: 0 0 var(--space-4); }
 legend { font-weight: 600; }
-.radio { display: block; margin: 0.25rem 0; }
-.row { margin-bottom: 0.75rem; }
+.radio { display: block; margin: var(--space-1) 0; }
+.row { margin-bottom: var(--space-3); }
 dt { font-weight: 600; }
 dd { margin: 0; }
-.muted { color: #475569; }
-.formula { color: #475569; }
+.muted { color: var(--color-text-muted); }
+.formula { color: var(--color-text-muted); font-size: var(--text-sm); }
 </style>

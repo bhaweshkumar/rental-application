@@ -18,7 +18,7 @@ const market = computed(() => (store.results as { market?: { risk_label?: string
   <section aria-labelledby="step-title">
     <p>Facts about the property and the purchase. Values are estimates for decision support.</p>
     <PageSection title="Property facts" id="property-facts">
-      <div class="fields">
+      <div class="form-grid">
         <template v-for="f in FIELDS.property" :key="f.key">
           <FieldInput :field="f" />
           <div v-if="f.key === 'state' && market" class="full"><RiskLabel :market="market" /></div>
@@ -39,19 +39,3 @@ const market = computed(() => (store.results as { market?: { risk_label?: string
   </section>
 </template>
 
-<style scoped>
-.fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  column-gap: var(--space-6);
-}
-.full {
-  grid-column: 1 / -1;
-}
-
-@media (min-width: 1000px) {
-  .fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-</style>

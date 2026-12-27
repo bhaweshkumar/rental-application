@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageSection from '@/components/ui/PageSection.vue'
 import { computed } from 'vue'
 
 import FieldInput from '@/components/FieldInput.vue'
@@ -31,26 +32,28 @@ const choose = (next: Method) => store.setInput('expenses', 'mode', next)
 <template>
   <section aria-labelledby="step-title">
     <p>Recurring operating expenses. Mortgage payments are not an operating expense.</p>
-    <fieldset class="method">
-      <legend>How do you want to enter expenses?</legend>
-      <label v-for="m in METHODS" :key="m.value" class="radio">
-        <input type="radio" name="expense_method" :value="m.value" :checked="method === m.value" @change="choose(m.value)" />
-        {{ m.label }}
-      </label>
-      <small v-if="!method" class="hint">Required. Other methods keep their values when you switch.</small>
-    </fieldset>
-    <template v-if="method === 'itemized'">
-      <FieldInput v-for="f in items" :key="f.key" :field="f" />
-    </template>
-    <template v-else-if="method">
-      <FieldInput :key="method" :field="totalField" />
-    </template>
+    <PageSection title="Expenses" id="expenses">
+        <fieldset class="method">
+          <legend>How do you want to enter expenses?</legend>
+          <label v-for="m in METHODS" :key="m.value" class="radio">
+            <input type="radio" name="expense_method" :value="m.value" :checked="method === m.value" @change="choose(m.value)" />
+            {{ m.label }}
+          </label>
+          <small v-if="!method" class="hint">Required. Other methods keep their values when you switch.</small>
+        </fieldset>
+        <template v-if="method === 'itemized'">
+          <div class="form-grid"><FieldInput v-for="f in items" :key="f.key" :field="f" /></div>
+        </template>
+        <template v-else-if="method">
+          <div class="form-grid"><FieldInput :key="method" :field="totalField" /></div>
+        </template>
+    </PageSection>
   </section>
 </template>
 
 <style scoped>
-.method { border: 0; padding: 0; margin: 0 0 1rem; }
+.method { border: 0; padding: 0; margin: 0 0 var(--space-4); }
 legend { font-weight: 600; }
-.radio { display: block; margin: 0.25rem 0; }
-.hint { color: #475569; }
+.radio { display: block; margin: var(--space-1) 0; }
+.hint { color: var(--color-text-muted); }
 </style>

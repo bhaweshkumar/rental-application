@@ -265,27 +265,6 @@ async function setArchived(id: string, name: string, value: boolean) {
   align-items: center;
   gap: var(--space-2);
 }
-.chip {
-  display: inline-block;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--p-surface-100);
-  color: var(--p-surface-800);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-.chip-info {
-  background: var(--status-info-surface);
-  color: var(--status-info-text);
-}
-.chip-success {
-  background: var(--status-success-surface);
-  color: var(--status-success-text);
-}
-.chip-warning {
-  background: var(--status-warning-surface);
-  color: var(--status-warning-text);
-}
 .new-marker {
   color: var(--status-danger-text);
 }

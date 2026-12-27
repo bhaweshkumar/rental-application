@@ -9,6 +9,14 @@ const FILES = [
   'components/FieldInput.vue',
   'components/steps/PropertyStep.vue',
   'views/DealsView.vue',
+  'components/MetricCard.vue',
+  'components/steps/IncomeStep.vue',
+  'components/steps/ExpensesStep.vue',
+  'components/steps/FinancingStep.vue',
+  'components/steps/FlipPlanStep.vue',
+  'components/steps/ValueAddStep.vue',
+  'components/steps/AnalysisStep.vue',
+  'components/steps/FlipAnalysisStep.vue',
   ...['CardGrid', 'KpiGrid', 'FieldRow', 'PageSection', 'KpiTile'].map((n) => `components/ui/${n}.vue`),
 ]
 const SCALE = new Set(['0', '4px', '8px', '12px', '16px', '24px', '32px'])
