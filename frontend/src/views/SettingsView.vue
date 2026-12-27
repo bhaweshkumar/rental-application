@@ -262,8 +262,9 @@ const PROP_ROWS = [
 </template>
 
 <style scoped>
-.shortcut-toggle { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.shortcut-toggle { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
 .shortcut-toggle input { width: 1.5rem; height: 1.5rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-section { margin-bottom: 1.5rem; }
+section { margin-bottom: var(--space-5); }
+section > h2 { margin: 0 0 var(--space-3); padding-bottom: var(--space-2); border-bottom: var(--border); font-size: var(--text-lg); }
 </style>

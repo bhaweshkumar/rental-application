@@ -189,3 +189,27 @@ test.describe('axe', () => {
     expect(violations.map((v) => v.id)).toEqual(expect.arrayContaining(['image-alt', 'button-name']))
   })
 })
+
+// Phase 10 (REQ-1109): the same axe scan at a narrow and a wide viewport, plus no page-level horizontal scroll.
+test.describe('axe at 320px and 1280px', () => {
+  let id = ''
+
+  test.beforeAll(async ({ request }) => {
+    const res = await request.post('/api/v1/evaluations', { data: { name: 'A11y viewport', address: '4 Oak St' } })
+    id = (await res.json()).data.id
+    const put = await request.put(`/api/v1/evaluations/${id}`, { data: { expected_revision: 1, inputs: FILLED } })
+    expect(put.ok()).toBeTruthy()
+  })
+
+  for (const width of [320, 1280]) {
+    for (const [name, path] of [['home', '/app'], ['deals', '/app/deals'], ['compare', '/app/deals/compare'], ['settings', '/app/settings/integrations'], ['property step', 'STEP:property'], ['analysis', 'STEP:analysis']]) {
+      test(`${name} at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(path!.startsWith('STEP:') ? `/app/deals/${id}/${path!.slice(5)}` : path!)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await scan(page)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+      })
+    }
+  }
+})

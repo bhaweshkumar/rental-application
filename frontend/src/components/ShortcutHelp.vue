@@ -36,10 +36,9 @@ const close = () => (helpOpen.value = false)
 
 <style scoped>
 .backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgb(15 23 42 / 0.5); }
-.panel { width: min(28rem, calc(100vw - 2rem)); padding: 1rem 1.5rem; border-radius: 8px; background: #fff; color: #1e293b; }
-dl { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; }
+.panel { width: min(28rem, calc(100vw - 2rem)); padding: var(--space-4) var(--space-5); border-radius: var(--radius); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-overlay); }
+dl { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-4); font-size: var(--text-sm); }
 dd { margin: 0; }
-kbd { padding: 0 0.35rem; border: 1px solid #64748b; border-radius: 4px; font-family: inherit; }
-button { min-width: 44px; min-height: 44px; padding: 0 1rem; font: inherit; }
-button:focus-visible { outline: 3px solid var(--p-primary-color, #0f766e); outline-offset: 2px; }
+kbd { padding: 0 var(--space-1); border: var(--border-width) solid var(--p-surface-500); border-radius: var(--radius); font-family: inherit; }
+button { min-width: 44px; min-height: 44px; padding: 0 var(--space-4); font: inherit; }
 </style>

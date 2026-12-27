@@ -165,6 +165,15 @@ async function run() {
 </template>
 
 <style scoped>
-.chosen { font-weight: 700; background: rgb(0 0 0 / 6%); }
+.chosen { font-weight: 700; background: var(--color-hover); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+table { border-collapse: collapse; font-size: var(--text-sm); }
+th, td { padding: var(--space-1) var(--space-3); border-bottom: var(--border); text-align: right; }
+th[scope='row'], th:nth-child(2) { text-align: left; }
+tbody tr { min-height: var(--row-height); }
+tbody tr:hover { background: var(--color-hover); }
+td { font-variant-numeric: tabular-nums; }
+caption { text-align: left; padding: var(--space-2) 0; font-weight: 600; }
+fieldset ul { list-style: none; padding: 0; margin: 0; }
+fieldset li { min-height: var(--row-height); display: flex; align-items: center; gap: var(--space-2); }
 </style>

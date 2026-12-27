@@ -98,12 +98,11 @@ function onKey(e: KeyboardEvent) {
 </template>
 
 <style scoped>
-.backdrop { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; align-items: flex-start; padding-top: 10vh; background: rgb(15 23 42 / 0.5); }
-.panel { width: min(32rem, calc(100vw - 2rem)); padding: 0.75rem; border-radius: 8px; background: #fff; color: #1e293b; }
-input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 0.75rem; font: inherit; }
-input:focus-visible { outline: 3px solid var(--p-primary-color, #0f766e); outline-offset: 2px; }
-ul { max-height: 50vh; margin: 0.5rem 0 0; padding: 0; overflow-y: auto; list-style: none; }
-li { min-height: 44px; display: flex; align-items: center; padding: 0 0.75rem; border-radius: 6px; cursor: pointer; }
-li.active { background: #0f4c81; color: #fff; }
-.error { color: #b91c1c; font-weight: 600; }
+.backdrop { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; align-items: flex-start; background: rgb(15 23 42 / 0.5); }
+.panel { position: relative; top: 10vh; width: min(32rem, calc(100vw - 2rem)); padding: var(--space-3); border-radius: var(--radius); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-overlay); }
+input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 var(--space-3); font: inherit; }
+ul { max-height: 50vh; margin: var(--space-2) 0 0; padding: 0; overflow-y: auto; list-style: none; }
+li { min-height: 44px; display: flex; align-items: center; padding: 0 var(--space-3); border-radius: var(--radius); font-size: var(--text-sm); cursor: pointer; }
+li.active { background: var(--p-primary-color); color: var(--p-primary-contrast-color); }
+.error { color: var(--status-danger-text); font-weight: 600; }
 </style>

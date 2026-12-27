@@ -49,7 +49,7 @@ watch(() => route.params.id, (v) => {
     <Button type="button" label="Try again" severity="secondary" @click="load()" />
   </div>
   <p v-else-if="!items.length">No saved analyses or decisions yet. Save an analysis from the Analysis step.</p>
-  <ul v-else class="records">
+  <ul v-else class="dense-list">
     <li v-for="item in items" :key="item.id">
       <router-link :to="{ name: 'deal-snapshot', params: { id, kind: item.kind, recordId: item.id } }">
         {{ label(item) }}
@@ -62,6 +62,5 @@ watch(() => route.params.id, (v) => {
 </template>
 
 <style scoped>
-.records { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
-.outdated { color: #92400e; }
+.outdated { color: var(--status-warning-text); }
 </style>
