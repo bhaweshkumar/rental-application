@@ -25,3 +25,7 @@
 The SDD gate (see [AGENTS.md](../AGENTS.md)) requires behavior-change pull
 requests to cite existing `docs/specs/` and `docs/plans/` paths, so specs and
 plans must live in those folders.
+
+## Layout change 2026-12-27
+
+The top-level `rental_platform/` package moved into the backend: `rental_platform/services/` is now `backend/app/services/calc/`, `rental_platform/models/` is `backend/app/models/domain/`, and `rental_platform/constants/` and `rental_platform/utils/` are `backend/app/constants/` and `backend/app/utils/`. Calculation tests moved from `tests/` to `backend/tests/calc/`. Older specs and plans keep the old paths as history.

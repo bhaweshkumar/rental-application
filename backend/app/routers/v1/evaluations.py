@@ -30,14 +30,14 @@ from app.services.decision_service import (
     WarningsNotAcknowledgedError,
     enforce_decision_rules,
 )
-from rental_platform.models.serialization import deal_from_record
-from rental_platform.services.comparison_service import (
+from app.models.domain.serialization import deal_from_record
+from app.services.calc.comparison_service import (
     METRIC_LABELS,
     METRIC_DIRECTIONS,
     rank_metric_values,
 )
-from rental_platform.services.analysis_history import build_snapshot_payload
-from rental_platform.services.verdict_service import get_warnings
+from app.services.calc.analysis_history import build_snapshot_payload
+from app.services.calc.verdict_service import get_warnings
 
 router = APIRouter(prefix="/evaluations", tags=["evaluations"])
 

@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from app.models.schemas.evaluations import EvaluationInputs
 from app.services import evaluation_service as svc
 from app.services.crm_import_service import normalize_address
-from rental_platform.constants import ASSET_TYPE_OPTIONS, US_STATES
+from app.constants import ASSET_TYPE_OPTIONS, US_STATES
 
 MAX_ROWS = 2000
 

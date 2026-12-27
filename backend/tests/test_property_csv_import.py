@@ -170,7 +170,7 @@ def test_row_cap_boundary(client, h, imports):
 
 
 def test_all_state_codes():
-    from rental_platform.constants import US_STATES
+    from app.constants import US_STATES
     assert len(svc._STATE_CODES) == 50 and set(svc._STATE_CODES.values()) == {s for s in US_STATES if s}
     for code, name in {"AL": "Alabama", "NE": "Nebraska", "NV": "Nevada", "NH": "New Hampshire", "NM": "New Mexico",
                        "NY": "New York", "NC": "North Carolina", "ND": "North Dakota", "WV": "West Virginia", "WY": "Wyoming",

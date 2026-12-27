@@ -8,7 +8,7 @@ from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from rental_platform.constants import ASSET_TYPE_OPTIONS, MARKET_PHASE_OPTIONS, US_STATES
+from app.constants import ASSET_TYPE_OPTIONS, MARKET_PHASE_OPTIONS, US_STATES
 
 STEPS = ("property", "income", "expenses", "financing", "value_add", "analysis", "decision")
 Step = Literal["property", "income", "expenses", "financing", "value_add", "analysis", "decision"]

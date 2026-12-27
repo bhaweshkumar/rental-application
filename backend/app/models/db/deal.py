@@ -28,7 +28,7 @@ class Deal(SQLModel, table=True):
     Persists a single rental deal analysis.
 
     deal_data (JSON) stores the full DealProfile payload from
-    rental_platform/models/domain.py, enabling zero-schema-migration during
+    backend/app/models/domain/domain.py, enabling zero-schema-migration during
     the move to the Vue frontend.
     """
     __tablename__ = "deals"

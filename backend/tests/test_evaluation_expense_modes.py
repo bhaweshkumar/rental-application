@@ -87,8 +87,8 @@ def test_totals_are_per_method_and_never_reinterpreted(client, h):
 
 def test_legacy_single_total_reads_into_its_mode_slot(client, h):
     from sqlmodel import Session  # noqa: F401
-    from rental_platform.models.domain import DealProfile
-    from rental_platform.services.verdict_service import expense_entry, expense_totals
+    from app.models.domain.domain import DealProfile
+    from app.services.calc.verdict_service import expense_entry, expense_totals
 
     deal = DealProfile()
     deal.other_details["expense_entry"] = {"mode": "annual_total", "total_amount": 7000}

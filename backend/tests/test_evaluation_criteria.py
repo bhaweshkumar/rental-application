@@ -1,6 +1,6 @@
 """Editable criteria (FR-04, FR-05): targets, per-criterion results, revision bump, snapshots."""
 from tests.test_evaluation_decisions_api import FILLED, URL, _create, _decide, _filled, _put, _save, h_fixture  # noqa: F401
-from rental_platform.services.verdict_service import classify_verdict
+from app.services.calc.verdict_service import classify_verdict
 
 h = h_fixture
 

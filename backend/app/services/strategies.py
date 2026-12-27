@@ -7,7 +7,7 @@ entries. There is no runtime registration API: tests swap entries with monkeypat
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from rental_platform.models.domain import DealProfile
+from app.models.domain.domain import DealProfile
 
 
 @dataclass(frozen=True)
@@ -21,7 +21,7 @@ class Strategy:
 
 def _ltr_missing_fields(profile: DealProfile) -> list[str]:
     import copy
-    from rental_platform.services.verdict_service import evaluate_deal_assessment, refresh_deal_calculations
+    from app.services.calc.verdict_service import evaluate_deal_assessment, refresh_deal_calculations
 
     p = copy.deepcopy(profile)
     refresh_deal_calculations(p)

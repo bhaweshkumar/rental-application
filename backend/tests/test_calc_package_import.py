@@ -1,6 +1,6 @@
 """The backend can import and run the framework-free calculation package."""
-from rental_platform.models import VersionedAssessment
-from rental_platform.services.verdict_service import evaluate_assessment
+from app.models.domain import VersionedAssessment
+from app.services.calc.verdict_service import evaluate_assessment
 
 
 def test_backend_can_evaluate_an_assessment_with_the_calc_package():

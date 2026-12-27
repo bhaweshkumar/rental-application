@@ -23,8 +23,8 @@ def _pf(d):
 
 
 def _direct(gross, taps, opex):
-    from rental_platform.models import ProfitFirstInputs
-    from rental_platform.services.profit_first_service import calculate_profit_first_allocations
+    from app.models.domain import ProfitFirstInputs
+    from app.services.calc.profit_first_service import calculate_profit_first_allocations
     return calculate_profit_first_allocations(gross, ProfitFirstInputs(*taps), opex)
 
 
@@ -187,7 +187,7 @@ def test_legacy_snapshot_reopens_unchanged(client, h):
 
 @pytest.mark.parametrize("rent,taps", [(1234.57, (5, 15, 10, 70)), (1000.01, (33, 33, 34, 0))])
 def test_cents_are_exact_for_non_round_rent(client, h, rent, taps):
-    from rental_platform.services.profit_first_service import round_to_cents
+    from app.services.calc.profit_first_service import round_to_cents
     eid, rev = _filled(client, h)
     d = _res(client, h, eid, rev, income={"monthly_rent": rent, "monthly_other_income": 0}, profit_first=dict(zip(TAPS, taps)))
     b = _pf(d)
@@ -207,8 +207,8 @@ def test_invalid_reason_is_plain_language(client, h):
 
 
 def test_negative_gross_or_opex_is_unavailable_not_invalid():
-    from rental_platform.models import DealProfile
-    from rental_platform.services import results_blocks as rb
+    from app.models.domain import DealProfile
+    from app.services.calc import results_blocks as rb
     from types import SimpleNamespace
     ok = SimpleNamespace(value=1.0, state="available")
     a = SimpleNamespace(monthly_rent=-100.0, monthly_other_income=0.0, vacancy_pct=0.0)

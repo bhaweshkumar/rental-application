@@ -6,7 +6,7 @@ import { ASSET_TYPES, FIELDS, FINANCING_MODES, MARKET_PHASES, US_STATES, helpTex
 
 const read = (rel: string) => readFileSync(resolve(process.cwd(), '..', rel), 'utf8') // vitest root is frontend/
 const schema = read('backend/app/models/schemas/evaluations.py')
-const constants = read('rental_platform/constants/real_estate.py')
+const constants = read('backend/app/constants/real_estate.py')
 
 const num = (s: string) => Number(s.replaceAll('_', ''))
 const CLASS_OF: Record<string, string> = {
