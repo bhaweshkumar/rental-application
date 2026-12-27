@@ -133,9 +133,16 @@ All answered on 2026-12-25 (see the decisions table). Remaining open items befor
 
 - Needs its own scoped spec before any code. Gated on C1, C4, C5, C9.
 
-### Task 4: P-D2 Strategy expansion (placeholder)
+### Task 4: P-D2 Strategy expansion (scoped 2026-12-26)
 
-- Needs its own scoped spec before any code. Gated on C10.
+- Gate C10 is resolved (north-star Amendment A1). Scoping answers from the owner on 2026-12-26:
+  - **Spec split:** four specs, in this order, each with its own plan: (1) strategy foundation, (2) Flip, (3) Wholesale, (4) short-term rental (STR). Multifamily unit mix, scenarios, sensitivity and Quick mode stay separate later specs.
+  - **Foundation (spec 1):** a `strategy` value on evaluations and on snapshots (a snapshot records its strategy); an Alembic migration adds the column with default `ltr`, so existing rows and snapshots read as long-term rental and their results do not change; a strategy picker; per-strategy completeness (A1 principle 2). An evaluation may switch strategy after creation: inputs for the other strategy stay stored, results are recomputed, and existing snapshots keep their recorded strategy.
+  - **Criteria:** each strategy has its own editable criteria. Defaults are labeled assumptions with requirement IDs, never silent defaults (A1 principle 5).
+  - **Flip financing (spec 2):** cash, or one hard-money loan (loan amount or LTV, rate, points, interest-only during the hold). No conventional amortizing loan in the first version.
+  - **Why this order:** Flip reuses `rehab_service` and the 70% rule maximum allowable offer; Wholesale reuses Flip's maximum allowable offer; STR is the largest (12-month occupancy) and goes last.
+  - Platform spec P-D2 lists the proposed inputs and formulas (goals-and-build-spec.md M25). They stay `[Assumption]` until each strategy spec re-verifies them (C12).
+- Status: no strategy spec is written yet. Next step: draft the foundation spec.
 
 ### Task 5: P-D3 Market data and wholesale (placeholder)
 
