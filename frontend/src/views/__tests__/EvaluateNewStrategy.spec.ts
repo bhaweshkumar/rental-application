@@ -47,6 +47,25 @@ describe('EvaluateNewView strategy picker', () => {
     expect(createEvaluation).toHaveBeenCalledWith({ name: 'A', address: '1 Main' })
   })
 
+  it('makes the Short-term rental card selectable and creates an str evaluation (REQ-1201)', async () => {
+    vi.mocked(listStrategies).mockResolvedValue([
+      { name: 'ltr', label: 'Long-term rental', enabled: true },
+      { name: 'flip', label: 'Flip', enabled: true },
+      { name: 'wholesale', label: 'Wholesale', enabled: true },
+      { name: 'str', label: 'Short-term rental', enabled: true },
+    ])
+    vi.mocked(createEvaluation).mockResolvedValue({ id: 'n1' } as never)
+    const wrapper = await render()
+    const cards = wrapper.findAll('[role=radio]')
+    expect(cards.map((c) => c.attributes('aria-disabled'))).toEqual([undefined, undefined, undefined, undefined])
+    await cards[3]!.trigger('click')
+    await wrapper.get('#eval-name').setValue('A')
+    await wrapper.get('#eval-address').setValue('1 Main')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(createEvaluation).toHaveBeenCalledWith({ name: 'A', address: '1 Main', strategy: 'str' })
+  })
+
   it.each([
     ['fails', () => vi.mocked(listStrategies).mockRejectedValue(new Error('x'))],
     ['is empty', () => vi.mocked(listStrategies).mockResolvedValue([])],

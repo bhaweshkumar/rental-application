@@ -18,7 +18,7 @@ export const US_STATES = [
 export const MARKET_PHASES = ['Recovery', 'Expansion', 'Hyper-Supply', 'Recession'] as const
 export const FINANCING_MODES = ['LTV %', 'Down Payment $'] as const
 
-export type Unit = 'usd' | 'pct' | 'years' | 'months' | 'sqft' | 'year' | 'units'
+export type Unit = 'usd' | 'pct' | 'years' | 'months' | 'sqft' | 'year' | 'units' | 'nights' | 'ratio'
 export interface FieldDef {
   group: string | null // null = top-level key of inputs
   key: string
@@ -105,6 +105,24 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
     money('wholesale', 'marketing_cost', 'Marketing cost', undefined, true),
     money('wholesale', 'closing_costs', 'Closing costs', undefined, true),
   ],
+  // Phase 11 STR plan (REQ-1208). The two 12-month tables are rendered by StrPlanStep, not listed here.
+  str: [
+    money('str', 'adr', 'Average daily rate (ADR)', 'per night', true),
+    { ...pct('str', 'occupancy_pct', 'Occupancy'), clearable: true },
+    { group: 'str', key: 'avg_stay_nights', label: 'Average stay', kind: 'number', unit: 'nights', min: 0.5, max: () => 365, clearable: true },
+    money('str', 'cleaning_cost_per_turn', 'Cleaning cost (your net cost)', 'per turnover', true),
+    { ...pct('str', 'platform_fee_pct', 'Platform fee (percent of revenue)'), clearable: true },
+    { ...pct('str', 'management_pct', 'Management (percent of revenue)'), clearable: true },
+    { ...pct('str', 'str_tax_pct', 'STR tax (percent of revenue, assumption)'), clearable: true },
+    money('str', 'monthly_supplies', 'Supplies', 'per month', true),
+    money('str', 'monthly_utilities', 'Utilities', 'per month', true),
+    money('str', 'monthly_insurance', 'Insurance', 'per month', true),
+    money('str', 'monthly_property_taxes', 'Property taxes', 'per month', true),
+    money('str', 'monthly_hoa', 'HOA dues', 'per month', true),
+    money('str', 'monthly_software', 'Software and subscriptions', 'per month', true),
+    money('str', 'monthly_other_fixed', 'Other fixed costs', 'per month', true),
+    money('str', 'furnishing_cost', 'Furnishing and setup', 'one time', true),
+  ],
 }
 
 // Phase 8 Flip criteria (REQ-905). The defaults are labeled assumptions; they are never sent until the user confirms them.
@@ -119,6 +137,12 @@ export const FLIP_CRITERIA_FIELDS: FieldDef[] = [
 export const WHOLESALE_CRITERIA_FIELDS: FieldDef[] = [
   crit(pct('wholesale_criteria', 'investor_target_pct', 'End-buyer target (percent of ARV)', false, 1), 70, '70% of ARV minus repairs', 'REQ-1005'),
   crit(money('wholesale_criteria', 'min_net_profit', 'Minimum net wholesale profit'), 10000, '$10,000', 'REQ-1005'),
+]
+
+// Phase 11 STR criteria (REQ-1205). The defaults match the LTR targets and are labeled assumptions; never sent until the user confirms them.
+export const STR_CRITERIA_FIELDS: FieldDef[] = [
+  crit(money('str_criteria', 'monthly_cash_flow_target', 'Monthly cash flow target', 'per month'), 300, '$300 per month', 'REQ-1205'),
+  crit({ group: 'str_criteria', key: 'dscr_target', label: 'DSCR target', kind: 'number', unit: 'ratio', min: 0, max: () => 100 }, 1.2, '1.20 (financed purchases only)', 'REQ-1205'),
 ]
 
 // Phase 3 projection inputs (spec A1 REQ-006). Defaults are suggestions only; never sent until the user confirms.
@@ -191,9 +215,23 @@ export const MISSING_LABELS: Record<string, string> = {
   repair_estimate: 'Repair estimate',
   assignment_fee: 'Assignment fee',
   marketing_cost: 'Marketing cost',
+  adr: 'Average daily rate (ADR)',
+  occupancy_pct: 'Occupancy',
+  avg_stay_nights: 'Average stay',
+  cleaning_cost_per_turn: 'Cleaning cost per turnover',
+  platform_fee_pct: 'Platform fee',
+  management_pct: 'Management',
+  str_tax_pct: 'STR tax',
+  monthly_supplies: 'Supplies',
+  monthly_utilities: 'Utilities',
+  monthly_insurance: 'Insurance',
+  monthly_property_taxes: 'Property taxes',
+  monthly_software: 'Software and subscriptions',
+  monthly_other_fixed: 'Other fixed costs',
+  furnishing_cost: 'Furnishing and setup',
 }
 
-const UNIT_TEXT: Record<Unit, string> = { usd: 'US dollars', pct: 'percent', years: 'years', months: 'months', sqft: 'square feet', year: 'four-digit year', units: 'whole units' }
+const UNIT_TEXT: Record<Unit, string> = { usd: 'US dollars', pct: 'percent', years: 'years', months: 'months', sqft: 'square feet', year: 'four-digit year', units: 'whole units', nights: 'nights', ratio: 'ratio' }
 const num = (f: FieldDef, n: number) => (f.unit === 'year' ? String(n) : (formatNumber(n) ?? ''))
 
 export function helpText(f: FieldDef): string {

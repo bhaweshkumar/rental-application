@@ -1,5 +1,5 @@
 // Mirrors backend STEPS (backend/app/models/schemas/evaluations.py).
-export const ALL_STEPS = ['property', 'income', 'expenses', 'financing', 'value_add', 'flip', 'wholesale', 'analysis', 'decision'] as const
+export const ALL_STEPS = ['property', 'income', 'expenses', 'financing', 'value_add', 'flip', 'wholesale', 'str', 'analysis', 'decision'] as const
 export type Step = (typeof ALL_STEPS)[number]
 
 // The long-term rental list: the seven steps that existed before Flip.
@@ -13,6 +13,7 @@ export const STEP_LABELS: Record<Step, string> = {
   value_add: 'Value-add',
   flip: 'Flip plan',
   wholesale: 'Wholesale plan',
+  str: 'STR plan',
   analysis: 'Analysis',
   decision: 'Decision',
 }
@@ -29,6 +30,7 @@ const STEPS_BY_STRATEGY: Record<string, readonly Step[]> = {
   ltr: STEPS,
   flip: ['property', 'financing', 'value_add', 'flip', 'analysis', 'decision'],
   wholesale: ['property', 'wholesale', 'analysis', 'decision'],
+  str: ['property', 'financing', 'str', 'analysis', 'decision'],
 }
 export const stepsFor = (strategy: string): readonly Step[] => STEPS_BY_STRATEGY[strategy] ?? STEPS
 

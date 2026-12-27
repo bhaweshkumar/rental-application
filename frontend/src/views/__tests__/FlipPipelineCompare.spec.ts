@@ -43,9 +43,9 @@ beforeEach(() => {
 
 describe('Deals pipeline strategy label (REQ-912)', () => {
   it('shows each row strategy, reading a missing one as Long-term rental', async () => {
-    vi.mocked(listEvaluations).mockResolvedValue(list(item('a', 'flip'), item('b', 'ltr'), item('c'), item('d', 'wholesale')) as never)
+    vi.mocked(listEvaluations).mockResolvedValue(list(item('a', 'flip'), item('b', 'ltr'), item('c'), item('d', 'wholesale'), item('e', 'str')) as never)
     const w = await mountWith(DealsView, '/x')
-    expect(w.findAll('[data-testid=strategy-label]').map((e) => e.text())).toEqual(['Flip', 'Long-term rental', 'Long-term rental', 'Wholesale'])
+    expect(w.findAll('[data-testid=strategy-label]').map((e) => e.text())).toEqual(['Flip', 'Long-term rental', 'Long-term rental', 'Wholesale', 'Short-term rental'])
   })
 })
 
