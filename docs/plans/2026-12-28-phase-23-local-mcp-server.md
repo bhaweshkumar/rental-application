@@ -39,13 +39,20 @@ Recorded results (run 2026-12-28, clean Python 3.13.16 venv):
 - Site-packages size: 141 MB before, 146 MB after (about +5 MB).
 - Install steps for a test venv: `python3.13 -m venv /tmp/p23-venv && /tmp/p23-venv/bin/pip install -r backend/requirements.txt`.
 
+Further recorded results (build, 2026-12-28):
+
+- Handlers are callable directly with keyword arguments `db=` and `current_user=LocalPrincipal()`; D3 holds and no extraction commit was needed.
+- SDK names in `mcp==1.30.0`: `mcp.server.fastmcp.FastMCP` (`tool`, `run(transport="stdio")`), in-memory client `mcp.shared.memory.create_connected_server_and_client_session`. FastMCP already calls the low-level `call_tool(validate_input=False)`, so the `_Server` subclass validates arguments against the declared `inputSchema` itself and returns `{code, message}`. Tools return `CallToolResult`, so no `outputSchema` is generated and the REQ-2408 dict is the `structuredContent`.
+- `mcp 2.x` was not used (see above); `mcp==1.30.0` is the newest 1.x.
+- Import time of `app.mcp_server.server` was not measured separately; `list_deals` on 500 deals and 5,000 snapshots took 0.11 s in the NFR-2402 test.
+
 ### Task 2: Read-only engine and startup checks (REQ-2407, REQ-2409)
 
 - Requirements: REQ-2407, REQ-2409
 - Dependencies: Task 1
 - Files: `backend/app/mcp_server/db.py`, `backend/tests/test_mcp_server.py`
 - Steps: write failing tests (hosted mode, missing file, stale revision exit 2; relative URL becomes absolute `mode=ro` URI; write blocked; file hash unchanged; WAL outcome); implement.
-- Tests and expected results: tests pass; WAL outcome recorded below.
+- Tests and expected results: tests pass. WAL outcome: with a throwaway database switched to WAL by a separate writer that stayed open (inside `BEGIN IMMEDIATE`), the read-only server read `list_deals` successfully. The case with no `-shm` file and the app stopped was not tested [Assumption]; the README keeps the "keep the database out of WAL mode" advice.
 
 ### Task 3: Privacy filter (REQ-2408)
 
