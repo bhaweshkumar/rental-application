@@ -193,5 +193,8 @@ def import_csv_rows(parsed: ParsedCsv, existing: dict[str, str], create: Callabl
             result["failed"].append({"index": index, "error": msg})
         else:
             seen[key] = index
-            result["imported"].append({"index": index, "id": deal.id, "name": address})
+            entry = {"index": index, "name": address}
+            if deal is not None:  # dry run: create is a no-op returning None, so no id
+                entry["id"] = deal.id
+            result["imported"].append(entry)
     return result

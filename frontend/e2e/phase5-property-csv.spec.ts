@@ -12,6 +12,7 @@ test('CSV import creates an incomplete evaluation, skips a duplicate and lists i
   await page.getByLabel('Property list (CSV)').check()
   await page.getByLabel('Property list CSV file').setInputFiles({ name: 'p.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
 
+  await page.getByTestId('import-commit').click() // Phase 21: preview first, then commit
   const report = page.locator('[data-testid="import-report"]')
   await expect(report).toContainText('Imported 1, skipped 1, failed 0.')
   await expect(report).toContainText('Ignored columns: Owner Name')

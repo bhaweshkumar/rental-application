@@ -155,10 +155,11 @@ export const getLocalMetrics = () => request<Record<string, LocalMonthMetrics>>(
 
 // POST /imports/crm-deals (multipart field "file"); report shape from crm_import_service.import_records.
 export interface CrmImportReport {
-  imported: { index: number; id: string; name: string }[]
+  imported: { index: number; id?: string; name: string }[] // id absent in a dry run
   skipped: { index: number; reason: string; existing_id?: string }[]
   failed: { index: number; error: string }[]
   ignored_columns?: string[] // property CSV only
+  dry_run?: true // present only on a preview
 }
 export const importCrmDeals = (file: File) => {
   const form = new FormData()
@@ -166,10 +167,10 @@ export const importCrmDeals = (file: File) => {
   return request<CrmImportReport>('POST', '/imports/crm-deals', form)
 }
 // POST /imports/property-csv; same report plus ignored_columns (property_csv_import_service).
-export const importPropertyCsv = (file: File) => {
+export const importPropertyCsv = (file: File, opts: { dryRun?: boolean } = {}) => {
   const form = new FormData()
   form.append('file', file)
-  return request<CrmImportReport>('POST', '/imports/property-csv', form)
+  return request<CrmImportReport>('POST', `/imports/property-csv${opts.dryRun ? '?dry_run=true' : ''}`, form)
 }
 // Provider settings and lookup preview (backend/app/routers/v1/providers.py); the key is never returned.
 export interface ProviderState { configured: boolean; key_hint: string | null; consent: boolean; consent_updated_at: string | null }

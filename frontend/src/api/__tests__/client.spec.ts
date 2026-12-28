@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, createEvaluation, getEvaluation, listEvaluations, updateEvaluation } from '../client'
+import { ApiError, createEvaluation, importPropertyCsv, getEvaluation, listEvaluations, updateEvaluation } from '../client'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -23,6 +23,14 @@ const failure = async (promise: Promise<unknown>) => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('api client', () => {
+  it('importPropertyCsv sends dry_run only for a preview', async () => {
+    const fetchMock = mockFetch(async () => json({ success: true, data: { imported: [], skipped: [], failed: [] }, error: null }))
+    const f = new File(['address\n1 A'], 'p.csv')
+    await importPropertyCsv(f, { dryRun: true })
+    await importPropertyCsv(f)
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/v1/imports/property-csv?dry_run=true', '/api/v1/imports/property-csv'])
+  })
+
   it('unwraps the envelope data on success', async () => {
     const data = { items: [], counts: { total: 0, incomplete: 0 } }
     const fetchMock = mockFetch(async () => json({ success: true, data, error: null }))
