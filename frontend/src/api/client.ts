@@ -199,6 +199,25 @@ export const createEvaluation = (body: EvaluationCreate) => request<EvaluationDe
 export interface StrategyInfo { name: string; label: string; enabled: boolean }
 export const listStrategies = () => request<StrategyInfo[]>('GET', '/evaluations/strategies')
 export const getEvaluation = (id: string) => request<EvaluationDetail>('GET', `/evaluations/${encodeURIComponent(id)}`)
+export type QuickRequest = components['schemas']['QuickRequest']
+export interface QuickAssumption { key: string; label: string; value: number; unit: string; source: 'suggestion' | 'user'; req: string }
+// Mirrors compute_quick_results (the response is an untyped dict in OpenAPI).
+export interface QuickResult {
+  mode: 'QUICK'
+  scope: 'QUICK'
+  use_suggestions: boolean
+  complete: boolean
+  missing_fields: string[]
+  deferred_fields: string[]
+  verdict: { status: string; reasons: string[] }
+  outputs: Record<string, number | null>
+  output_states: Record<string, string>
+  financing: Record<string, number | null>
+  assumptions: QuickAssumption[]
+  engine_version: string
+}
+// POST /evaluations/quick-analyze is stateless (REQ-1603): nothing is stored.
+export const quickAnalyze = (body: QuickRequest) => request<QuickResult>('POST', '/evaluations/quick-analyze', body)
 export const updateEvaluation = (id: string, body: EvaluationUpdate) =>
   request<EvaluationDetail>('PUT', `/evaluations/${encodeURIComponent(id)}`, body)
 export const duplicateEvaluation = (id: string) =>

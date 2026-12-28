@@ -408,6 +408,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/quick-analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quick Analyze
+         * @description Stateless Quick verdict (REQ-1603): reads nothing, stores nothing, writes no activity.
+         */
+        post: operations["quick_analyze_api_v1_evaluations_quick_analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/strategies": {
         parameters: {
             query?: never;
@@ -1318,6 +1338,45 @@ export interface components {
             monthly_rent?: components["schemas"]["_MoneySource"] | null;
             sq_ft?: components["schemas"]["_IntSource"] | null;
             year_built?: components["schemas"]["_IntSource"] | null;
+        };
+        /** QuickRequest */
+        QuickRequest: {
+            /** Address */
+            address?: string | null;
+            /** Closing Costs Pct */
+            closing_costs_pct?: number | null;
+            /** Down Payment */
+            down_payment?: number | null;
+            /** Interest Rate Pct */
+            interest_rate_pct?: number | null;
+            /** Mode */
+            mode: string;
+            /** Monthly Expenses */
+            monthly_expenses: number;
+            /** Monthly Rent */
+            monthly_rent: number;
+            /** Name */
+            name?: string | null;
+            /**
+             * Purchase Mode
+             * @enum {string}
+             */
+            purchase_mode: "cash" | "financed";
+            /** Purchase Price */
+            purchase_price: number;
+            /** Rent Ready Repairs */
+            rent_ready_repairs?: number | null;
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "ltr" | "flip" | "wholesale" | "str";
+            /** Term Years */
+            term_years?: number | null;
+            /** Use Suggestions */
+            use_suggestions: boolean;
+            /** Vacancy Pct */
+            vacancy_pct?: number | null;
         };
         /**
          * RefinanceInputs
@@ -2438,6 +2497,41 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    quick_analyze_api_v1_evaluations_quick_analyze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

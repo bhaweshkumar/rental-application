@@ -15,6 +15,8 @@ from app.models.db.analysis_snapshot import AnalysisSnapshot
 from app.models.schemas.decisions import DecisionRequest, SaveAnalysisRequest
 from app.models.schemas.evaluations import CompareResponse, EvaluationCreate, EvaluationStatusUpdate, EvaluationUpdate
 from app.models.schemas.envelope import ResponseEnvelope
+from app.models.schemas.quick import QuickRequest
+from app.services.quick_service import compute_quick_results
 from app.repositories.deal_repo import (
     LeadArchivedError,
     IdempotencyConflictError,
@@ -144,6 +146,22 @@ def create_evaluation(
     owner_id = _deal_owner_id(db, current_user)
     profile = svc.build_new_profile(request.name, request.address)
     return _envelope(_detail(_create_deal(db, owner_id, profile, strategy)))
+
+
+@router.post("/quick-analyze")
+def quick_analyze(
+    request: QuickRequest,
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    """Stateless Quick verdict (REQ-1603): reads nothing, stores nothing, writes no activity."""
+    if request.mode != "QUICK":
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail={"code": "mode_not_supported", "mode": request.mode})
+    if request.strategy != "ltr":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "strategy_not_available", "strategy": request.strategy},
+        )
+    return _envelope(compute_quick_results(request))
 
 
 @router.get("")
