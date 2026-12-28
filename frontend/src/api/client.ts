@@ -279,6 +279,36 @@ export const getDecision = (id: string, decisionId: string) =>
 export const listActivity = (id: string, offset = 0) =>
   request<ActivityPage>('GET', `/evaluations/${encodeURIComponent(id)}/activity?offset=${offset}`)
 
+// Phase 17 manual comps (backend/app/routers/v1/evaluations.py). Every number comes from the server (ADR-6).
+export type CompCondition = 'poor' | 'fair' | 'average' | 'good' | 'renovated'
+export interface CompAdjustment { label: string; amount: number }
+export interface CompItem {
+  id?: string | null
+  address: string
+  sale_price: number
+  sq_ft: number
+  sold_date: string
+  distance_miles?: number | null
+  condition?: CompCondition | null
+  adjustments: CompAdjustment[]
+  notes?: string | null
+}
+export interface CompsAccepted { arv: number; low: number; high: number; confidence: 'high' | 'medium' | 'low'; comp_count: number; accepted_at: string }
+export interface CompsResult {
+  comps: { id: string | null; adjusted_price: number; adjusted_ppsf: number; excluded: string | null }[]
+  included_count: number
+  arv_suggestion: number | null
+  range_low: number | null
+  range_high: number | null
+  confidence: 'high' | 'medium' | 'low' | null
+  spread_pct: number | null
+  reason: string | null
+}
+export interface CompsResponse { items: CompItem[]; result: CompsResult; accepted: CompsAccepted | null }
+export const getComps = (id: string) => request<CompsResponse>('GET', `/evaluations/${encodeURIComponent(id)}/comps`)
+export const putComps = (id: string, items: CompItem[]) => request<CompsResponse>('PUT', `/evaluations/${encodeURIComponent(id)}/comps`, { items })
+export const acceptComps = (id: string) => request<EvaluationDetail>('POST', `/evaluations/${encodeURIComponent(id)}/comps/accept`, {})
+
 // Webhook lead intake (backend/app/routers/v1/webhooks.py); the secret is returned once, on generate.
 export interface WebhookState { configured: boolean; key_hint: string | null; endpoint: string }
 export interface LeadDetails { source: string; received_at: string; contact_name?: string; contact_phone?: string; notes?: string }

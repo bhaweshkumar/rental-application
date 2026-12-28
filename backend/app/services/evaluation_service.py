@@ -415,6 +415,7 @@ def detail_inputs_view(profile: DealProfile) -> dict:
         saved_g = profile.other_details.get(group) or {}
         view[group] = {f: saved_g.get(f) for f in model.model_fields}
     view["provider_sources"] = live_provider_sources(profile)
+    view["comps_accepted"] = (profile.other_details.get("comps") or {}).get("accepted") or None
     cap = profile.capital_markets_details
     for field, flag in (
         ("interest_rate_pct", cap.interest_rate_explicit),

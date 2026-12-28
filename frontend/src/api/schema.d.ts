@@ -514,6 +514,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/{evaluation_id}/comps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Comps */
+        get: operations["get_comps_api_v1_evaluations__evaluation_id__comps_get"];
+        /** Put Comps */
+        put: operations["put_comps_api_v1_evaluations__evaluation_id__comps_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/{evaluation_id}/comps/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Comps */
+        post: operations["accept_comps_api_v1_evaluations__evaluation_id__comps_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/{evaluation_id}/decision-readiness": {
         parameters: {
             query?: never;
@@ -930,6 +965,48 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** CompAdjustment */
+        CompAdjustment: {
+            /** Amount */
+            amount: number;
+            /** Label */
+            label: string;
+        };
+        /** CompItem */
+        CompItem: {
+            /** Address */
+            address: string;
+            /** Adjustments */
+            adjustments?: components["schemas"]["CompAdjustment"][];
+            /** Condition */
+            condition?: ("poor" | "fair" | "average" | "good" | "renovated") | null;
+            /** Distance Miles */
+            distance_miles?: number | null;
+            /** Id */
+            id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Sale Price */
+            sale_price: number;
+            /**
+             * Sold Date
+             * Format: date
+             */
+            sold_date: string;
+            /** Sq Ft */
+            sq_ft: number;
+        };
+        /** CompResultRow */
+        CompResultRow: {
+            /** Adjusted Ppsf */
+            adjusted_ppsf: number;
+            /** Adjusted Price */
+            adjusted_price: number;
+            /** Excluded */
+            excluded?: string | null;
+            /** Id */
+            id?: string | null;
+        };
         /** CompareExcluded */
         CompareExcluded: {
             /** Id */
@@ -977,6 +1054,63 @@ export interface components {
              * @enum {string}
              */
             status: "ranked" | "unknown";
+        };
+        /**
+         * CompsAcceptRequest
+         * @description Accept takes no client money: any field is a 422 (REQ-1803).
+         */
+        CompsAcceptRequest: Record<string, never>;
+        /** CompsAccepted */
+        CompsAccepted: {
+            /**
+             * Accepted At
+             * Format: date-time
+             */
+            accepted_at: string;
+            /** Arv */
+            arv: number;
+            /** Comp Count */
+            comp_count: number;
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "high" | "medium" | "low";
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+        };
+        /** CompsPut */
+        CompsPut: {
+            /** Items */
+            items: components["schemas"]["CompItem"][];
+        };
+        /** CompsResponse */
+        CompsResponse: {
+            accepted?: components["schemas"]["CompsAccepted"] | null;
+            /** Items */
+            items: components["schemas"]["CompItem"][];
+            result: components["schemas"]["CompsResult"];
+        };
+        /** CompsResult */
+        CompsResult: {
+            /** Arv Suggestion */
+            arv_suggestion?: number | null;
+            /** Comps */
+            comps: components["schemas"]["CompResultRow"][];
+            /** Confidence */
+            confidence?: ("high" | "medium" | "low") | null;
+            /** Included Count */
+            included_count: number;
+            /** Range High */
+            range_high?: number | null;
+            /** Range Low */
+            range_low?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Spread Pct */
+            spread_pct?: number | null;
         };
         /** ConsentBody */
         ConsentBody: {
@@ -1113,6 +1247,40 @@ export interface components {
             name: string;
             /** Strategy */
             strategy?: ("ltr" | "flip" | "wholesale" | "str") | null;
+        };
+        /** EvaluationDetail */
+        EvaluationDetail: {
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+            /** Current Step */
+            current_step: string;
+            /** Id */
+            id: string;
+            /** Inputs */
+            inputs: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+            /** Results */
+            results: {
+                [key: string]: unknown;
+            };
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @default analysis
+             */
+            status: string;
+            /**
+             * Strategy
+             * @default ltr
+             */
+            strategy: string;
         };
         /**
          * EvaluationInputs
@@ -1339,6 +1507,26 @@ export interface components {
         /** ResponseEnvelope[CompareResponse] */
         ResponseEnvelope_CompareResponse_: {
             data: components["schemas"]["CompareResponse"] | null;
+            /** Error */
+            error: {
+                [key: string]: unknown;
+            } | null;
+            /** Success */
+            success: boolean;
+        };
+        /** ResponseEnvelope[CompsResponse] */
+        ResponseEnvelope_CompsResponse_: {
+            data: components["schemas"]["CompsResponse"] | null;
+            /** Error */
+            error: {
+                [key: string]: unknown;
+            } | null;
+            /** Success */
+            success: boolean;
+        };
+        /** ResponseEnvelope[EvaluationDetail] */
+        ResponseEnvelope_EvaluationDetail_: {
+            data: components["schemas"]["EvaluationDetail"] | null;
             /** Error */
             error: {
                 [key: string]: unknown;
@@ -2661,6 +2849,107 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_comps_api_v1_evaluations__evaluation_id__comps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseEnvelope_CompsResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_comps_api_v1_evaluations__evaluation_id__comps_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompsPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseEnvelope_CompsResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_comps_api_v1_evaluations__evaluation_id__comps_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompsAcceptRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseEnvelope_EvaluationDetail_"];
                 };
             };
             /** @description Validation Error */

@@ -47,13 +47,21 @@ interface StrPayload {
   cash_on_cash_pct: Num; cap_rate_pct: Num; dscr: Num; break_even_occupancy_pct: Num
   costs: Record<string, Num>
 }
+interface CompsPayload {
+  items: unknown[]
+  result: { arv_suggestion: number | null; range_low: number | null; range_high: number | null; confidence: string | null; included_count: number }
+  accepted: { arv: number; low: number; high: number; comp_count: number } | null
+}
 interface RecordPayload {
   strategy?: string
+  comps?: CompsPayload
   assumptions?: { purchase_mode?: string | null }
   results: { evaluation: EvalPayload; flip?: FlipPayload; wholesale?: WholesalePayload; str?: StrPayload }
   warnings: WarningItem[]
 }
 const payload = computed(() => (analysis.value?.payload ?? decision.value?.payload ?? null) as RecordPayload | null)
+// Phase 17: the comps evidence as saved; an older record has no key and shows nothing (REQ-1805).
+const comps = computed(() => payload.value?.comps ?? null)
 const evaluation = computed(() => payload.value?.results.evaluation ?? null)
 const metrics = computed(() => evaluation.value?.metrics ?? {})
 // A Flip record renders the Flip figures it stored, whatever strategy the deal has now (REQ-910).
@@ -159,6 +167,19 @@ const title = computed(() => (kind === 'decision' ? `Decision: ${DECISION_LABELS
         {{ m.state === 'available' ? (formatFor[key]?.(m.value) ?? m.value) : m.state === 'not_applicable' ? 'No debt' : 'Unavailable' }}
       </li>
     </ul>
+    <section v-if="comps" aria-labelledby="comps-h" data-testid="snapshot-comps">
+      <h2 id="comps-h">Comps behind the ARV</h2>
+      <p>
+        {{ comps.items.length }} manual comps. ARV suggestion then: {{ formatCurrency(comps.result.arv_suggestion) ?? 'Unknown' }}
+        (range {{ formatCurrency(comps.result.range_low) ?? 'Unknown' }} to {{ formatCurrency(comps.result.range_high) ?? 'Unknown' }},
+        {{ comps.result.confidence ?? 'unknown' }} confidence).
+      </p>
+      <p v-if="comps.accepted" data-testid="snapshot-comps-accepted">
+        From {{ comps.accepted.comp_count }} manual comps (range {{ formatCurrency(comps.accepted.low) }} to {{ formatCurrency(comps.accepted.high) }}):
+        accepted ARV {{ formatCurrency(comps.accepted.arv) }}.
+      </p>
+      <p class="readonly">Comps are the investor's own entries. Results are estimates, not an appraisal.</p>
+    </section>
     <section v-if="evaluation?.missing_fields?.length" aria-labelledby="miss-h">
       <h2 id="miss-h">Missing at this time</h2>
       <p>{{ evaluation.missing_fields.join(', ') }}</p>

@@ -37,6 +37,22 @@ def build_snapshot_payload(
     engine_version: str,
     evaluation_inputs: Optional[dict] = None,
     strategy: str = "ltr",
+    comps: Optional[dict] = None,
+) -> dict:
+    """Adds the optional `comps` evidence block (D14, additive key); see `_build_snapshot_core`."""
+    payload = _build_snapshot_core(deal, origin, revision, engine_version, evaluation_inputs, strategy)
+    if comps is not None:
+        payload["comps"] = comps
+    return payload
+
+
+def _build_snapshot_core(
+    deal: DealProfile,
+    origin: str,
+    revision: int,
+    engine_version: str,
+    evaluation_inputs: Optional[dict] = None,
+    strategy: str = "ltr",
 ) -> dict:
     """Schema v2 payload (ADR-6): deterministic for one deal_data, engine version, and revision.
 
