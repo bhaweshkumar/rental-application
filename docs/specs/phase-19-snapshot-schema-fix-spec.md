@@ -87,7 +87,7 @@ Goals:
 - Behavior: `_validate_snapshot_payload` accepts `schema_version` 1 and 2 and rejects every other
   value, including `True`, `"2"`, `0`, `3` and missing. The repository rejects with
   `ValueError("Unsupported analysis snapshot schema version")`; on the deprecated
-  `POST /api/v1/deals/{deal_id}/analyses` route an uncaught-by-schema `ValueError` maps to
+  `POST /api/v1/deals/{deal_id}/analyses` route a repo `ValueError` maps to
   404 today (`deals.py:687`) and stays unchanged.
 - Acceptance criteria:
   - A repository-level test calls `save_analysis_snapshot` with a v2 payload (from
@@ -167,7 +167,7 @@ Goals:
 - Resolved: the failing path is the client-supplied save (see Problem). If the failing-first
   test unexpectedly passes on `main`, the plan stops and reports instead of changing code.
 - Open: should v2 restore be built later from `inputs.evaluation`? Deferred; separate spec.
-- Decided: `frontend/src/api/schema.d.ts` is out of scope for this backend fix. Reason: the
+- Decided: `frontend/src/api/schema.d.ts` is out of scope for this backend fix. Reason [Assumption, unverified]: the
   frontend never sends a client-built snapshot (it uses server-built saves), so the stale type
   has no runtime effect. The existing command `cd frontend && npm run gen:api` can refresh it in a
   later frontend change; it is not run here.
