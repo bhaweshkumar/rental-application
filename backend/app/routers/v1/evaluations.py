@@ -196,6 +196,12 @@ def list_evaluations(
         if bool(d.archived) == archived and _meta(d) is not None
     ]
     deals.sort(key=lambda d: d.updated_at or d.created_at, reverse=True)
+    # Phase 14 D5: one query for every listed deal; only origin "save" counts as an analysis.
+    latest: dict[str, object] = {}
+    if deals:
+        for s in db.exec(select(AnalysisSnapshot).where(AnalysisSnapshot.deal_id.in_([d.id for d in deals]))).all():
+            if s.payload.get("origin") == "save" and (s.deal_id not in latest or _naive(s.created_at) > _naive(latest[s.deal_id])):
+                latest[s.deal_id] = s.created_at
     items = []
     for d in deals:
         meta = _meta(d)
@@ -212,6 +218,7 @@ def list_evaluations(
             "status": _pipeline_status(d),
             "lead_received_at": _lead(d).get("received_at"),
             "lead_unread": not d.archived and _lead_unread(d),
+            "latest_analysis_at": _utc_z(latest.get(d.id)),
         })
     incomplete = sum(1 for i in items if not i["complete"])
     by_status = {s: sum(1 for i in items if i["status"] == s) for s in PIPELINE_STATUSES}
@@ -793,6 +800,10 @@ def record_decision(
         raise _not_found()
     current = db.get(Deal, evaluation_id)
     return _envelope(_decision_detail(decision, snapshot, current.revision))
+
+
+def _naive(value):
+    return value.replace(tzinfo=None) if value.tzinfo else value
 
 
 def _utc_z(value) -> str | None:

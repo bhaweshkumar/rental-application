@@ -139,6 +139,8 @@ const METRIC_LABELS: Record<string, string> = {
   noi: 'Net operating income', effective_gross_income: 'Effective gross income', monthly_cash_flow: 'Monthly cash flow',
   cap_rate: 'Cap rate', cash_on_cash: 'Cash-on-cash return', dscr: 'DSCR', total_cash_required: 'Total cash required',
 }
+// D11: the report opens the analysis itself, or the one a decision recorded; no id means no link.
+const reportSnapshotId = computed(() => (kind === 'decision' ? decision.value?.snapshot_id : recordId))
 const title = computed(() => (kind === 'decision' ? `Decision: ${DECISION_LABELS[decision.value?.decision_type ?? ''] ?? ''}` : 'Saved analysis'))
 </script>
 
@@ -151,6 +153,9 @@ const title = computed(() => (kind === 'decision' ? `Decision: ${DECISION_LABELS
     <p>
       Recorded {{ formatTimestamp(analysis?.created_at ?? decision?.created_at) }} · {{ assessmentLabel(evaluation?.status) }}
       <span v-if="analysis?.outdated || decision?.outdated" class="outdated"> · Outdated: inputs changed since this record was made</span>
+    </p>
+    <p v-if="reportSnapshotId">
+      <router-link data-testid="open-report" :to="{ path: `/app/reports/${encodeURIComponent(id)}`, query: { analysis: reportSnapshotId } }">Open report</router-link>
     </p>
     <template v-if="flip">
       <p data-testid="snapshot-strategy">Strategy when recorded: Flip</p>

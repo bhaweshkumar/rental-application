@@ -9,7 +9,7 @@ vi.mock('@/api/client', async (orig) => ({ ...(await orig<typeof import('@/api/c
 const getMock = vi.mocked(getAnalysis)
 
 const base = { schema_version: 2, results: { evaluation: { status: 'pass', reasons: [], missing_fields: [], metrics: {} } }, warnings: [] }
-const mountView = () => mount(SnapshotView as never, { global: { stubs: { EvaluationTabs: { template: '<nav />' } } } })
+const mountView = () => mount(SnapshotView as never, { global: { stubs: { EvaluationTabs: { template: '<nav />' }, RouterLink: { props: ['to'], template: '<a><slot /></a>' } } } })
 const record = (payload: Record<string, unknown>) => ({ id: 's1', origin: 'save', revision: 2, created_at: '2026-12-21T09:00:00Z', outdated: false, payload })
 
 describe('SnapshotView comps block', () => {
@@ -34,5 +34,15 @@ describe('SnapshotView comps block', () => {
     await flushPromises()
     expect(w.find('[data-testid="snapshot-comps"]').exists()).toBe(false)
     expect(w.text()).toContain('Saved analysis')
+  })
+})
+
+describe('SnapshotView report link (D11)', () => {
+  it('an analysis record links to its report', async () => {
+    getMock.mockResolvedValue(record(base))
+    const w = mountView()
+    await flushPromises()
+    const link = w.findComponent('[data-testid="open-report"]') as unknown as { props: (k: string) => unknown }
+    expect(link.props('to')).toEqual({ path: '/app/reports/e1', query: { analysis: 's1' } })
   })
 })

@@ -6,7 +6,7 @@ import { legacyRedirectRoutes } from './legacyRedirects'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    section?: 'home' | 'deals' | 'settings'
+    section?: 'home' | 'deals' | 'reports' | 'settings'
     title?: string
   }
 }
@@ -36,6 +36,9 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/SettingsView.vue'),
     meta: { section: 'settings', title: 'Settings' },
   },
+  // Phase 14 (REQ-1501): Reports is live; the picker and the per-deal report.
+  { path: '/app/reports', name: 'reports', component: () => import('@/views/ReportsView.vue'), meta: { section: 'reports', title: 'Reports' } },
+  { path: '/app/reports/:dealId', name: 'report', component: () => import('@/views/ReportView.vue'), meta: { section: 'reports', title: 'Report' } },
   // REQ-809: planned modules open one shared placeholder until their own spec ships.
   ...PLANNED_ENTRIES.map((e) => ({
     path: e.path,
