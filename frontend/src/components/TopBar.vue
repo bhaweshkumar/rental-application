@@ -92,7 +92,7 @@ const badge = () => (leads.unread > 99 ? '99+' : String(leads.unread))
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 2.25rem;
+  min-height: var(--control-height);
   padding: 0 var(--space-3);
   border: var(--border-width) solid var(--p-surface-300);
   border-radius: var(--radius);

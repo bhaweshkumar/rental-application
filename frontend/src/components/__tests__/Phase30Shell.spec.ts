@@ -32,4 +32,11 @@ describe('Phase 30 shell styling', () => {
     expect(n.find('h1').text()).toBe('Page not found')
     expect(n.find('.empty-state').exists()).toBe(true)
   })
+
+  it('link-buttons are not underlined, h1 uses the 2xl step and top bar buttons reach control height', () => {
+    const base = src('assets/base.css')
+    expect(base).toMatch(/a\.p-button[^{]*\{[^}]*text-decoration:\s*none/)
+    expect(base).toMatch(/h1\s*\{[^}]*font-size:\s*var\(--text-2xl\)/)
+    expect(src('components/TopBar.vue')).toMatch(/\.tb-btn\s*\{[^}]*min-height:\s*var\(--control-height\)/)
+  })
 })
