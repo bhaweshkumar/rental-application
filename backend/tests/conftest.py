@@ -63,6 +63,7 @@ def _isolated_provider_dir(tmp_path, monkeypatch):
     from app.config import get_settings
 
     monkeypatch.setenv("PROVIDER_CONFIG_DIR", str(tmp_path / "provider-default"))
+    monkeypatch.setenv("ATTACHMENTS_DIR", str(tmp_path / "attachments-default"))
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

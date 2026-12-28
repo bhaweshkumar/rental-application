@@ -8,6 +8,8 @@ from .activity_event import ActivityEvent, ActivityEventType
 from .report import Report
 from .refresh_token import RefreshToken
 from .wizard_create_operation import WizardCreateOperation
+from .attachment import Attachment
+from .inspection import InspectionChecklist, InspectionItem
 
 __all__ = [
     "User",
@@ -22,4 +24,7 @@ __all__ = [
     "Report",
     "RefreshToken",
     "WizardCreateOperation",
+    "Attachment",
+    "InspectionChecklist",
+    "InspectionItem",
 ]

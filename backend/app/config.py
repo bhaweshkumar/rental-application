@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     # Local property-data provider key and consent files; empty means ~/.rental-platform/ (local mode only).
     provider_config_dir: str = ""
 
+    # ── attachments ──────────────────────────────────────────────────────
+    # Deal photos and PDFs stay on local disk; empty means ~/.rental-platform/attachments (never the repo tree).
+    attachments_dir: str = ""
+
     # ── cors ─────────────────────────────────────────────────────────────
     # Comma-separated list of allowed origins.
     allowed_origins: str = "http://localhost:3000,http://localhost:5173"
