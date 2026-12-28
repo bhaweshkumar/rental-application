@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft. Awaiting owner approval. This is a UI behavior change; it changes no route, API field, stored data or calculation.
+Approved by the owner on 2026-12-28 (brand color teal kept, density change accepted, slice order accepted). This is a UI behavior change; it changes no route, API field, stored data or calculation.
 It amends the density tokens of `phase-10-ui-polish-spec.md` (D3 to D5) and `phase-13-narrow-screen-target-size-spec.md`
 (`--target-min`); see Assumptions and Decisions, D2.
 
@@ -19,7 +19,7 @@ The owner reviewed the working screens on 2026-12-28 and found the UX poor: inpu
 Goals:
 
 1. A design system that reads as a professional enterprise application, in the style of aws.amazon.com, microsoft.com and autodesk.com
-   (owner's examples): light surfaces, generous whitespace, clear type hierarchy, restrained color, strong primary actions.
+   (owner's examples, plus stripe.com dashboard forms, linear.app and airbnb.com added 2026-12-28): light surfaces, generous whitespace, clear type hierarchy, restrained color, strong primary actions.
 2. PrimeVue is restyled, not replaced (owner decision 2026-12-28). Hand-built controls become PrimeVue components.
 3. Every routed screen is visited and brought to the same anatomy and component set.
 
@@ -51,16 +51,18 @@ Each step must feel consistent: same header, same control sizes, same empty and 
 
 - **D1 [Assumption]** Direction: "enterprise light". White page surface, zinc neutral scale, one brand color, 8px grid. Owner can overturn after the
   design-system slice is visible in the browser.
-- **D2 [Assumption]** Density tokens change. Base text 1rem (was 0.875rem for forms), control height 40px (was about 28px), `--radius` 6px (was 4px),
+- **D2** Density (accepted by the owner 2026-12-28) tokens change. Base text 1rem (was 0.875rem for forms), control height 40px (was about 28px), `--radius` 6px (was 4px),
   `--space-*` scale gains 40 and 48px steps, card padding 24px. `--target-min` stays 24px as the floor; controls exceed it.
   This supersedes Phase 10 D3 to D5 values only. Phase 10 D6 status pairs and D8 motion stay.
-- **D3 [Assumption]** Brand color stays deep teal (`teal.800`) so existing contrast results stay valid. The preset keeps the `primary` mapping, so
-  a later color change is one edit. Owner can pick another brand color.
+- **D3** Brand color stays deep teal (`teal.800`), confirmed by the owner 2026-12-28; existing contrast results stay valid. The preset keeps the `primary` mapping, so
+  a later color change is one edit.
 - **D4** Typography: system font stack (no network font). Scale: 12, 14, 16, 20, 24, 32 px; weights 400, 500, 600; line height 1.5 body, 1.25 headings.
 - **D5** Elevation: borders first, shadow only for overlays and hovered cards. Max two shadow levels.
 - **D6** Delivery is sliced so each slice merges alone and keeps all gates green: 30a design system and shell; 30b Deals and Evaluate;
   30c Reports, Compare and analysis views; 30d Settings, Inbox and remaining views.
 - **D7** No new dependency. PrimeVue 4.5.5 and `@primeuix/themes` 2.0.3 are already installed.
+- **D9 [Assumption]** Cues taken from the added references: Stripe's label-above-input forms with inline hints and errors, Linear's quiet neutral chrome and
+  crisp table rows, Airbnb's whitespace and soft rounded cards. Radius may rise to 8px on cards only; controls stay 6px.
 - **D8** Stable selectors: existing `data-testid` values, roles and visible labels used by e2e tests are kept. Where a PrimeVue swap changes the DOM,
   the e2e selector is updated in the same slice and the change is listed in the plan.
 
@@ -157,10 +159,6 @@ view in the slice at 1280px and 768px. Report exact commands and results. Repo `
 | Scope creep into features | Out-of-scope list; each slice is visual only |
 | Bundle growth from more PrimeVue components | NFR-3003 measurement and owner gate |
 
-Open questions for the owner:
-
-1. Keep deep teal as the brand color (D3), or choose another (for example a blue like Microsoft or a neutral black like Autodesk)?
-2. Accept the density change in D2, which overrides the Phase 10 compact choice?
-3. Order of slices in D6: is Deals and Evaluate the right second slice?
+Open questions: none blocking. Owner answered brand color, density and slice order on 2026-12-28.
 
 **Confidence:** Medium. The direction is clear; the exact look is [Assumption] until the first slice is seen in the browser.
