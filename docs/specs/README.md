@@ -48,6 +48,7 @@
 - [Phase 25 Deals settings defaults](phase-25-deals-settings-defaults-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 23 Local MCP server](phase-23-local-mcp-server-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 24 Estimated vs actual](phase-24-estimated-vs-actual-spec.md): implemented, pending acceptance (e2e partly run)
+- [Phase 26 Tasks and inbox](phase-26-tasks-and-inbox-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 8 Flip strategy](phase-8-flip-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
   (REQ-901 to REQ-912); spec 2 of 4 for Flip, Wholesale and STR; built on the Phase 6
   foundation and the Phase 7 `/app` route tree; not yet implemented.

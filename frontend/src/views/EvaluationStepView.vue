@@ -19,6 +19,7 @@ import StrPlanStep from '@/components/steps/StrPlanStep.vue'
 import UnitMixStep from '@/components/steps/UnitMixStep.vue'
 import MultifamilyAnalysisStep from '@/components/steps/MultifamilyAnalysisStep.vue'
 import DecisionStep from '@/components/steps/DecisionStep.vue'
+import TasksPanel from '@/components/TasksPanel.vue'
 import EvaluationTabs from '@/components/EvaluationTabs.vue'
 import ExpensesStep from '@/components/steps/ExpensesStep.vue'
 import FinancingStep from '@/components/steps/FinancingStep.vue'
@@ -125,6 +126,7 @@ onBeforeRouteLeave(async () => {
     <AnalysisStep v-else-if="step === 'analysis'" />
     <DecisionStep v-else />
     </fieldset>
+    <TasksPanel :deal-id="id" />
   </template>
 </template>
 

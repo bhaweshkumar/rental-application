@@ -415,3 +415,29 @@ export const deleteActualMonth = (id: string, period: string, expectedRevision: 
   request<ActualsPayload>('DELETE', `${actualsPath(id)}/${encodeURIComponent(period)}?expected_revision=${expectedRevision}`)
 export const rebaselineActuals = (id: string, expectedRevision: number) =>
   request<ActualsPayload>('POST', `${actualsPath(id)}/rebaseline`, { expected_revision: expectedRevision })
+
+// Phase 26 follow-up tasks and Inbox (backend/app/routers/v1/tasks.py). Plain dicts, so no OpenAPI response schemas.
+export interface DealTask {
+  id: string
+  deal_id: string
+  title: string
+  due_on: string | null // YYYY-MM-DD calendar date; parse with taskDates.parseLocalDate
+  status: 'open' | 'done'
+  snoozed_until: string | null // UTC, Z suffix
+  completed_at: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+export interface InboxTask { id: string; title: string; due_on: string | null; deal_id: string; deal_label: string; snoozed_until: string | null }
+export interface Inbox { overdue: InboxTask[]; due_today: InboxTask[]; upcoming: InboxTask[]; snoozed: InboxTask[]; leads: { unread: number } }
+const dealTasks = (dealId: string) => `/deals/${encodeURIComponent(dealId)}/tasks`
+const task = (id: string) => `/tasks/${encodeURIComponent(id)}`
+export const listDealTasks = (dealId: string) => request<{ items: DealTask[] }>('GET', dealTasks(dealId))
+export const createDealTask = (dealId: string, body: { title: string; due_on?: string | null }) => request<DealTask>('POST', dealTasks(dealId), body)
+export const updateTask = (id: string, body: { title?: string; due_on?: string | null }) => request<DealTask>('PATCH', task(id), body)
+export const completeTask = (id: string) => request<DealTask>('POST', `${task(id)}/complete`)
+export const reopenTask = (id: string) => request<DealTask>('POST', `${task(id)}/reopen`)
+export const snoozeTask = (id: string, until: string) => request<DealTask>('POST', `${task(id)}/snooze`, { until })
+export const unsnoozeTask = (id: string) => request<DealTask>('DELETE', `${task(id)}/snooze`)
+export const deleteTask = (id: string) => request<{ deleted: boolean }>('DELETE', task(id))
+export const getInbox = (today: string) => request<Inbox>('GET', `/inbox?today=${encodeURIComponent(today)}`)

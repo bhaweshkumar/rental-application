@@ -41,6 +41,8 @@ export const routes: RouteRecordRaw[] = [
   // Phase 14 (REQ-1501): Reports is live; the picker and the per-deal report.
   { path: '/app/reports', name: 'reports', component: () => import('@/views/ReportsView.vue'), meta: { section: 'reports', title: 'Reports' } },
   { path: '/app/reports/:dealId', name: 'report', component: () => import('@/views/ReportView.vue'), meta: { section: 'reports', title: 'Report' } },
+  // Phase 26: the Inbox is live; route name kept (D12).
+  { path: '/app/inbox', name: 'module-inbox', component: () => import('@/views/InboxView.vue'), meta: { title: 'Inbox' } },
   // REQ-809: planned modules open one shared placeholder until their own spec ships.
   ...PLANNED_ENTRIES.map((e) => ({
     path: e.path,

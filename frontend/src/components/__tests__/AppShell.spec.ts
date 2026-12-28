@@ -36,7 +36,7 @@ describe('AppShell navigation (REQ-803)', () => {
     expect(primary(w).findAll('a').map((a) => a.text().replace(' Coming soon', ''))).toEqual([
       'Home', 'Deals', 'Portfolio', 'Inbox', 'Reports', 'Listings', 'Leasing', 'Stays', 'Rent & Ledger', 'Maintenance', 'Sales', 'Settings',
     ])
-    expect(primary(w).findAll('.soon')).toHaveLength(8)
+    expect(primary(w).findAll('.soon')).toHaveLength(7)
     expect(primary(w).find('a[href="/app/rent"]').exists()).toBe(true)
     expect(w.findAll('[aria-disabled="true"]')).toHaveLength(0)
   })

@@ -38,7 +38,7 @@ export const NAV: readonly NavEntry[] = [
     ],
   },
   { id: 'portfolio', label: 'Portfolio', path: '/app/portfolio', status: 'planned', icon: 'portfolio', routes: ['module-portfolio'] },
-  { id: 'inbox', label: 'Inbox', path: '/app/inbox', status: 'planned', icon: 'inbox', routes: ['module-inbox'] },
+  { id: 'inbox', label: 'Inbox', path: '/app/inbox', status: 'live', icon: 'inbox', routes: ['module-inbox'] },
   { id: 'reports', label: 'Reports', path: '/app/reports', status: 'live', icon: 'reports', section: 'reports', routes: ['reports', 'report'] },
   { id: 'listings', label: 'Listings', path: '/app/listings', status: 'planned', icon: 'listings', routes: ['module-listings'] },
   { id: 'leasing', label: 'Leasing', path: '/app/leasing', status: 'planned', icon: 'leasing', routes: ['module-leasing'] },

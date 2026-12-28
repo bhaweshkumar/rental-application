@@ -6,6 +6,7 @@ from .deal_verdict import DealVerdict
 from .analysis_snapshot import AnalysisSnapshot
 from .activity_event import ActivityEvent, ActivityEventType
 from .report import Report
+from .deal_task import DealTask
 from .refresh_token import RefreshToken
 from .wizard_create_operation import WizardCreateOperation
 from .user_criteria_defaults import UserCriteriaDefaults
@@ -23,6 +24,7 @@ __all__ = [
     "ActivityEvent",
     "ActivityEventType",
     "Report",
+    "DealTask",
     "RefreshToken",
     "WizardCreateOperation",
     "UserCriteriaDefaults",
