@@ -47,7 +47,7 @@
 - [Phase 27 Market Data Adapters](2026-12-28-phase-27-market-data-adapters.md): implemented, pending acceptance (e2e partly run)
 - [Phase 28 Scenarios and Financing Extras](2026-12-28-phase-28-scenarios-and-financing-extras.md): implemented, pending acceptance (e2e partly run)
 - [Phase 29 Attachments and Inspection](2026-12-28-phase-29-attachments-and-inspection.md): implemented, pending acceptance (e2e partly run)
-- [Phase 30 Design system and screen restyle](2026-12-28-phase-30-design-system.md): planned, awaiting owner review; slices 30a to 30d
+- [Phase 30 Design system and screen restyle](2026-12-28-phase-30-design-system.md): 30a merged 2026-12-28; 30b to 30d pending
 - [Phase 8 Flip Strategy](2026-12-27-phase-8-flip-strategy.md): implemented, pending acceptance (e2e not run) (6 tasks, REQ-901 to REQ-912)
   2026-12-27, implemented, pending acceptance (e2e not run); plan for the Phase 7 workspace shell and route re-home spec.
 - [Phase 5 Lead Notifications](2026-12-25-phase-5-lead-notifications.md):
