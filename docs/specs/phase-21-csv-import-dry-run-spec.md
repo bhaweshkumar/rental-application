@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by agent review under the owner's delegation of 2026-12-27 (the owner can overturn it); not yet implemented.
+implemented, pending acceptance (e2e partly run)
 
 It extends `phase-5-property-csv-import-spec.md` (REQ-501 to REQ-507). A grep of `docs/specs/` for "dry run"
 and "preview" found no existing requirement [Assumption: grep only, no deeper audit]. This is a behavior
