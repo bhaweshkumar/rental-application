@@ -105,5 +105,6 @@ describe('Deals tables (REQ-1302)', () => {
     expect(names(w)[0]).toBe('Deal 199')
     await w.get('[data-testid="deals-search"]').setValue('odd')
     expect(analysis(w).findAll('tbody tr')).toHaveLength(100)
-  })
+    // 200 jsdom rows can pass the 5s default on a loaded machine (flaked 2 of 9 runs).
+  }, 30000)
 })
