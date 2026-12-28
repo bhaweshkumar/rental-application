@@ -9,7 +9,7 @@ class AnalysisSnapshotPayload(BaseModel):
 
     model_config = ConfigDict(extra="allow")
 
-    schema_version: Literal[1]
+    schema_version: Literal[1, 2]  # keep in step with SUPPORTED_SNAPSHOT_SCHEMA_VERSIONS
     inputs: dict[str, Any]
     assumptions: dict[str, Any]
     results: dict[str, Any]
