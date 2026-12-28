@@ -1,7 +1,7 @@
 """Strategy registry (Phase 6 foundation, REQ-703).
 
 Each entry says whether a strategy is enabled, which fields it requires, and how its
-results are computed. All four strategies (`ltr`, `flip`, `wholesale`, `str`) are enabled. There is no runtime registration API: tests swap entries with monkeypatch.
+results are computed. All five strategies (`ltr`, `flip`, `wholesale`, `str`, `multifamily`) are enabled. There is no runtime registration API: tests swap entries with monkeypatch.
 """
 from dataclasses import dataclass
 from typing import Callable, Optional
@@ -88,12 +88,31 @@ def _str_compute_results(profile: DealProfile) -> dict:
     return compute_str_results(profile)
 
 
+def _mf_missing_fields(profile: DealProfile) -> list[str]:
+    from app.services.calc.multifamily_service import missing_fields, multifamily_inputs_from_profile
+
+    return missing_fields(multifamily_inputs_from_profile(profile))
+
+
+def _mf_by_step(names: list[str]) -> dict:
+    from app.services.calc.multifamily_service import missing_fields_by_step
+
+    return missing_fields_by_step(names)
+
+
+def _mf_compute_results(profile: DealProfile) -> dict:
+    from app.services.evaluation_service import compute_multifamily_results
+
+    return compute_multifamily_results(profile)
+
+
 STRATEGIES: dict[str, Strategy] = {
     s.name: s for s in (
         Strategy("ltr", "Long-term rental", True, _ltr_missing_fields, _ltr_compute_results),
         Strategy("flip", "Flip", True, _flip_missing_fields, _flip_compute_results, _flip_by_step),
         Strategy("wholesale", "Wholesale", True, _wholesale_missing_fields, _wholesale_compute_results, _wholesale_by_step),
         Strategy("str", "Short-term rental", True, _str_missing_fields, _str_compute_results, _str_by_step),
+        Strategy("multifamily", "Multifamily", True, _mf_missing_fields, _mf_compute_results, _mf_by_step),
     )
 }
 

@@ -16,6 +16,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/app', name: 'home', component: () => import('@/views/HomeView.vue'), meta: { section: 'home', title: 'Home' } },
   { path: '/app/deals', name: 'deals', component: () => import('@/views/DealsView.vue'), meta: { section: 'deals', title: 'Deals' } },
   { path: '/app/deals/new', name: 'deal-new', component: () => import('@/views/EvaluateNewView.vue'), meta: { section: 'deals', title: 'New analysis' } },
+  { path: '/app/deals/quick', name: 'deal-quick', component: () => import('@/views/QuickView.vue'), meta: { section: 'deals', title: 'Quick verdict' } },
   { path: '/app/deals/compare', name: 'deals-compare', component: () => import('@/views/CompareView.vue'), meta: { section: 'deals', title: 'Compare' } },
   { path: '/app/deals/import', name: 'deals-import', component: () => import('@/views/ImportView.vue'), meta: { section: 'deals', title: 'Import' } },
   { path: '/app/deals/:id/history', name: 'deal-history', component: () => import('@/views/HistoryView.vue'), meta: { section: 'deals', title: 'History' } },
@@ -26,6 +27,8 @@ export const routes: RouteRecordRaw[] = [
     meta: { section: 'deals', title: 'Saved record' },
   },
   { path: '/app/deals/:id/activity', name: 'deal-activity', component: () => import('@/views/ActivityView.vue'), meta: { section: 'deals', title: 'Activity' } },
+  { path: '/app/deals/:id/comps', name: 'deal-comps', component: () => import('@/views/CompsView.vue'), meta: { section: 'deals', title: 'Comps and ARV' } }, // before the step catch-all (D13)
+  { path: '/app/deals/:id/sensitivity', name: 'deal-sensitivity', component: () => import('@/views/SensitivityView.vue'), meta: { section: 'deals', title: 'Sensitivity' } },
   { path: '/app/deals/:id/:step', name: 'deal-step', component: () => import('@/views/EvaluationStepView.vue'), meta: { section: 'deals', title: 'Evaluation' } },
   {
     path: '/app/settings/integrations',

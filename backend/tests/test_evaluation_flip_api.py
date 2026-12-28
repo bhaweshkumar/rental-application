@@ -36,7 +36,7 @@ def test_create_flip_ok_str_still_rejected(client, h, monkeypatch):
 
 def test_new_flip_lists_flip_fields_not_ltr_fields(client, h):
     res = _create(client, h, strategy="flip").json()["data"]["results"]
-    assert res["engine_version"] == "2026.12.10" and res["complete"] is False
+    assert res["engine_version"] == "2026.12.11" and res["complete"] is False
     assert "monthly_rent" not in res["missing_fields"] and "year_built" not in res["missing_fields"]
     assert set(res["missing_fields"]) >= {"state", "sq_ft", "purchase_price", "arv", "hold_months"}
     assert res["net_profit"] is None and res["roi_pct"] is None
@@ -53,7 +53,7 @@ def test_worked_example_through_api(client, h):
 def test_flip_snapshot_payload_carries_flip_block(client, h):
     d = _flip(client, h)
     s = _save(client, h, d["id"], d["revision"]).json()["data"]["payload"]
-    assert s["strategy"] == "flip" and s["schema_version"] == 2 and s["engine_version"] == "2026.12.10"
+    assert s["strategy"] == "flip" and s["schema_version"] == 2 and s["engine_version"] == "2026.12.11"
     assert s["results"]["flip"]["net_profit"] == 26300 and s["results"]["evaluation"]["status"] == "near"
     assert s["missing_fields"] == [] and s["inputs"]["evaluation"]["flip"]["hold_months"] == 6
     assert s["assumptions"]["criteria"] == {"mao_pct": 70, "min_net_profit": 25000, "min_roi_pct": 15}
@@ -122,7 +122,7 @@ def test_switch_ltr_flip_ltr_keeps_inputs_and_bumps_revision(client, h):
     assert sw["inputs"]["income"]["monthly_rent"] == 2400 and sw["inputs"]["flip"]["hold_months"] == 6
     back = _put(client, h, eid, sw["revision"], {}, strategy="ltr").json()["data"]
     assert back["inputs"]["flip"]["hold_months"] == 6 and back["inputs"]["income"]["monthly_rent"] == 2400
-    assert back["results"]["complete"] is True and back["results"]["engine_version"] == "2026.12.10"
+    assert back["results"]["complete"] is True and back["results"]["engine_version"] == "2026.12.11"
     assert client.get(f"{URL}/{eid}/analyses/{snap['id']}", headers=h).json()["data"]["outdated"] is True
 
 

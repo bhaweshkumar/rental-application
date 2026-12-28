@@ -10,7 +10,7 @@ export type Inputs = Record<string, unknown>
 export const DEBOUNCE_MS = 800
 
 type StrategyName = NonNullable<EvaluationUpdate['strategy']>
-const isStrategyName = (v: string): v is StrategyName => ['ltr', 'flip', 'wholesale', 'str'].includes(v)
+const isStrategyName = (v: string): v is StrategyName => ['ltr', 'flip', 'wholesale', 'str', 'multifamily'].includes(v)
 
 const isObj = (v: unknown): v is Inputs => typeof v === 'object' && v !== null && !Array.isArray(v)
 

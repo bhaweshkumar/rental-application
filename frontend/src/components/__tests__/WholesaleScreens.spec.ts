@@ -23,7 +23,7 @@ const readinessMock = vi.mocked(getDecisionReadiness)
 
 // Server results for the spec worked example (captured from backend/tests/test_evaluation_wholesale_api.py).
 const WORKED = {
-  engine_version: '2026.12.10', complete: true, missing_fields: [], missing_fields_by_step: { property: [], wholesale: [] },
+  engine_version: '2026.12.11', complete: true, missing_fields: [], missing_fields_by_step: { property: [], wholesale: [] },
   criteria: { investor_target_pct: { value: 70, is_default: true }, min_net_profit: { value: 10000, is_default: true } },
   criteria_results: [
     { criterion: 'min_net_profit', target: 10000, status: 'pass', reason: 'Net wholesale profit meets the $10,000 minimum.' },

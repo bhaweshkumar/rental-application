@@ -10,6 +10,9 @@ const input = ref<HTMLInputElement | null>(null)
 const busy = ref(false)
 const error = ref('')
 const report = ref<CrmImportReport | null>(null)
+const preview = ref<CrmImportReport | null>(null) // CSV dry-run result (REQ-2204)
+const held = ref<File | null>(null) // chosen file kept in memory for the commit (D5)
+const MAX_SHOWN = 200 // D8: failed rows listed in the preview
 const format = ref<'crm' | 'csv'>('crm')
 // Canonical headers per REQ-502; aliases are listed in the property CSV spec.
 const CSV_HEADERS = 'address, state, asset_type, sq_ft, year_built, purchase_price, monthly_rent, annual_property_taxes, annual_insurance, monthly_hoa'
@@ -27,15 +30,44 @@ const unprocessable = () =>
     ? 'The file is not a valid CRM export (it must be a JSON array of objects).'
     : 'The file is not a usable property CSV (UTF-8, a header row with an address column, at most 2,000 rows).'
 
+function reset() {
+  preview.value = null
+  held.value = null
+  report.value = null
+  error.value = ''
+}
+
+function fail(err: unknown) {
+  const api = err instanceof ApiError ? err : null
+  error.value = `${(api && (api.status === 422 ? unprocessable() : WHOLE_FILE[api.status])) ?? 'Import failed.'} ${api?.message ?? ''} Nothing was imported.`.replace(/\s+/g, ' ')
+}
+
+async function commit() {
+  if (!held.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    report.value = await importPropertyCsv(held.value)
+    preview.value = null
+    held.value = null
+    emit('imported')
+  } catch (err) {
+    fail(err)
+  } finally {
+    busy.value = false
+  }
+}
+
 function onFormat() {
+  preview.value = null
+  held.value = null
   report.value = null
   error.value = ''
 }
 
 async function onChange(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
-  report.value = null
-  error.value = ''
+  reset()
   if (!file) return
   if (file.size > MAX_BYTES) {
     error.value = 'The file is larger than the 5 MB limit. Nothing was imported.'
@@ -44,11 +76,15 @@ async function onChange(e: Event) {
   }
   busy.value = true
   try {
-    report.value = await (format.value === 'crm' ? importCrmDeals : importPropertyCsv)(file)
-    emit('imported')
+    if (format.value === 'csv') {
+      preview.value = await importPropertyCsv(file, { dryRun: true })
+      held.value = file
+    } else {
+      report.value = await importCrmDeals(file)
+      emit('imported')
+    }
   } catch (err) {
-    const api = err instanceof ApiError ? err : null
-    error.value = `${(api && (api.status === 422 ? unprocessable() : WHOLE_FILE[api.status])) ?? 'Import failed.'} ${api?.message ?? ''} Nothing was imported.`.replace(/\s+/g, ' ')
+    fail(err)
   } finally {
     busy.value = false
     if (input.value) input.value.value = '' // allow re-selecting the same file
@@ -69,14 +105,34 @@ async function onChange(e: Event) {
       locally on this computer. Records that match an existing address are skipped.
     </p>
     <p v-else>
-      Choose a CSV file (up to 5 MB, 2,000 rows, UTF-8, comma-separated, with a header row). Nothing is imported until
-      you choose a file. The original file is preserved locally on this computer. Rows that match an existing address
+      Choose a CSV file (up to 5 MB, 2,000 rows, UTF-8, comma-separated, with a header row). You see a preview first.
+      Nothing is imported until you press "Import these rows", and the import re-checks the file, so its result can
+      differ if your data changed meanwhile. The original file is preserved locally when you import. Rows that match an existing address
       are skipped. Blank cells stay unknown. Recognized headers: {{ CSV_HEADERS }}. Other columns are ignored.
     </p>
     <label for="crm-file">{{ format === 'crm' ? 'CRM deals JSON file' : 'Property list CSV file' }}</label>
     <input id="crm-file" ref="input" type="file" :accept="ACCEPT[format]" :disabled="busy" @change="onChange" />
     <p v-if="busy" role="status">Importing...</p>
     <p v-if="error" role="alert" data-testid="import-error">{{ error }}</p>
+    <div v-if="preview" role="status" data-testid="import-preview">
+      <p><strong>Preview, nothing imported yet.</strong></p>
+      <p>Would import {{ preview.imported.length }}, skip {{ preview.skipped.length }}, fail {{ preview.failed.length }}.</p>
+      <p v-if="preview.ignored_columns?.length">Ignored columns: {{ preview.ignored_columns.join(', ') }}.</p>
+      <ul v-if="preview.imported.length" aria-label="Rows that would be imported">
+        <li v-for="r in preview.imported" :key="r.index">Would import: {{ r.name }} ({{ label(r.index) }})</li>
+      </ul>
+      <ul v-if="preview.skipped.length" aria-label="Rows that would be skipped">
+        <li v-for="r in preview.skipped" :key="r.index">Would skip {{ label(r.index) }}: {{ r.reason }}</li>
+      </ul>
+      <ul v-if="preview.failed.length" aria-label="Rows that would fail">
+        <li v-for="r in preview.failed.slice(0, MAX_SHOWN)" :key="r.index">Would fail {{ label(r.index) }}: {{ r.error }}</li>
+      </ul>
+      <p v-if="preview.failed.length > MAX_SHOWN" data-testid="preview-more">and {{ preview.failed.length - MAX_SHOWN }} more</p>
+    </div>
+    <div v-if="preview" class="import-actions">
+      <button type="button" data-testid="import-commit" :disabled="busy || !preview.imported.length" @click="commit">Import these rows</button>
+      <button type="button" data-testid="import-choose-other" :disabled="busy" @click="reset">Choose a different file</button>
+    </div>
     <div v-if="report" role="status" data-testid="import-report">
       <p>
         Imported {{ report.imported.length }}, skipped {{ report.skipped.length }}, failed {{ report.failed.length }}.
@@ -99,3 +155,12 @@ async function onChange(e: Event) {
     </div>
   </section>
 </template>
+
+<style scoped>
+/* Phase 13 --target-min is not defined yet; the fallback is its 24px value. */
+.import-actions button {
+  min-height: var(--target-min, 24px);
+  min-width: var(--target-min, 24px);
+  margin-right: var(--space-2, 0.5rem);
+}
+</style>

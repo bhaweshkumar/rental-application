@@ -12,6 +12,7 @@ from app.models.db.activity_event import ActivityEvent, ActivityEventType
 from app.models.db.analysis_snapshot import AnalysisSnapshot
 from app.models.db.deal import Deal, DealStatus
 from app.models.db.deal_verdict import DealVerdict
+from app.services.calc.analysis_history import SUPPORTED_SNAPSHOT_SCHEMA_VERSIONS
 from .base import BaseRepository
 
 
@@ -66,7 +67,9 @@ class DealRepository(BaseRepository[Deal]):
         }
         if not isinstance(payload, dict) or not required_fields.issubset(payload):
             raise ValueError("Snapshot payload must contain all versioned analysis fields")
-        if payload["schema_version"] != 1:
+        version = payload["schema_version"]
+        # type check: True == 1 in Python
+        if type(version) is not int or version not in SUPPORTED_SNAPSHOT_SCHEMA_VERSIONS:
             raise ValueError("Unsupported analysis snapshot schema version")
         if not all(
             isinstance(payload[field], dict)

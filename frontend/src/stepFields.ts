@@ -33,6 +33,7 @@ export interface FieldDef {
   options?: readonly string[]
   clearable?: boolean // backend accepts an explicit null for this field
   suggestedText?: string // overrides the default suggestion wording
+  arvCompsLink?: boolean // Phase 17: shows the comps link and accepted-comps label (REQ-1805)
   suggested?: number // domain default shown as a suggestion; never sent until the user confirms it
 }
 
@@ -83,7 +84,7 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
   value_add: [
     { group: 'value_add', key: 'rehab_rate_per_sqft', label: 'Rehab rate per square foot', kind: 'number', unit: 'usd', period: 'per sq ft', min: 0, max: () => MONEY_MAX, clearable: true },
     { ...pct('value_add', 'contingency_pct', 'Contingency'), suggested: 15, clearable: true },
-    money('value_add', 'arv', 'After-repair value (ARV)', undefined, true),
+    { ...money('value_add', 'arv', 'After-repair value (ARV)', undefined, true), arvCompsLink: true },
     { ...pct('value_add', 'refinance_ltv_pct', 'Refinance loan-to-value (LTV)'), clearable: true },
   ],
   // Phase 8 Flip plan (REQ-902). Hard-money loan fields show only for a financed purchase.
@@ -99,7 +100,7 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
   ],
   // Phase 9 Wholesale plan (REQ-1008). ARV is the shared value_add.arv, so it round-trips with Flip.
   wholesale: [
-    money('value_add', 'arv', 'After-repair value (ARV)', undefined, true),
+    { ...money('value_add', 'arv', 'After-repair value (ARV)', undefined, true), arvCompsLink: true },
     money('wholesale', 'repair_estimate', 'Repair estimate', undefined, true),
     money('wholesale', 'assignment_fee', 'Assignment fee', undefined, true),
     money('wholesale', 'marketing_cost', 'Marketing cost', undefined, true),
@@ -123,6 +124,13 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
     money('str', 'monthly_other_fixed', 'Other fixed costs', 'per month', true),
     money('str', 'furnishing_cost', 'Furnishing and setup', 'one time', true),
   ],
+  // Phase 18 Multifamily (REQ-1908). The unit-mix table and the expense method choice are rendered by UnitMixStep.
+  multifamily: [
+    money('multifamily', 'other_monthly_income', 'Other monthly income (laundry, parking)', 'per month', true),
+    { ...pct('multifamily', 'vacancy_pct', 'Flat vacancy (used for unit types without their own)'), clearable: true },
+    { ...pct('multifamily', 'expense_ratio_pct', 'Expense ratio (percent of effective gross income)'), clearable: true },
+    money('multifamily', 'monthly_operating_expenses', 'Total operating expenses', 'per month', true),
+  ],
 }
 
 // Phase 8 Flip criteria (REQ-905). The defaults are labeled assumptions; they are never sent until the user confirms them.
@@ -143,6 +151,12 @@ export const WHOLESALE_CRITERIA_FIELDS: FieldDef[] = [
 export const STR_CRITERIA_FIELDS: FieldDef[] = [
   crit(money('str_criteria', 'monthly_cash_flow_target', 'Monthly cash flow target', 'per month'), 300, '$300 per month', 'REQ-1205'),
   crit({ group: 'str_criteria', key: 'dscr_target', label: 'DSCR target', kind: 'number', unit: 'ratio', min: 0, max: () => 100 }, 1.2, '1.20 (financed purchases only)', 'REQ-1205'),
+]
+
+// Phase 18 Multifamily criteria (REQ-1905). The defaults match the LTR targets and are labeled assumptions; never sent until the user confirms them.
+export const MULTIFAMILY_CRITERIA_FIELDS: FieldDef[] = [
+  crit(money('multifamily_criteria', 'monthly_cash_flow_target', 'Monthly cash flow target (whole property)', 'per month'), 300, '$300 per month', 'REQ-1905'),
+  crit({ group: 'multifamily_criteria', key: 'dscr_target', label: 'DSCR target', kind: 'number', unit: 'ratio', min: 0, max: () => 100 }, 1.2, '1.20 (financed purchases only)', 'REQ-1905'),
 ]
 
 // Phase 3 projection inputs (spec A1 REQ-006). Defaults are suggestions only; never sent until the user confirms.
@@ -229,11 +243,19 @@ export const MISSING_LABELS: Record<string, string> = {
   monthly_software: 'Software and subscriptions',
   monthly_other_fixed: 'Other fixed costs',
   furnishing_cost: 'Furnishing and setup',
+  units: 'Unit mix',
+  other_monthly_income: 'Other monthly income',
+  expense_method: 'Expense method',
+  expense_ratio_pct: 'Expense ratio',
+  monthly_operating_expenses: 'Total operating expenses',
 }
 
 /** Label for a server missing-field name; `loan_amount` is the hard-money loan on Flip only. */
-export const missingLabel = (strategy: string, k: string, fallback?: string) =>
-  strategy === 'flip' && k === 'loan_amount' ? 'Hard-money loan amount' : (MISSING_LABELS[k] ?? fallback ?? k.replace(/_/g, ' '))
+export const missingLabel = (strategy: string, k: string, fallback?: string) => {
+  const row = /^units\[(\d+)\]\.(count|monthly_rent)$/.exec(k) // Multifamily row fields (REQ-1903)
+  if (row) return `Unit type ${Number(row[1]) + 1} ${row[2] === 'count' ? 'count' : 'rent'}`
+  return strategy === 'flip' && k === 'loan_amount' ? 'Hard-money loan amount' : (MISSING_LABELS[k] ?? fallback ?? k.replace(/_/g, ' '))
+}
 
 const UNIT_TEXT: Record<Unit, string> = { usd: 'US dollars', pct: 'percent', years: 'years', months: 'months', sqft: 'square feet', year: 'four-digit year', units: 'whole units', nights: 'nights', ratio: 'ratio' }
 const num = (f: FieldDef, n: number) => (f.unit === 'year' ? String(n) : (formatNumber(n) ?? ''))

@@ -31,9 +31,18 @@ afterEach(() => {
 })
 
 describe('TopBar (REQ-804)', () => {
+  it('keeps full accessible names beside the short visible labels (REQ-1402, D2)', async () => {
+    const { w } = await render(5)
+    expect(w.get('[data-testid="topbar-search"] .lbl-long').text()).toBe('Search or jump…')
+    expect(w.get('[data-testid="topbar-search"] .lbl-short').attributes('aria-hidden')).toBe('true')
+    expect(w.get('[data-testid="topbar-bell"]').attributes('aria-label')).toBe('Notifications, 5 new leads')
+    expect(w.get('[data-testid="topbar-new"]').text()).toBe('+ New')
+    expect(w.get('[data-testid="topbar-account"]').text()).toBe('Account')
+  })
+
   it('has named controls in order', async () => {
     const { w } = await render()
-    expect(w.findAll('button, a').map((e) => e.attributes('aria-label') ?? e.text())).toEqual([
+    expect(w.findAll('button, a').map((e) => e.attributes('aria-label') ?? (e.findAll(':scope > span:not([aria-hidden])').map((x) => x.text()).join('') || e.text()))).toEqual([
       'Menu', 'Search or jump…', '+ New', 'Notifications, no new leads', 'Account',
     ])
   })

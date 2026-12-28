@@ -6,7 +6,10 @@ import './assets/tokens.css'
 import './assets/base.css'
 import App from './App.vue'
 import router from './router'
+import { registerEvaluationTab } from './evaluationTabs'
 import { RentalPreset } from './theme'
+
+registerEvaluationTab({ key: 'sensitivity', label: 'Sensitivity', routeName: 'deal-sensitivity', strategies: ['ltr'] })
 
 const app = createApp(App)
 

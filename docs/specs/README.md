@@ -35,7 +35,14 @@
 - [Phase 11 Short-term rental strategy](phase-11-str-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
   (REQ-1201 to REQ-1211); spec 4 of 4 for Flip, Wholesale and STR.
 - [Phase 12 PrimeVue tables](phase-12-primevue-tables-spec.md): implemented, pending acceptance (e2e not run)
-- [Phase 13 Narrow-screen and target-size fixes](phase-13-narrow-screen-target-size-spec.md): approved 2026-12-27, not yet implemented (REQ-1401 to REQ-1405)
+- [Phase 13 Narrow-screen and target-size fixes](phase-13-narrow-screen-target-size-spec.md): approved 2026-12-27, implemented, pending acceptance (e2e partly run) (REQ-1401 to REQ-1405)
+- [Phase 19 Snapshot schema fix](phase-19-snapshot-schema-fix-spec.md): implemented, pending acceptance (e2e partly run)
+- [Phase 21 CSV import dry-run](phase-21-csv-import-dry-run-spec.md): implemented, pending acceptance (e2e partly run)
+- [Phase 20 Saved views on Deals](phase-20-saved-views-deals-spec.md): implemented, pending acceptance (e2e partly run)
+- [Phase 15 Quick mode verdict](phase-15-quick-mode-verdict-spec.md): implemented, pending acceptance (e2e partly run)
+- [Phase 18 Multifamily unit mix](phase-18-multifamily-unit-mix-spec.md): implemented, pending acceptance (e2e partly run)
+- [Phase 17 Manual comps and ARV range](phase-17-manual-comps-arv-spec.md): implemented, pending acceptance (e2e partly run)
+- [Phase 16 Sensitivity grid](phase-16-sensitivity-grid-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 8 Flip strategy](phase-8-flip-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
   (REQ-901 to REQ-912); spec 2 of 4 for Flip, Wholesale and STR; built on the Phase 6
   foundation and the Phase 7 `/app` route tree; not yet implemented.

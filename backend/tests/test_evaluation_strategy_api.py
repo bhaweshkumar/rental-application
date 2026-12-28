@@ -54,6 +54,7 @@ def test_strategies_list_is_not_shadowed_by_id_route(client, h):
         {"name": "flip", "label": "Flip", "enabled": True},
         {"name": "wholesale", "label": "Wholesale", "enabled": True},
         {"name": "str", "label": "Short-term rental", "enabled": True},
+        {"name": "multifamily", "label": "Multifamily", "enabled": True},
     ]
 
 
@@ -149,7 +150,7 @@ def test_new_snapshot_records_strategy_and_schema_version_stays_2(client, h, mon
     s = client.post(f"{URL}/{d['id']}/analyses", headers=h,
                     json={"expected_revision": 1, "operation_id": str(uuid.uuid4())}).json()["data"]
     assert s["payload"]["strategy"] == "flip" and s["payload"]["schema_version"] == 2
-    assert s["payload"]["engine_version"] == "2026.12.10"
+    assert s["payload"]["engine_version"] == "2026.12.11"
 
 
 def test_snapshot_without_strategy_key_reads_as_ltr(client, h, db):

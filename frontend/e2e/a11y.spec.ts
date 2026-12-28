@@ -42,6 +42,16 @@ const STR_FILLED = {
   },
 }
 
+const MULTIFAMILY_FILLED = {
+  purchase_price: 500000,
+  property: { state: 'Texas' },
+  financing: { purchase_mode: 'cash', closing_costs_pct: 2 },
+  multifamily: {
+    units: [{ label: '1BR', count: 2, monthly_rent: 1100 }, { label: '2BR', count: 2, monthly_rent: 1400 }],
+    vacancy_pct: 5, other_monthly_income: 200, expense_method: 'ratio', expense_ratio_pct: 40,
+  },
+}
+
 async function scan(page: Page) {
   // base.css gates color transitions on no-preference; axe samples mid-transition otherwise (flaky color-contrast).
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -142,6 +152,20 @@ test.describe('axe', () => {
     await scan(page)
     await page.goto(`/app/deals/${strId}/analysis`)
     await expect(page.getByTestId('str-analysis')).toBeVisible()
+    await scan(page)
+  })
+
+  test('Multifamily unit mix and analysis steps (NFR-1903)', async ({ page, request }) => {
+    const res = await request.post('/api/v1/evaluations', { data: { name: 'A11y multifamily', address: '6 Birch St', strategy: 'multifamily' } })
+    const mfId = (await res.json()).data.id as string
+    const put = await request.put(`/api/v1/evaluations/${mfId}`, { data: { expected_revision: 1, inputs: MULTIFAMILY_FILLED } })
+    expect(put.ok()).toBeTruthy()
+    await page.goto(`/app/deals/${mfId}/multifamily`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByRole('table')).toBeVisible()
+    await scan(page)
+    await page.goto(`/app/deals/${mfId}/analysis`)
+    await expect(page.getByTestId('multifamily-analysis')).toBeVisible()
     await scan(page)
   })
 

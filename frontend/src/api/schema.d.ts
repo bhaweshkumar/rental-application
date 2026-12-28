@@ -408,6 +408,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/quick-analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quick Analyze
+         * @description Stateless Quick verdict (REQ-1603): reads nothing, stores nothing, writes no activity.
+         */
+        post: operations["quick_analyze_api_v1_evaluations_quick_analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/strategies": {
         parameters: {
             query?: never;
@@ -508,6 +528,41 @@ export interface paths {
         put?: never;
         /** Archive Evaluation */
         post: operations["archive_evaluation_api_v1_evaluations__evaluation_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/{evaluation_id}/comps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Comps */
+        get: operations["get_comps_api_v1_evaluations__evaluation_id__comps_get"];
+        /** Put Comps */
+        put: operations["put_comps_api_v1_evaluations__evaluation_id__comps_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/{evaluation_id}/comps/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Comps */
+        post: operations["accept_comps_api_v1_evaluations__evaluation_id__comps_accept_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -930,6 +985,48 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** CompAdjustment */
+        CompAdjustment: {
+            /** Amount */
+            amount: number;
+            /** Label */
+            label: string;
+        };
+        /** CompItem */
+        CompItem: {
+            /** Address */
+            address: string;
+            /** Adjustments */
+            adjustments?: components["schemas"]["CompAdjustment"][];
+            /** Condition */
+            condition?: ("poor" | "fair" | "average" | "good" | "renovated") | null;
+            /** Distance Miles */
+            distance_miles?: number | null;
+            /** Id */
+            id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Sale Price */
+            sale_price: number;
+            /**
+             * Sold Date
+             * Format: date
+             */
+            sold_date: string;
+            /** Sq Ft */
+            sq_ft: number;
+        };
+        /** CompResultRow */
+        CompResultRow: {
+            /** Adjusted Ppsf */
+            adjusted_ppsf: number;
+            /** Adjusted Price */
+            adjusted_price: number;
+            /** Excluded */
+            excluded?: string | null;
+            /** Id */
+            id?: string | null;
+        };
         /** CompareExcluded */
         CompareExcluded: {
             /** Id */
@@ -977,6 +1074,63 @@ export interface components {
              * @enum {string}
              */
             status: "ranked" | "unknown";
+        };
+        /**
+         * CompsAcceptRequest
+         * @description Accept takes no client money: any field is a 422 (REQ-1803).
+         */
+        CompsAcceptRequest: Record<string, never>;
+        /** CompsAccepted */
+        CompsAccepted: {
+            /**
+             * Accepted At
+             * Format: date-time
+             */
+            accepted_at: string;
+            /** Arv */
+            arv: number;
+            /** Comp Count */
+            comp_count: number;
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "high" | "medium" | "low";
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+        };
+        /** CompsPut */
+        CompsPut: {
+            /** Items */
+            items: components["schemas"]["CompItem"][];
+        };
+        /** CompsResponse */
+        CompsResponse: {
+            accepted?: components["schemas"]["CompsAccepted"] | null;
+            /** Items */
+            items: components["schemas"]["CompItem"][];
+            result: components["schemas"]["CompsResult"];
+        };
+        /** CompsResult */
+        CompsResult: {
+            /** Arv Suggestion */
+            arv_suggestion?: number | null;
+            /** Comps */
+            comps: components["schemas"]["CompResultRow"][];
+            /** Confidence */
+            confidence?: ("high" | "medium" | "low") | null;
+            /** Included Count */
+            included_count: number;
+            /** Range High */
+            range_high?: number | null;
+            /** Range Low */
+            range_low?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Spread Pct */
+            spread_pct?: number | null;
         };
         /** ConsentBody */
         ConsentBody: {
@@ -1075,7 +1229,7 @@ export interface components {
         /** DecisionRequest */
         DecisionRequest: {
             /** Acknowledged Warnings */
-            acknowledged_warnings?: ("RENT_ZERO" | "VACANCY_ZERO" | "REPAIRS_ZERO" | "REQUIRED_EXPENSE_ZERO" | "OPTIONAL_EXPENSES_ZERO" | "FLIP_REHAB_ZERO" | "FLIP_HOLDING_COSTS_ZERO" | "FLIP_SELLING_COSTS_ZERO" | "WHOLESALE_REPAIRS_ZERO" | "WHOLESALE_COSTS_ZERO" | "STR_REVENUE_ZERO" | "STR_COSTS_ZERO")[];
+            acknowledged_warnings?: ("RENT_ZERO" | "VACANCY_ZERO" | "REPAIRS_ZERO" | "REQUIRED_EXPENSE_ZERO" | "OPTIONAL_EXPENSES_ZERO" | "FLIP_REHAB_ZERO" | "FLIP_HOLDING_COSTS_ZERO" | "FLIP_SELLING_COSTS_ZERO" | "WHOLESALE_REPAIRS_ZERO" | "WHOLESALE_COSTS_ZERO" | "STR_REVENUE_ZERO" | "STR_COSTS_ZERO" | "MF_RENT_ZERO" | "MF_VACANCY_ZERO" | "MF_EXPENSES_ZERO" | "MF_VACANCY_HIGH")[];
             /**
              * Decision Type
              * @enum {string}
@@ -1112,7 +1266,41 @@ export interface components {
             /** Name */
             name: string;
             /** Strategy */
-            strategy?: ("ltr" | "flip" | "wholesale" | "str") | null;
+            strategy?: ("ltr" | "flip" | "wholesale" | "str" | "multifamily") | null;
+        };
+        /** EvaluationDetail */
+        EvaluationDetail: {
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+            /** Current Step */
+            current_step: string;
+            /** Id */
+            id: string;
+            /** Inputs */
+            inputs: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+            /** Results */
+            results: {
+                [key: string]: unknown;
+            };
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @default analysis
+             */
+            status: string;
+            /**
+             * Strategy
+             * @default ltr
+             */
+            strategy: string;
         };
         /**
          * EvaluationInputs
@@ -1127,6 +1315,8 @@ export interface components {
             flip?: components["schemas"]["FlipInputs"] | null;
             flip_criteria?: components["schemas"]["FlipCriteriaInputs"] | null;
             income?: components["schemas"]["IncomeInputs"] | null;
+            multifamily?: components["schemas"]["MultifamilyInputs"] | null;
+            multifamily_criteria?: components["schemas"]["MultifamilyCriteriaInputs"] | null;
             profit_first?: components["schemas"]["ProfitFirstTaps"] | null;
             projection?: components["schemas"]["ProjectionInputs"] | null;
             property?: components["schemas"]["PropertyInputs"] | null;
@@ -1155,12 +1345,12 @@ export interface components {
         /** EvaluationUpdate */
         EvaluationUpdate: {
             /** Current Step */
-            current_step?: ("property" | "income" | "expenses" | "financing" | "value_add" | "flip" | "wholesale" | "str" | "analysis" | "decision") | null;
+            current_step?: ("property" | "income" | "expenses" | "financing" | "value_add" | "flip" | "wholesale" | "str" | "multifamily" | "analysis" | "decision") | null;
             /** Expected Revision */
             expected_revision: number;
             inputs: components["schemas"]["EvaluationInputs"];
             /** Strategy */
-            strategy?: ("ltr" | "flip" | "wholesale" | "str") | null;
+            strategy?: ("ltr" | "flip" | "wholesale" | "str" | "multifamily") | null;
         };
         /** ExpenseInputs */
         ExpenseInputs: {
@@ -1261,6 +1451,34 @@ export interface components {
             address: string;
         };
         /**
+         * MultifamilyCriteriaInputs
+         * @description Multifamily benchmarks. Explicit 0 is valid and not a default; explicit null reverts to the default.
+         */
+        MultifamilyCriteriaInputs: {
+            /** Dscr Target */
+            dscr_target?: number | null;
+            /** Monthly Cash Flow Target */
+            monthly_cash_flow_target?: number | null;
+        };
+        /**
+         * MultifamilyInputs
+         * @description Multifamily inputs. Only sent values are stored; explicit null removes a value; `units` is replaced whole.
+         */
+        MultifamilyInputs: {
+            /** Expense Method */
+            expense_method?: ("ratio" | "total") | null;
+            /** Expense Ratio Pct */
+            expense_ratio_pct?: number | null;
+            /** Monthly Operating Expenses */
+            monthly_operating_expenses?: number | null;
+            /** Other Monthly Income */
+            other_monthly_income?: number | null;
+            /** Units */
+            units?: components["schemas"]["UnitMixRow"][] | null;
+            /** Vacancy Pct */
+            vacancy_pct?: number | null;
+        };
+        /**
          * ProfitFirstTaps
          * @description Profit First TAPs (integers 0 to 100). Stored as typed; a sum off 100 is reported, never corrected.
          */
@@ -1319,6 +1537,45 @@ export interface components {
             sq_ft?: components["schemas"]["_IntSource"] | null;
             year_built?: components["schemas"]["_IntSource"] | null;
         };
+        /** QuickRequest */
+        QuickRequest: {
+            /** Address */
+            address?: string | null;
+            /** Closing Costs Pct */
+            closing_costs_pct?: number | null;
+            /** Down Payment */
+            down_payment?: number | null;
+            /** Interest Rate Pct */
+            interest_rate_pct?: number | null;
+            /** Mode */
+            mode: string;
+            /** Monthly Expenses */
+            monthly_expenses: number;
+            /** Monthly Rent */
+            monthly_rent: number;
+            /** Name */
+            name?: string | null;
+            /**
+             * Purchase Mode
+             * @enum {string}
+             */
+            purchase_mode: "cash" | "financed";
+            /** Purchase Price */
+            purchase_price: number;
+            /** Rent Ready Repairs */
+            rent_ready_repairs?: number | null;
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "ltr" | "flip" | "wholesale" | "str";
+            /** Term Years */
+            term_years?: number | null;
+            /** Use Suggestions */
+            use_suggestions: boolean;
+            /** Vacancy Pct */
+            vacancy_pct?: number | null;
+        };
         /**
          * RefinanceInputs
          * @description Refinance assumptions. Only sent values are stored; explicit null removes a value (never zero-filled).
@@ -1339,6 +1596,26 @@ export interface components {
         /** ResponseEnvelope[CompareResponse] */
         ResponseEnvelope_CompareResponse_: {
             data: components["schemas"]["CompareResponse"] | null;
+            /** Error */
+            error: {
+                [key: string]: unknown;
+            } | null;
+            /** Success */
+            success: boolean;
+        };
+        /** ResponseEnvelope[CompsResponse] */
+        ResponseEnvelope_CompsResponse_: {
+            data: components["schemas"]["CompsResponse"] | null;
+            /** Error */
+            error: {
+                [key: string]: unknown;
+            } | null;
+            /** Success */
+            success: boolean;
+        };
+        /** ResponseEnvelope[EvaluationDetail] */
+        ResponseEnvelope_EvaluationDetail_: {
+            data: components["schemas"]["EvaluationDetail"] | null;
             /** Error */
             error: {
                 [key: string]: unknown;
@@ -1462,6 +1739,20 @@ export interface components {
              * @default bearer
              */
             token_type: string;
+        };
+        /**
+         * UnitMixRow
+         * @description One unit type (REQ-1902). A null vacancy_pct falls back to the flat value.
+         */
+        UnitMixRow: {
+            /** Count */
+            count: number;
+            /** Label */
+            label?: string | null;
+            /** Monthly Rent */
+            monthly_rent: number;
+            /** Vacancy Pct */
+            vacancy_pct?: number | null;
         };
         /** UserCreate */
         UserCreate: {
@@ -2442,6 +2733,41 @@ export interface operations {
             };
         };
     };
+    quick_analyze_api_v1_evaluations_quick_analyze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_strategies_api_v1_evaluations_strategies_get: {
         parameters: {
             query?: never;
@@ -2661,6 +2987,107 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_comps_api_v1_evaluations__evaluation_id__comps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseEnvelope_CompsResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_comps_api_v1_evaluations__evaluation_id__comps_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompsPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseEnvelope_CompsResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_comps_api_v1_evaluations__evaluation_id__comps_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompsAcceptRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseEnvelope_EvaluationDetail_"];
                 };
             };
             /** @description Validation Error */

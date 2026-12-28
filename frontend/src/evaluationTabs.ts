@@ -6,6 +6,8 @@ export interface EvaluationTab {
   routeName: string
   /** Extra route params besides the evaluation id. */
   params?: Record<string, string>
+  /** Show the tab only for these strategies; absent means every strategy. */
+  strategies?: string[]
 }
 
 // Later specs (Flip, Wholesale, STR) add entries here instead of editing the tab bar.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
@@ -49,7 +49,7 @@ async function submit() {
     const created = await store.create({
       name: name.value.trim(),
       address: address.value.trim(),
-      ...(strategy.value !== 'ltr' ? { strategy: strategy.value as 'flip' | 'wholesale' | 'str' } : {}), // ltr is the server default
+      ...(strategy.value !== 'ltr' ? { strategy: strategy.value as 'flip' | 'wholesale' | 'str' | 'multifamily' } : {}), // ltr is the server default
     })
     await router.push(`/app/deals/${created.id}/property`)
   } catch (e) {
@@ -69,6 +69,9 @@ async function submit() {
 
 <template>
   <h1>New analysis</h1>
+  <p>
+    <RouterLink to="/app/deals/quick" data-testid="quick-link" class="quick-link">Quick verdict (about 1 minute)</RouterLink>
+  </p>
   <Message v-if="formError" severity="error" role="alert">{{ formError }}</Message>
   <form novalidate @submit.prevent="submit">
     <p>
@@ -104,3 +107,11 @@ async function submit() {
     <Button type="submit" label="Start evaluation" :loading="submitting" />
   </form>
 </template>
+
+<style scoped>
+.quick-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min, 44px);
+}
+</style>

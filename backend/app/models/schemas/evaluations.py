@@ -10,8 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.constants import ASSET_TYPE_OPTIONS, MARKET_PHASE_OPTIONS, US_STATES
 
-STEPS = ("property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "str", "analysis", "decision")
-Step = Literal["property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "str", "analysis", "decision"]
+STEPS = ("property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "str", "multifamily", "analysis", "decision")
+Step = Literal["property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "str", "multifamily", "analysis", "decision"]
 
 # Finite only; 1e12 cap keeps sums finite and JSON-storable.
 Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
@@ -25,7 +25,7 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-StrategyName = Literal["ltr", "flip", "wholesale", "str"]
+StrategyName = Literal["ltr", "flip", "wholesale", "str", "multifamily"]
 
 
 class EvaluationCreate(_Strict):
@@ -193,6 +193,33 @@ class StrCriteriaInputs(_Strict):
     dscr_target: Optional[Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]] = None
 
 
+class UnitMixRow(_Strict):
+    """One unit type (REQ-1902). A null vacancy_pct falls back to the flat value."""
+
+    label: Optional[Annotated[str, Field(max_length=40)]] = None
+    count: Annotated[int, Field(strict=True, ge=1, le=500)]
+    monthly_rent: Money
+    vacancy_pct: Optional[Pct] = None
+
+
+class MultifamilyInputs(_Strict):
+    """Multifamily inputs. Only sent values are stored; explicit null removes a value; `units` is replaced whole."""
+
+    units: Optional[Annotated[list[UnitMixRow], Field(min_length=1, max_length=25)]] = None
+    other_monthly_income: Optional[Money] = None
+    vacancy_pct: Optional[Pct] = None
+    expense_method: Optional[Literal["ratio", "total"]] = None
+    expense_ratio_pct: Optional[Pct] = None
+    monthly_operating_expenses: Optional[Money] = None
+
+
+class MultifamilyCriteriaInputs(_Strict):
+    """Multifamily benchmarks. Explicit 0 is valid and not a default; explicit null reverts to the default."""
+
+    monthly_cash_flow_target: Optional[Money] = None
+    dscr_target: Optional[Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]] = None
+
+
 class ProjectionInputs(_Strict):
     """Proforma/DCF assumptions. Only sent values are stored; explicit null reverts to the default."""
 
@@ -308,6 +335,8 @@ class EvaluationInputs(_Strict):
     depreciation: Optional[DepreciationInputs] = None
     profit_first: Optional[ProfitFirstTaps] = None
     provider_sources: Optional[ProviderSourcesInputs] = None
+    multifamily: Optional[MultifamilyInputs] = None
+    multifamily_criteria: Optional[MultifamilyCriteriaInputs] = None
     str_criteria: Optional[StrCriteriaInputs] = None
     str: Optional[StrInputs] = None  # last: the name shadows the builtin inside this class body
 
@@ -345,6 +374,8 @@ class EvaluationDetail(BaseModel):
     current_step: str
     revision: int
     strategy: str = "ltr"
+    archived: bool = False
+    status: str = "analysis"
     inputs: dict
     results: dict
 
@@ -370,3 +401,87 @@ class CompareResponse(BaseModel):
     direction: Literal["ascending", "descending"]
     rows: list[CompareRow]
     excluded: list[CompareExcluded]
+
+
+# Phase 17 manual comps (D15). Money is signed only on adjustments; sale prices are positive.
+CompCondition = Literal["poor", "fair", "average", "good", "renovated"]
+SignedMoney = Annotated[float, Field(ge=-1e12, le=1e12, allow_inf_nan=False)]
+
+
+class CompAdjustment(_Strict):
+    label: str = Field(min_length=1, max_length=80)
+    amount: SignedMoney
+
+    @field_validator("amount")
+    @classmethod
+    def _nonzero(cls, v: float) -> float:
+        if v == 0:
+            raise ValueError("must not be zero")
+        return v
+
+
+class CompItem(_Strict):
+    id: Optional[str] = Field(default=None, max_length=36)
+    address: str = Field(min_length=1, max_length=300)
+    sale_price: Annotated[float, Field(gt=0, le=1e12, allow_inf_nan=False)]
+    sq_ft: int = Field(gt=0, le=10_000_000)
+    sold_date: date
+    distance_miles: Optional[Annotated[float, Field(ge=0, le=100_000, allow_inf_nan=False)]] = None
+    condition: Optional[CompCondition] = None
+    adjustments: list[CompAdjustment] = Field(default_factory=list, max_length=8)
+    notes: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("address")
+    @classmethod
+    def _address_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("must not be blank")
+        return v.strip()
+
+    @field_validator("sold_date")
+    @classmethod
+    def _not_future(cls, v: date) -> date:
+        if v > date.today():
+            raise ValueError("must not be in the future")
+        return v
+
+
+class CompsPut(_Strict):
+    items: list[CompItem] = Field(max_length=12)
+
+
+class CompsAcceptRequest(_Strict):
+    """Accept takes no client money: any field is a 422 (REQ-1803)."""
+
+
+class CompResultRow(BaseModel):
+    id: Optional[str] = None
+    adjusted_price: float
+    adjusted_ppsf: float
+    excluded: Optional[str] = None
+
+
+class CompsResult(BaseModel):
+    comps: list[CompResultRow]
+    included_count: int
+    arv_suggestion: Optional[Money] = None
+    range_low: Optional[Money] = None
+    range_high: Optional[Money] = None
+    confidence: Optional[Literal["high", "medium", "low"]] = None
+    spread_pct: Optional[float] = None
+    reason: Optional[str] = None
+
+
+class CompsAccepted(BaseModel):
+    arv: Money
+    low: Money
+    high: Money
+    confidence: Literal["high", "medium", "low"]
+    comp_count: int
+    accepted_at: datetime
+
+
+class CompsResponse(BaseModel):
+    items: list[CompItem]
+    result: CompsResult
+    accepted: Optional[CompsAccepted] = None

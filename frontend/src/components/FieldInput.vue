@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import InputText from 'primevue/inputtext'
 
 import FieldRow from '@/components/ui/FieldRow.vue'
+import ArvCompsHint from '@/components/ArvCompsHint.vue'
 import ProviderSourceLabel from '@/components/ProviderSourceLabel.vue'
 import { parseShorthand } from '@/shorthand'
 import { helpText, parseNumber, validateText, type FieldDef } from '@/stepFields'
@@ -117,6 +118,7 @@ function onBlur() {
       </small>
       <small v-else-if="confirmed" class="field-help">Confirmed</small>
       <ProviderSourceLabel :group="field.group" :field-key="field.key" />
+      <ArvCompsHint v-if="field.arvCompsLink" />
     </template>
   </FieldRow>
 </template>

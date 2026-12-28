@@ -365,3 +365,17 @@ def test_history_survives_restart_on_temporary_database(tmp_path, monkeypatch):
         assert original["payload"] == analysis
         assert {item["assessment_revision"] for item in history} == {1, 2}
     restarted.dispose()
+
+
+def test_create_with_analysis_accepts_v2_snapshot(client):
+    headers = {"Authorization": f"Bearer {_token(client)}"}
+    response = client.post("/api/v1/deals/with-analysis", headers=headers, json={
+        "operation_id": str(uuid.uuid4()), "address": "V2 street", "asset_type": "Condo",
+        "deal_data": {},
+        "payload": {
+            "schema_version": 2, "inputs": {}, "assumptions": {}, "results": {},
+            "availability": {}, "warnings": [], "missing_fields": [],
+        },
+    })
+    assert response.status_code == 200
+    assert response.json()["data"]["analysis"]["payload"]["schema_version"] == 2

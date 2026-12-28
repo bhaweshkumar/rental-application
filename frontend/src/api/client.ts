@@ -31,7 +31,7 @@ export interface EvaluationDetail {
   name: string
   current_step: string
   revision: number
-  strategy?: string // ltr | flip | wholesale | str; a missing value reads as ltr
+  strategy?: string // ltr | flip | wholesale | str | multifamily; a missing value reads as ltr
   status?: PipelineStatus
   archived?: boolean // set by the detail route (_detail); not in the OpenAPI schema
   inputs: Record<string, unknown>
@@ -141,6 +141,30 @@ export interface CompareResult {
 export const compareEvaluations = (ids: string[], metric: CompareMetric) =>
   request<CompareResult>('GET', `/evaluations/compare?${ids.map((i) => `ids=${encodeURIComponent(i)}`).join('&')}&metric=${metric}`)
 
+export type SensitivityInput = 'purchase_price' | 'monthly_rent' | 'interest_rate_pct' | 'vacancy_pct'
+export type SensitivityMetric = 'monthly_cash_flow' | 'dscr' | 'cap_rate'
+export interface SensitivityCell {
+  row_index: number
+  col_index: number
+  step_label: string
+  flexed_value: number | null
+  value: number | null
+  reason: 'invalid_input' | 'missing_input' | 'not_applicable' | 'incomplete' | null
+  pass_state: 'pass' | 'fail' | 'unknown' | 'not_applicable' | 'none'
+  rank: number | null
+  is_base: boolean
+}
+export interface SensitivityResult {
+  mode: 'one_way' | 'two_way'
+  metric: SensitivityMetric | null
+  metrics: SensitivityMetric[]
+  base: { engine_version: string; values: Record<SensitivityMetric, number | null> }
+  axes: { input: SensitivityInput; label: string; unit: 'percent' | 'points'; steps: { step: number; label: string }[] }[]
+  cells: SensitivityCell[]
+}
+export const runSensitivity = (id: string, body: { axes: { input: SensitivityInput }[]; metric?: SensitivityMetric }) =>
+  request<SensitivityResult>('POST', `/evaluations/${encodeURIComponent(id)}/sensitivity`, body)
+
 // GET /deals/metrics/local returns an untyped dict keyed by UTC month ("YYYY-MM"); see
 // DealRepository.local_metrics. "investors" is a per-installation flag, not a person count.
 export interface LocalMonthMetrics {
@@ -155,10 +179,11 @@ export const getLocalMetrics = () => request<Record<string, LocalMonthMetrics>>(
 
 // POST /imports/crm-deals (multipart field "file"); report shape from crm_import_service.import_records.
 export interface CrmImportReport {
-  imported: { index: number; id: string; name: string }[]
+  imported: { index: number; id?: string; name: string }[] // id absent in a dry run
   skipped: { index: number; reason: string; existing_id?: string }[]
   failed: { index: number; error: string }[]
   ignored_columns?: string[] // property CSV only
+  dry_run?: true // present only on a preview
 }
 export const importCrmDeals = (file: File) => {
   const form = new FormData()
@@ -166,10 +191,10 @@ export const importCrmDeals = (file: File) => {
   return request<CrmImportReport>('POST', '/imports/crm-deals', form)
 }
 // POST /imports/property-csv; same report plus ignored_columns (property_csv_import_service).
-export const importPropertyCsv = (file: File) => {
+export const importPropertyCsv = (file: File, opts: { dryRun?: boolean } = {}) => {
   const form = new FormData()
   form.append('file', file)
-  return request<CrmImportReport>('POST', '/imports/property-csv', form)
+  return request<CrmImportReport>('POST', `/imports/property-csv${opts.dryRun ? '?dry_run=true' : ''}`, form)
 }
 // Provider settings and lookup preview (backend/app/routers/v1/providers.py); the key is never returned.
 export interface ProviderState { configured: boolean; key_hint: string | null; consent: boolean; consent_updated_at: string | null }
@@ -199,6 +224,25 @@ export const createEvaluation = (body: EvaluationCreate) => request<EvaluationDe
 export interface StrategyInfo { name: string; label: string; enabled: boolean }
 export const listStrategies = () => request<StrategyInfo[]>('GET', '/evaluations/strategies')
 export const getEvaluation = (id: string) => request<EvaluationDetail>('GET', `/evaluations/${encodeURIComponent(id)}`)
+export type QuickRequest = components['schemas']['QuickRequest']
+export interface QuickAssumption { key: string; label: string; value: number; unit: string; source: 'suggestion' | 'user'; req: string }
+// Mirrors compute_quick_results (the response is an untyped dict in OpenAPI).
+export interface QuickResult {
+  mode: 'QUICK'
+  scope: 'QUICK'
+  use_suggestions: boolean
+  complete: boolean
+  missing_fields: string[]
+  deferred_fields: string[]
+  verdict: { status: string; reasons: string[] }
+  outputs: Record<string, number | null>
+  output_states: Record<string, string>
+  financing: Record<string, number | null>
+  assumptions: QuickAssumption[]
+  engine_version: string
+}
+// POST /evaluations/quick-analyze is stateless (REQ-1603): nothing is stored.
+export const quickAnalyze = (body: QuickRequest) => request<QuickResult>('POST', '/evaluations/quick-analyze', body)
 export const updateEvaluation = (id: string, body: EvaluationUpdate) =>
   request<EvaluationDetail>('PUT', `/evaluations/${encodeURIComponent(id)}`, body)
 export const duplicateEvaluation = (id: string) =>
@@ -278,6 +322,36 @@ export const getDecision = (id: string, decisionId: string) =>
   )
 export const listActivity = (id: string, offset = 0) =>
   request<ActivityPage>('GET', `/evaluations/${encodeURIComponent(id)}/activity?offset=${offset}`)
+
+// Phase 17 manual comps (backend/app/routers/v1/evaluations.py). Every number comes from the server (ADR-6).
+export type CompCondition = 'poor' | 'fair' | 'average' | 'good' | 'renovated'
+export interface CompAdjustment { label: string; amount: number }
+export interface CompItem {
+  id?: string | null
+  address: string
+  sale_price: number
+  sq_ft: number
+  sold_date: string
+  distance_miles?: number | null
+  condition?: CompCondition | null
+  adjustments: CompAdjustment[]
+  notes?: string | null
+}
+export interface CompsAccepted { arv: number; low: number; high: number; confidence: 'high' | 'medium' | 'low'; comp_count: number; accepted_at: string }
+export interface CompsResult {
+  comps: { id: string | null; adjusted_price: number; adjusted_ppsf: number; excluded: string | null }[]
+  included_count: number
+  arv_suggestion: number | null
+  range_low: number | null
+  range_high: number | null
+  confidence: 'high' | 'medium' | 'low' | null
+  spread_pct: number | null
+  reason: string | null
+}
+export interface CompsResponse { items: CompItem[]; result: CompsResult; accepted: CompsAccepted | null }
+export const getComps = (id: string) => request<CompsResponse>('GET', `/evaluations/${encodeURIComponent(id)}/comps`)
+export const putComps = (id: string, items: CompItem[]) => request<CompsResponse>('PUT', `/evaluations/${encodeURIComponent(id)}/comps`, { items })
+export const acceptComps = (id: string) => request<EvaluationDetail>('POST', `/evaluations/${encodeURIComponent(id)}/comps/accept`, {})
 
 // Webhook lead intake (backend/app/routers/v1/webhooks.py); the secret is returned once, on generate.
 export interface WebhookState { configured: boolean; key_hint: string | null; endpoint: string }

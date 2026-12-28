@@ -2,6 +2,7 @@
 import copy
 import uuid
 from dataclasses import asdict
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlmodel import Session, select
@@ -13,8 +14,22 @@ from app.models.db.user import User
 from app.models.db.deal_verdict import DealVerdict
 from app.models.db.analysis_snapshot import AnalysisSnapshot
 from app.models.schemas.decisions import DecisionRequest, SaveAnalysisRequest
-from app.models.schemas.evaluations import CompareResponse, EvaluationCreate, EvaluationStatusUpdate, EvaluationUpdate
+from app.models.schemas.evaluations import (
+    CompareResponse,
+    CompsAcceptRequest,
+    CompsPut,
+    CompsResponse,
+    EvaluationCreate,
+    EvaluationDetail,
+    EvaluationInputs,
+    EvaluationStatusUpdate,
+    EvaluationUpdate,
+    ValueAddInputs,
+)
 from app.models.schemas.envelope import ResponseEnvelope
+from app.models.schemas.quick import QuickRequest
+from app.services.quick_service import compute_quick_results
+from app.models.schemas.sensitivity import SensitivityRequest
 from app.repositories.deal_repo import (
     LeadArchivedError,
     IdempotencyConflictError,
@@ -36,7 +51,9 @@ from app.services.calc.comparison_service import (
     METRIC_DIRECTIONS,
     rank_metric_values,
 )
+from app.services.calc import sensitivity_service
 from app.services.calc.analysis_history import build_snapshot_payload
+from app.services.calc import comps_service
 from app.services.calc.verdict_service import get_warnings
 
 router = APIRouter(prefix="/evaluations", tags=["evaluations"])
@@ -144,6 +161,22 @@ def create_evaluation(
     owner_id = _deal_owner_id(db, current_user)
     profile = svc.build_new_profile(request.name, request.address)
     return _envelope(_detail(_create_deal(db, owner_id, profile, strategy)))
+
+
+@router.post("/quick-analyze")
+def quick_analyze(
+    request: QuickRequest,
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    """Stateless Quick verdict (REQ-1603): reads nothing, stores nothing, writes no activity."""
+    if request.mode != "QUICK":
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail={"code": "mode_not_supported", "mode": request.mode})
+    if request.strategy != "ltr":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "strategy_not_available", "strategy": request.strategy},
+        )
+    return _envelope(compute_quick_results(request))
 
 
 @router.get("")
@@ -473,7 +506,112 @@ def duplicate_evaluation(
     profile = deal_from_record(copy.deepcopy(deal.deal_data))
     profile.other_details["evaluation"] = {**meta, "name": f"{meta['name']} (copy)"}
     profile.other_details.pop("lead", None)  # a copy is not a delivery; keeps contact data on the original only
+    comps = profile.other_details.get("comps")
+    if isinstance(comps, dict):  # D17: a copy keeps the items (new ids) but must be accepted again
+        comps.pop("accepted", None)
+        for item in comps.get("items", []):
+            item["id"] = str(uuid.uuid4())
     return _envelope(_detail(_create_deal(db, owner_id, profile, deal.strategy)))
+
+
+def _comps_block(profile) -> dict:
+    return profile.other_details.get("comps") or {}
+
+
+def _comps_snapshot(profile) -> dict | None:
+    """D14: the comps evidence as it stood at save time; None (key omitted) when the deal has no comps."""
+    block = _comps_block(profile)
+    items = block.get("items") or []
+    if not items and not block.get("accepted"):
+        return None
+    return {"items": items, "result": comps_service.calculate_comps(items), "accepted": block.get("accepted")}
+
+
+def _comps_body(profile) -> dict:
+    block = _comps_block(profile)
+    items = block.get("items") or []
+    return {"items": items, "result": comps_service.calculate_comps(items), "accepted": block.get("accepted")}
+
+
+@router.get("/{evaluation_id}/comps", response_model=ResponseEnvelope[CompsResponse])
+def get_comps(
+    evaluation_id: str,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user, create=False))
+    return _envelope(_comps_body(deal_from_record(deal.deal_data)))
+
+
+@router.put("/{evaluation_id}/comps", response_model=ResponseEnvelope[CompsResponse])
+def put_comps(
+    evaluation_id: str,
+    request: CompsPut,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    owner_id = _deal_owner_id(db, current_user)
+    deal, _ = _load(db, evaluation_id, owner_id)
+    if deal.archived:
+        raise _archived_error()
+    profile = deal_from_record(copy.deepcopy(deal.deal_data))
+    seen: set[str] = set()
+    items = []
+    for item in request.items:
+        data = item.model_dump(mode="json")
+        if not data["id"] or data["id"] in seen:
+            data["id"] = str(uuid.uuid4())
+        seen.add(data["id"])
+        items.append(data)
+    block = profile.other_details.setdefault("comps", {})
+    block["items"] = items
+    # Comps are evidence, not an editable input: no revision bump and no change to value_add (D10).
+    updated = _save_comps_block(db, deal, owner_id, profile, bump=False)
+    return _envelope(_comps_body(deal_from_record(updated.deal_data)))
+
+
+def _save_comps_block(db: Session, deal: Deal, owner_id: str, profile, *, bump: bool) -> Deal:
+    try:
+        return deal_repo.update_assessment_with_revision(
+            db,
+            deal_id=deal.id,
+            user_id=owner_id,
+            expected_revision=deal.revision,
+            bump_revision=bump,
+            updates={"deal_data": _store(profile)},
+        )
+    except RevisionConflictError as exc:
+        raise _revision_error(exc)
+    except ValueError:
+        raise _not_found()
+
+
+@router.post("/{evaluation_id}/comps/accept", response_model=ResponseEnvelope[EvaluationDetail])
+def accept_comps(
+    evaluation_id: str,
+    request: CompsAcceptRequest,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    owner_id = _deal_owner_id(db, current_user)
+    deal, _ = _load(db, evaluation_id, owner_id)
+    if deal.archived:
+        raise _archived_error()
+    profile = deal_from_record(copy.deepcopy(deal.deal_data))
+    suggestion = comps_service.suggestion_or_none(comps_service.calculate_comps(_comps_block(profile).get("items") or []))
+    if suggestion is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "COMPS_INSUFFICIENT", "message": f"Add at least {comps_service.MIN_COMPS} comps for an ARV suggestion."},
+        )
+    before = svc.editable_view(profile)
+    # D9: the same path a typed ARV takes; the value comes from the server, never the client.
+    profile = svc.apply_inputs(profile, EvaluationInputs(value_add=ValueAddInputs(arv=suggestion["arv"])), scoped_zero=True)
+    profile.other_details.setdefault("comps", {})["accepted"] = {
+        **suggestion, "accepted_at": datetime.now(timezone.utc).isoformat(),
+    }
+    updated = _save_comps_block(db, deal, owner_id, profile, bump=svc.editable_view(profile) != before)
+    return _envelope(_detail(updated))
 
 
 def _snapshot_builder(origin: str, revision: int, decision_type: str | None = None, acknowledged=None):
@@ -489,6 +627,7 @@ def _snapshot_builder(origin: str, revision: int, decision_type: str | None = No
             engine_version=svc.ENGINE_VERSION,
             evaluation_inputs=svc.inputs_view(profile),
             strategy=deal_row.strategy,
+            comps=_comps_snapshot(profile),
         )
         if decision_type is not None:
             missing = strategy.missing_fields(profile)
@@ -776,3 +915,31 @@ def list_activity(
         "items": items,
         "next_offset": offset + limit if len(events) > limit else None,
     })
+
+
+@router.post("/{evaluation_id}/sensitivity")
+def sensitivity(
+    evaluation_id: str,
+    body: SensitivityRequest,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    """Read-only one-way or two-way sensitivity grid (Phase 16). Writes nothing; archived is readable (D10)."""
+    owner_id = _deal_owner_id(db, current_user, create=False)
+    deal, _ = _load(db, evaluation_id, owner_id)
+    try:
+        data = sensitivity_service.run(
+            deal_from_record(deal.deal_data), deal.strategy, [a.model_dump() for a in body.axes], body.metric,
+        )
+    except sensitivity_service.NotSupported:
+        raise HTTPException(status_code=409, detail={
+            "code": "sensitivity_not_supported",
+            "message": "Sensitivity analysis is available for long-term rental evaluations only.",
+        })
+    except sensitivity_service.IncompleteBase as exc:
+        raise HTTPException(status_code=409, detail={
+            "code": "evaluation_incomplete",
+            "message": "Complete the evaluation inputs before running a sensitivity grid.",
+            "missing_fields": exc.missing_fields,
+        })
+    return _envelope(data)

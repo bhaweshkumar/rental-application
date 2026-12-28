@@ -36,7 +36,7 @@ def test_create_str_ok_and_listed_enabled(client, h):
 
 def test_new_str_lists_only_str_fields(client, h):
     res = _create(client, h, strategy="str").json()["data"]["results"]
-    assert res["engine_version"] == "2026.12.10" and res["complete"] is False
+    assert res["engine_version"] == "2026.12.11" and res["complete"] is False
     assert not {"sq_ft", "year_built", "market_phase", "monthly_rent"} & set(res["missing_fields"])
     assert {"state", "purchase_price", "purchase_mode", "closing_costs_pct", "adr", "occupancy_pct", "furnishing_cost"} <= set(res["missing_fields"])
     assert res["noi"] is None and res["monthly_cash_flow"] is None and res["verdict"]["status"] == "incomplete"
@@ -71,7 +71,7 @@ def test_blank_month_without_flat_value_lists_adr_and_occupancy(client, h):
 def test_str_snapshot_payload_carries_block(client, h):
     d = _str(client, h)
     s = _save(client, h, d["id"], d["revision"]).json()["data"]["payload"]
-    assert s["strategy"] == "str" and s["schema_version"] == 2 and s["engine_version"] == "2026.12.10"
+    assert s["strategy"] == "str" and s["schema_version"] == 2 and s["engine_version"] == "2026.12.11"
     assert s["results"]["str"]["noi"] == 13933.83 and s["results"]["evaluation"]["status"] == "meets_criteria"
     assert s["missing_fields"] == [] and s["inputs"]["evaluation"]["str"]["adr"] == 200
     assert s["assumptions"]["criteria"] == {"monthly_cash_flow_target": 300, "dscr_target": 1.2}

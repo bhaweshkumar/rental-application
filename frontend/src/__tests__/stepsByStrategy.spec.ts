@@ -16,6 +16,11 @@ describe('stepsFor', () => {
   it('returns the STR list: property, financing, STR plan, analysis, decision (REQ-1207)', () => {
     expect(stepsFor('str')).toEqual(['property', 'financing', 'str', 'analysis', 'decision'])
   })
+  it('returns the Multifamily list with the Unit mix label (REQ-1907)', () => {
+    expect(stepsFor('multifamily')).toEqual(['property', 'financing', 'multifamily', 'analysis', 'decision'])
+    expect(stepsFor('multifamily').map((s) => stepLabel('multifamily', s))).toEqual(['Property', 'Financing', 'Unit mix', 'Analysis', 'Decision'])
+    expect(isStep('multifamily')).toBe(true)
+  })
   it('falls back to ltr for a strategy without its own list', () => {
     expect(stepsFor('unknown')).toEqual(STEPS)
   })

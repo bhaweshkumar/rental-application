@@ -50,6 +50,10 @@ export const WARNING_LABELS: Record<string, string> = {
   WHOLESALE_COSTS_ZERO: 'Marketing or closing costs are 0',
   STR_REVENUE_ZERO: 'Average daily rate or occupancy is 0',
   STR_COSTS_ZERO: 'Platform fee, management, cleaning, supplies or utilities are 0',
+  MF_RENT_ZERO: 'Monthly rent is 0 for a unit type',
+  MF_VACANCY_ZERO: 'Vacancy is 0%',
+  MF_EXPENSES_ZERO: 'Operating expenses are 0',
+  MF_VACANCY_HIGH: 'Vacancy is above 30%',
 }
 export const assessmentLabel = (status: string | null | undefined) =>
   (status && ASSESSMENT_LABELS[status]) || 'Not available yet'
