@@ -12,6 +12,8 @@ from .wizard_create_operation import WizardCreateOperation
 from .user_criteria_defaults import UserCriteriaDefaults
 
 from .deal_actuals import DealActuals, DealActualMonth
+from .attachment import Attachment
+from .inspection import InspectionChecklist, InspectionItem
 
 __all__ = [
     "User",
@@ -31,4 +33,7 @@ __all__ = [
 
     "DealActuals",
     "DealActualMonth",
+    "Attachment",
+    "InspectionChecklist",
+    "InspectionItem",
 ]

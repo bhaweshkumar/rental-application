@@ -327,3 +327,13 @@ treats `GET /` returning 200 as healthy. It does not run `npm install`.
 - Bundle size (sum of gzip sizes of `dist/assets/*.js` from `npm run build`): 155,103 bytes before, 239,773 bytes
   after, +84,670 bytes (+54.6%). The owner decides whether that cost is acceptable (spec D7).
 - The Phase 12 e2e cases (`e2e/phase12-tables.spec.ts`, history and activity in `e2e/a11y.spec.ts`) are written but not run.
+
+## Attachments and inspection (Phase 29)
+
+- Each deal has an Attachments tab (JPEG, PNG and PDF files, captions, alt text, before and after compare) and an Inspection tab
+  (a 25-item checklist with pass, fail and unknown, notes and photo links). Files live on local disk only, under
+  `~/.rental-platform/attachments` (override with `ATTACHMENTS_DIR`), mode 0700, and are served only through the API.
+- JPEG and PNG lose location and camera metadata on upload; PDF metadata is kept. Needs migration `0003` (the owner applies it;
+  never run Alembic against the real database from a build or test).
+- `e2e/phase29-attachments.spec.ts` covers the journey and axe at 320 and 1280 px. Run it only through an isolated config
+  (own ports, a throwaway database, `ATTACHMENTS_DIR` under `/tmp`).

@@ -79,6 +79,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(0, 'NETWORK', 'Could not reach the server.')
   }
 
+  if (response.status === 204) return undefined as T // DELETE routes with no body
+
   let payload: { success?: boolean; data?: T; error?: { code?: string; message?: string; detail?: ApiErrorDetail[] } | null } | null = null
   try {
     payload = await response.json()
@@ -464,3 +466,75 @@ export const snoozeTask = (id: string, until: string) => request<DealTask>('POST
 export const unsnoozeTask = (id: string) => request<DealTask>('DELETE', `${task(id)}/snooze`)
 export const deleteTask = (id: string) => request<{ deleted: boolean }>('DELETE', task(id))
 export const getInbox = (today: string) => request<Inbox>('GET', `/inbox?today=${encodeURIComponent(today)}`)
+// Phase 29 attachments and inspection (backend/app/routers/v1/attachments.py). The server sends effective_alt_text; the UI never builds it.
+export interface Attachment {
+  id: string
+  deal_id: string
+  original_name: string
+  content_type: 'image/jpeg' | 'image/png' | 'application/pdf'
+  kind: 'photo' | 'document'
+  size_bytes: number
+  caption: string | null
+  alt_text: string | null
+  effective_alt_text: string
+  orientation: number | null
+  metadata_stripped: boolean
+  created_at: string
+}
+export type InspectionState = 'pass' | 'fail' | 'unknown'
+export interface InspectionItem {
+  id: string
+  group_name: string
+  label: string
+  position: number
+  state: InspectionState
+  note: string | null
+  attachment_ids: string[]
+  is_custom: boolean
+}
+export interface Inspection {
+  id: string
+  deal_id: string
+  template_version: string
+  summary: Record<InspectionState, number>
+  items: InspectionItem[]
+}
+const dealPath = (id: string) => `/deals/${encodeURIComponent(id)}`
+export const listAttachments = (id: string) => request<Attachment[]>('GET', `${dealPath(id)}/attachments`)
+export const uploadAttachment = (id: string, file: File) => {
+  const form = new FormData()
+  form.append('file', file)
+  return request<Attachment>('POST', `${dealPath(id)}/attachments`, form)
+}
+export const patchAttachment = (id: string, attachmentId: string, body: { caption?: string | null; alt_text?: string | null }) =>
+  request<Attachment>('PATCH', `${dealPath(id)}/attachments/${encodeURIComponent(attachmentId)}`, body)
+export const deleteAttachment = (id: string, attachmentId: string) =>
+  request<void>('DELETE', `${dealPath(id)}/attachments/${encodeURIComponent(attachmentId)}`)
+export const deleteDealFiles = (id: string) => request<void>('DELETE', `${dealPath(id)}/attachments`)
+/** Raw bytes for an object URL; <img src> cannot carry a credential header (D10). Throws ApiError with the server code. */
+export async function fetchAttachmentBlob(id: string, attachmentId: string): Promise<Blob> {
+  let response: Response
+  try {
+    response = await fetch(`${BASE}${dealPath(id)}/attachments/${encodeURIComponent(attachmentId)}/file`)
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'Could not reach the server.')
+  }
+  if (!response.ok) {
+    let error: { code?: string; message?: string } | null | undefined
+    try {
+      error = (await response.json()).error
+    } catch {
+      // not JSON
+    }
+    throw new ApiError(response.status, error?.code ?? `HTTP_${response.status}`, error?.message ?? 'Request failed.')
+  }
+  return response.blob()
+}
+export const getInspection = (id: string) => request<Inspection>('GET', `${dealPath(id)}/inspection`)
+export const createInspection = (id: string) => request<Inspection>('POST', `${dealPath(id)}/inspection`)
+export const deleteInspection = (id: string) => request<void>('DELETE', `${dealPath(id)}/inspection`)
+export const patchInspectionItem = (id: string, itemId: string, body: { state?: InspectionState; note?: string | null; attachment_ids?: string[] }) =>
+  request<Inspection>('PATCH', `${dealPath(id)}/inspection/items/${encodeURIComponent(itemId)}`, body)
+export const addInspectionItem = (id: string, label: string) => request<Inspection>('POST', `${dealPath(id)}/inspection/items`, { label })
+export const deleteInspectionItem = (id: string, itemId: string) =>
+  request<void>('DELETE', `${dealPath(id)}/inspection/items/${encodeURIComponent(itemId)}`)

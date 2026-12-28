@@ -45,6 +45,7 @@
 - [Phase 24 Estimated vs Actual](2026-12-28-phase-24-estimated-vs-actual.md): implemented, pending acceptance (e2e partly run)
 - [Phase 26 Tasks and Inbox](2026-12-28-phase-26-tasks-and-inbox.md): implemented, pending acceptance (e2e partly run)
 - [Phase 27 Market Data Adapters](2026-12-28-phase-27-market-data-adapters.md): implemented, pending acceptance (e2e partly run)
+- [Phase 29 Attachments and Inspection](2026-12-28-phase-29-attachments-and-inspection.md): implemented, pending acceptance (e2e partly run)
 - [Phase 8 Flip Strategy](2026-12-27-phase-8-flip-strategy.md): implemented, pending acceptance (e2e not run) (6 tasks, REQ-901 to REQ-912)
   2026-12-27, implemented, pending acceptance (e2e not run); plan for the Phase 7 workspace shell and route re-home spec.
 - [Phase 5 Lead Notifications](2026-12-25-phase-5-lead-notifications.md):
