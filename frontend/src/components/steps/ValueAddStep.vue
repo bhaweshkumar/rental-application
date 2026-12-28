@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Button from 'primevue/button'
 import PageSection from '@/components/ui/PageSection.vue'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -72,7 +73,7 @@ const OUTPUTS = [
     <FieldInput :field="rateField" />
     <p v-if="mismatch" class="full" role="status" data-testid="rate-mismatch">
       Entered rate ${{ savedRate }} per sq ft differs from the {{ mismatch.level }} preset (${{ mismatch.preset }}). The rate you entered is what the calculation uses.
-      <button type="button" data-testid="use-preset-rate" @click="usePreset">Use ${{ mismatch.preset }}</button>
+      <Button type="button" data-testid="use-preset-rate" @click="usePreset" severity="secondary">Use ${{ mismatch.preset }}</Button>
     </p>
     <FieldInput :field="contingency!" />
     <FieldInput :field="arv!" />

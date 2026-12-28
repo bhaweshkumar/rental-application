@@ -132,5 +132,5 @@ onBeforeRouteLeave(async () => {
 
 <style scoped>
 .steps { border: 0; padding: 0; margin: 0; min-width: 0; }
-.archived-banner { padding: 0.75rem 1rem; border: 2px solid #94a3b8; border-radius: 6px; }
+.archived-banner { padding: var(--space-3) var(--space-4); border: 2px solid var(--p-surface-400); border-radius: var(--radius); }
 </style>

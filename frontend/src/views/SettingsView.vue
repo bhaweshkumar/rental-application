@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
+
 import PageSection from '@/components/ui/PageSection.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
@@ -35,7 +38,7 @@ const newSecret = ref('') // shown once, never stored
 const copied = ref('')
 const secretBox = ref<HTMLElement | null>(null)
 const hookError = ref('')
-const genBtn = ref<HTMLElement | null>(null)
+const genBtn = ref<{ $el: HTMLElement } | null>(null) // a PrimeVue Button instance; $el is the DOM button
 onBeforeUnmount(() => {
   newSecret.value = ''
   copied.value = ''
@@ -133,7 +136,7 @@ const removeSecret = async () => {
     announce.value = 'Webhook secret deleted. Lead intake is off.'
   })
   await nextTick()
-  genBtn.value?.focus() // the Delete button is gone; buttons are enabled again only after run()
+  genBtn.value?.$el.focus() // the Delete button is gone; buttons are enabled again only after run()
 }
 const copy = async () => {
   try {
@@ -157,6 +160,7 @@ const PROP_ROWS = [
 
 <template>
   <h1>Settings</h1>
+  <p class="page-lede">Keyboard shortcuts and integrations for this installation.</p>
   <PageSection title="Keyboard shortcuts" id="shortcuts">
     <label class="shortcut-toggle">
       <input type="checkbox" data-testid="shortcuts-toggle" :checked="shortcutsEnabled" @change="setShortcutsEnabled(($event.target as HTMLInputElement).checked)" />
@@ -175,9 +179,9 @@ const PROP_ROWS = [
       <p v-else>No key saved.</p>
       <form data-testid="key-form" @submit.prevent="save">
         <label for="rc-key">API key</label>
-        <input id="rc-key" v-model="keyInput" type="password" autocomplete="off" minlength="8" maxlength="200" required />
-        <button type="submit" :disabled="busy || keyInput.length < 8">Save key</button>
-        <button v-if="state.configured" type="button" data-testid="remove-key" :disabled="busy" @click="remove">Remove key</button>
+        <InputText id="rc-key" v-model="keyInput" type="password" autocomplete="off" minlength="8" maxlength="200" required />
+        <Button type="submit" label="Save key" :disabled="busy || keyInput.length < 8" />
+        <Button v-if="state.configured" type="button" label="Remove key" severity="secondary" data-testid="remove-key" :disabled="busy" @click="remove" />
       </form>
       <p>The key is stored in a file on this computer that only you can read. It is never shown again or sent anywhere except RentCast.</p>
     </PageSection>
@@ -196,7 +200,7 @@ const PROP_ROWS = [
 
     <PageSection title="Test connection" id="test">
       <p>A test uses one request from your RentCast quota.</p>
-      <button type="button" data-testid="test-connection" :disabled="busy || !ready" @click="test">Test connection</button>
+      <Button type="button" label="Test connection" data-testid="test-connection" :disabled="busy || !ready" @click="test" />
       <p v-if="testResult" data-testid="test-result">{{ testResult }}</p>
     </PageSection>
 
@@ -204,8 +208,8 @@ const PROP_ROWS = [
       <p>This lookup sends this address to RentCast and uses up to 3 requests.</p>
       <form data-testid="lookup-form" @submit.prevent="lookup">
         <label for="rc-address">Property address</label>
-        <input id="rc-address" v-model="address" data-testid="lookup-address" type="text" maxlength="300" autocomplete="off" />
-        <button type="submit" data-testid="lookup-run" :disabled="busy || !ready || address.trim().length < 5">Look up</button>
+        <InputText id="rc-address" v-model="address" data-testid="lookup-address" type="text" maxlength="300" autocomplete="off" />
+        <Button type="submit" label="Look up" data-testid="lookup-run" :disabled="busy || !ready || address.trim().length < 5" />
       </form>
       <div v-if="result" data-testid="lookup-result">
         <h3>Property record</h3>
@@ -246,18 +250,21 @@ const PROP_ROWS = [
       <div v-if="newSecret" role="group" aria-label="New webhook secret">
         <p><strong>Copy this secret now. It cannot be shown again.</strong></p>
         <code ref="secretBox" tabindex="-1" data-testid="webhook-secret">{{ newSecret }}</code>
-        <button type="button" data-testid="webhook-copy" @click="copy">Copy secret</button>
+        <Button type="button" label="Copy secret" severity="secondary" data-testid="webhook-copy" @click="copy" />
         <span v-if="copied" role="status">{{ copied }}</span>
       </div>
-      <button type="button" ref="genBtn" data-testid="webhook-generate" :disabled="busy" @click="generate">{{ hook.configured ? 'Rotate secret' : 'Generate secret' }}</button>
-      <button v-if="hook.configured" type="button" data-testid="webhook-delete" :disabled="busy" @click="removeSecret">Delete secret</button>
+      <Button ref="genBtn" type="button" :label="hook.configured ? 'Rotate secret' : 'Generate secret'" data-testid="webhook-generate" :disabled="busy" @click="generate" />
+      <Button v-if="hook.configured" type="button" label="Delete secret" severity="danger" data-testid="webhook-delete" :disabled="busy" @click="removeSecret" />
       <p>This app does not expose itself publicly. It listens on this computer only. To receive leads from a service such as Zapier or Make.com you must open your own tunnel, and then the secret is the only protection. Rotating the secret stops the old one at once.</p>
     </PageSection>
   </template>
 </template>
 
 <style scoped>
-.shortcut-toggle { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
+.shortcut-toggle { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); }
+form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; margin-bottom: var(--space-3); }
+form label { flex-basis: 100%; font-size: var(--text-sm); font-weight: 500; }
+form :deep(.p-inputtext) { flex: 1 1 16rem; min-width: 0; }
 .shortcut-toggle input { width: 1.5rem; height: 1.5rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

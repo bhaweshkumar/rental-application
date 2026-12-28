@@ -68,6 +68,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-th, td { padding: 0.25rem 0.75rem; text-align: left; }
+th, td { padding: var(--space-1) var(--space-3); text-align: left; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

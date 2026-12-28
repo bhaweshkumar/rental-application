@@ -1,16 +1,1 @@
-{
-  "App.vue": 2,
-  "components/ChangeStrategy.vue": 9,
-  "components/CriteriaPanel.vue": 8,
-  "components/LocalMetricsPanel.vue": 1,
-  "components/StepNav.vue": 12,
-  "components/steps/DecisionStep.vue": 4,
-  "components/steps/DepreciationSection.vue": 5,
-  "components/steps/ProfitFirstSection.vue": 6,
-  "components/steps/ProjectionSection.vue": 9,
-  "components/steps/ProviderSuggestions.vue": 2,
-  "components/steps/RefinanceSection.vue": 3,
-  "components/steps/ValueAddChart.vue": 11,
-  "views/EvaluationStepView.vue": 2,
-  "views/SnapshotView.vue": 2
-}
+{}

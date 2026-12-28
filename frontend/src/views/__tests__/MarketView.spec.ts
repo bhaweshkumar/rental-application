@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import PrimeVue from 'primevue/config'
 
 import { ApiError, type MarketFigure, type MarketResult, type ProviderState } from '@/api/client'
 import MarketView from '../MarketView.vue'
@@ -25,7 +26,7 @@ const result = (o: Partial<MarketResult> = {}): MarketResult => ({
 })
 async function view(s: ProviderState = state(true, true)) {
   m.getProviderState.mockResolvedValue(s)
-  const w = mount(MarketView, { global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
+  const w = mount(MarketView, { global: { plugins: [PrimeVue], stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
   await flushPromises()
   return w
 }

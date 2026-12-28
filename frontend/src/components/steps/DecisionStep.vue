@@ -107,9 +107,9 @@ function choose(type: DecisionType) {
 </template>
 
 <style scoped>
-.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-4) 0; }
 .actions button[aria-disabled='true'] { opacity: 0.6; cursor: not-allowed; }
-.why, .outdated { color: #92400e; }
-.check { display: block; margin: 0.25rem 0; }
+.why, .outdated { color: var(--status-warning-text); }
+.check { display: block; margin: var(--space-1) 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

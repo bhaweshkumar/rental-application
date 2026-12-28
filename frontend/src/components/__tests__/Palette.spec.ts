@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import PrimeVue from 'primevue/config'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
@@ -221,7 +222,7 @@ describe('keyboard shortcuts (REQ-606)', () => {
   it('Settings checkbox reflects and changes the setting', async () => {
     vi.mocked(getProviderState).mockResolvedValue({ configured: false, key_hint: null, consent: false, consent_updated_at: null })
     vi.mocked(getWebhookState).mockResolvedValue({ configured: false, key_hint: null, endpoint: '/x' })
-    const s = mount(SettingsView)
+    const s = mount(SettingsView, { global: { plugins: [PrimeVue] } })
     await flushPromises()
     const box = s.get('[data-testid="shortcuts-toggle"]')
     expect((box.element as HTMLInputElement).checked).toBe(true)

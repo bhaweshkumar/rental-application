@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Button from 'primevue/button'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { ApiError, getProviderState, lookupProvider, type LookupResult, type ProviderSourceKey } from '@/api/client'
@@ -146,7 +147,7 @@ async function apply(row: Row) {
   <section v-if="visible" aria-labelledby="suggest-h" class="suggest">
     <h2 id="suggest-h">Property data from RentCast</h2>
     <p>This lookup sends the saved address to RentCast and uses up to 3 requests from your RentCast quota. Nothing is saved until you click a button for one value.</p>
-    <button type="button" data-testid="lookup-run" :disabled="busy" @click="lookup">Look up property data</button>
+    <Button type="button" data-testid="lookup-run" :disabled="busy" @click="lookup" severity="secondary" label="Look up property data"/>
     <p v-if="error" role="alert">{{ error }}</p>
     <div v-if="result" data-testid="suggestions" aria-live="polite">
       <p v-for="m in sectionMessages" :key="m">{{ m }}</p>
@@ -159,7 +160,7 @@ async function apply(row: Row) {
           </template>
           <span v-if="row.hasSaved" data-testid="sug-saved"> Saved value: {{ row.saved }}.</span>
           <template v-if="row.value !== null">
-            <button v-if="!row.blocked" type="button" :data-testid="`apply-${row.key}`" :aria-label="`${row.button} ${row.label}`" @click="apply(row)">{{ row.button }}</button>
+            <Button v-if="!row.blocked" type="button" :data-testid="`apply-${row.key}`" :aria-label="`${row.button} ${row.label}`" @click="apply(row)" severity="secondary">{{ row.button }}</Button>
             <span v-else data-testid="sug-why"> {{ row.blocked }}</span>
             <small v-if="row.note && !row.blocked" class="field-help"> {{ row.note }}</small>
           </template>
@@ -172,6 +173,6 @@ async function apply(row: Row) {
 </template>
 
 <style scoped>
-.suggest { margin-top: 1.5rem; }
-.field-help { color: #475569; }
+.suggest { margin-top: var(--space-5); }
+.field-help { color: var(--color-text-muted); }
 </style>

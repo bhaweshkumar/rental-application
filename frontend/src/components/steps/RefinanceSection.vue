@@ -77,9 +77,9 @@ const payoff = computed(() => {
 </template>
 
 <style scoped>
-.inputs { border: 0; padding: 0; margin: 0 0 1rem; }
+.inputs { border: 0; padding: 0; margin: 0 0 var(--space-4); }
 legend { font-weight: 600; }
-.figures { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); margin: 1rem 0; }
+.figures { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); margin: var(--space-4) 0; }
 dt { font-weight: 600; }
 dd { margin: 0; }
 </style>

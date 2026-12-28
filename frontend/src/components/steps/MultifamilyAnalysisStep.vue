@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Button from 'primevue/button'
 import { computed, onMounted } from 'vue'
 
 import MetricCard from '@/components/MetricCard.vue'
@@ -141,9 +142,7 @@ onMounted(() => {
     <section aria-labelledby="save-h">
       <h2 id="save-h">Save analysis</h2>
       <p>Saves an unchangeable copy of these results for the History tab. It does not change the evaluation.</p>
-      <button type="button" data-testid="save-analysis" :disabled="analysis.status === 'saving' || updating" @click="analysis.save()">
-        Save analysis
-      </button>
+      <Button type="button" data-testid="save-analysis" :disabled="analysis.status === 'saving' || updating" @click="analysis.save()" label="Save analysis"/>
       <p role="status" aria-live="polite" data-testid="save-analysis-status">{{ analysis.message }}</p>
       <p v-if="analysis.snapshotId"><router-link :to="{ name: 'deal-snapshot', params: { id: String(store.id), kind: 'analysis', recordId: analysis.snapshotId } }">View saved analysis</router-link></p>
     </section>

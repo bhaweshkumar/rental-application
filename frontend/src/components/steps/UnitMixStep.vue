@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Button from 'primevue/button'
 import { computed, nextTick, ref, watch } from 'vue'
 
 import FieldInput from '@/components/FieldInput.vue'
@@ -141,7 +142,7 @@ const setMethod = (m: 'ratio' | 'total') => store.patchInputs({ multifamily: { e
                 />
                 <small v-if="cellError(i, c)" :id="`${cellId(i, c)}-err`" class="field-error">{{ cellError(i, c) }}</small>
               </td>
-              <td><button type="button" :aria-label="`Remove unit type ${i + 1}`" @click="removeRow(i)">Remove</button></td>
+              <td><Button type="button" :aria-label="`Remove unit type ${i + 1}`" @click="removeRow(i)" severity="secondary" size="small" label="Remove"/></td>
             </tr>
           </tbody>
           <tfoot>
@@ -152,7 +153,7 @@ const setMethod = (m: 'ratio' | 'total') => store.patchInputs({ multifamily: { e
           </tfoot>
         </table>
       </div>
-      <button id="mf-add-row" type="button" data-testid="mf-add-row" :disabled="rows.length >= MAX_ROWS" @click="addRow">Add unit type</button>
+      <Button id="mf-add-row" type="button" data-testid="mf-add-row" :disabled="rows.length >= MAX_ROWS" severity="secondary" label="Add unit type" @click="addRow" />
       <small v-if="rows.length >= MAX_ROWS"> Up to {{ MAX_ROWS }} unit types.</small>
     </PageSection>
 

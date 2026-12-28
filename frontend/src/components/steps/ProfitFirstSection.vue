@@ -87,15 +87,15 @@ const OPEX_TEXT = { within_limit: 'Within the modeled limit', operationally_bloa
 </template>
 
 <style scoped>
-.muted { color: #475569; }
-.inputs { border: 0; padding: 0; margin: 0 0 1rem; }
+.muted { color: var(--color-text-muted); }
+.inputs { border: 0; padding: 0; margin: 0 0 var(--space-4); }
 legend { font-weight: 600; }
-.figures { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); margin: 1rem 0; }
+.figures { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); margin: var(--space-4) 0; }
 dt { font-weight: 600; }
 dd { margin: 0; }
 table { border-collapse: collapse; }
 .scroll { overflow-x: auto; }
 .scroll:focus-visible { outline: var(--focus-width) solid var(--focus-color); outline-offset: var(--focus-width); }
-th, td { padding: 0.25rem 0.75rem; text-align: right; border-bottom: 1px solid #e2e8f0; }
+th, td { padding: var(--space-1) var(--space-3); text-align: right; border-bottom: 1px solid var(--p-surface-200); }
 th[scope='row'], thead th:first-child { text-align: left; }
 </style>

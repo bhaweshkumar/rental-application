@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import PrimeVue from 'primevue/config'
 
 import { ApiError, type LookupResult, type ProviderState } from '@/api/client'
 import SettingsView from '../SettingsView.vue'
@@ -29,7 +30,7 @@ const hookOff = { configured: false, key_hint: null, endpoint: '/api/v1/webhooks
 async function view(state: ProviderState = off, hook: api.WebhookState = hookOff) {
   m.getProviderState.mockResolvedValue(state)
   m.getWebhookState.mockResolvedValue(hook)
-  const w = mount(SettingsView)
+  const w = mount(SettingsView, { global: { plugins: [PrimeVue] } })
   await flushPromises()
   return w
 }
@@ -123,7 +124,7 @@ describe('SettingsView', () => {
 
   it('shows the hosted-mode message and hides the controls', async () => {
     m.getProviderState.mockRejectedValue(new ApiError(403, 'PROVIDER_LOCAL_ONLY', 'x'))
-    const w = mount(SettingsView)
+    const w = mount(SettingsView, { global: { plugins: [PrimeVue] } })
     await flushPromises()
     expect(w.text()).toContain('available only when the app runs locally')
     expect(w.find('input[type=password]').exists()).toBe(false)
@@ -183,7 +184,7 @@ describe('SettingsView', () => {
     it('shows an error when the webhook state cannot load', async () => {
       m.getProviderState.mockResolvedValue(off)
       m.getWebhookState.mockRejectedValue(new Error('x'))
-      const w = mount(SettingsView, { attachTo: document.body })
+      const w = mount(SettingsView, { attachTo: document.body, global: { plugins: [PrimeVue] } })
       await flushPromises()
       expect(w.get('[data-testid=webhook-error]').text()).toContain('Could not load webhook settings')
       w.unmount()
@@ -192,7 +193,7 @@ describe('SettingsView', () => {
     it('focus returns to Generate after Delete', async () => {
       m.getProviderState.mockResolvedValue(off)
       m.getWebhookState.mockResolvedValue({ ...hookOff, configured: true, key_hint: 'wxyz' })
-      const w = mount(SettingsView, { attachTo: document.body })
+      const w = mount(SettingsView, { attachTo: document.body, global: { plugins: [PrimeVue] } })
       await flushPromises()
       m.deleteWebhookSecret.mockResolvedValue(hookOff)
       await w.get('[data-testid=webhook-delete]').trigger('click')

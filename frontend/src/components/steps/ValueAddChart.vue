@@ -49,16 +49,16 @@ const summary = computed(
 </template>
 
 <style scoped>
-.chart { margin: 1rem 0; padding: 0; }
-.bar-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.4rem 0; }
+.chart { margin: var(--space-4) 0; padding: 0; }
+.bar-row { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; }
 .lbl { width: 6rem; font-weight: 600; }
-.track { flex: 1; display: flex; height: 1.5rem; background: #f1f5f9; border: 1px solid #94a3b8; }
+.track { flex: 1; display: flex; height: var(--space-5); background: var(--p-surface-100); border: 1px solid var(--p-surface-400); }
 .seg { display: block; height: 100%; }
-.trapped, .sw.trapped { background: #1e3a8a; }
-.captured, .sw.captured { background: repeating-linear-gradient(45deg, #166534, #166534 4px, #bbf7d0 4px, #bbf7d0 8px); border-left: 2px solid #052e16; }
-.sw { display: inline-block; width: 1rem; height: 1rem; vertical-align: middle; border: 1px solid #0f172a; }
-.legend { color: #334155; }
+.trapped, .sw.trapped { background: var(--status-info-text); }
+.captured, .sw.captured { background: repeating-linear-gradient(45deg, var(--status-success-text), var(--status-success-text) 4px, var(--status-success-surface) 4px, var(--status-success-surface) 8px); border-left: 2px solid var(--status-success-text); }
+.sw { display: inline-block; width: var(--space-4); height: var(--space-4); vertical-align: middle; border: 1px solid var(--p-surface-900); }
+.legend { color: var(--p-surface-700); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 table { border-collapse: collapse; }
-th { text-align: left; padding-right: 1rem; }
+th { text-align: left; padding-right: var(--space-4); }
 </style>

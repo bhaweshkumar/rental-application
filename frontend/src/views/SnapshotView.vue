@@ -240,6 +240,6 @@ const title = computed(() => (kind === 'decision' ? `Decision: ${DECISION_LABELS
 </template>
 
 <style scoped>
-.metrics { list-style: none; padding: 0; display: grid; gap: 0.25rem; }
-.outdated { color: #92400e; }
+.metrics { list-style: none; padding: 0; display: grid; gap: var(--space-1); }
+.outdated { color: var(--status-warning-text); }
 </style>

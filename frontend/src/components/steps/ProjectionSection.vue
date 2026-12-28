@@ -102,15 +102,15 @@ const cell = (r: Row, k: keyof Row) => (k === 'debt_service' && cash.value && r[
 </template>
 
 <style scoped>
-.muted { color: #475569; margin: -0.5rem 0 1rem; }
-.inputs { border: 0; padding: 0; margin: 0 0 1rem; }
+.muted { color: var(--color-text-muted); margin: 0 0 var(--space-4); }
+.inputs { border: 0; padding: 0; margin: 0 0 var(--space-4); }
 legend { font-weight: 600; }
 .scroll { overflow-x: auto; }
-.scroll:focus-visible { outline: 3px solid var(--p-primary-color, #0f766e); outline-offset: 2px; }
+.scroll:focus-visible { outline: 3px solid var(--p-primary-color); outline-offset: 2px; }
 table { border-collapse: collapse; width: 100%; }
-th, td { border: 1px solid #cbd5e1; padding: 0.4rem 0.6rem; text-align: right; white-space: nowrap; }
-caption { text-align: left; font-weight: 600; padding-bottom: 0.25rem; }
-.figures { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); margin: 1rem 0; }
+th, td { border: 1px solid var(--p-surface-300); padding: var(--space-2) var(--space-3); text-align: right; white-space: nowrap; }
+caption { text-align: left; font-weight: 600; padding-bottom: var(--space-1); }
+.figures { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); margin: var(--space-4) 0; }
 dt { font-weight: 600; }
 dd { margin: 0; }
 </style>

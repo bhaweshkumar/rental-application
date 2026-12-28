@@ -3,6 +3,9 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { ApiError, getProviderState, lookupMarket, type MarketFigure, type MarketResult, type ProviderState } from '@/api/client'
+import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
+
 import PageSection from '@/components/ui/PageSection.vue'
 import { formatCurrencyWhole, formatNumber, formatTimestamp } from '@/format'
 
@@ -90,6 +93,7 @@ const unavailable = computed(() => result.value?.sections.filter((s) => s.status
 
 <template>
   <h1>Market</h1>
+  <p class="page-lede">Look up provider estimates for an address. They never change your deal inputs.</p>
   <p class="sr-only" role="status" aria-live="polite" data-testid="market-status">{{ announce }}</p>
   <p v-if="hosted" role="status">Market data is available only when the app runs locally on your computer.</p>
   <p v-else-if="noKey" data-testid="market-no-key">Add a RentCast key in <RouterLink to="/app/settings/integrations">Settings</RouterLink>. No request is made until then.</p>
@@ -100,9 +104,9 @@ const unavailable = computed(() => result.value?.sections.filter((s) => s.status
     <PageSection title="Look up an address" id="lookup">
       <form data-testid="market-form" @submit.prevent="run(false)">
         <label for="market-address">Property address</label>
-        <input id="market-address" v-model="address" data-testid="market-address" maxlength="300" autocomplete="off" required />
-        <button type="submit" :disabled="busy || address.trim().length < 5">Look up</button>
-        <button v-if="result" type="button" data-testid="market-refresh" :disabled="busy" @click="run(true)">Refresh</button>
+        <InputText id="market-address" v-model="address" data-testid="market-address" maxlength="300" autocomplete="off" required />
+        <Button type="submit" label="Look up" :disabled="busy || address.trim().length < 5" />
+        <Button v-if="result" type="button" label="Refresh" severity="secondary" data-testid="market-refresh" :disabled="busy" @click="run(true)" />
       </form>
       <p>
         A lookup sends this address to RentCast, a third party, and uses up to 3 requests from your RentCast quota. A refresh uses up to 3 more.
@@ -133,5 +137,7 @@ const unavailable = computed(() => result.value?.sections.filter((s) => s.status
 .market-figures { list-style: none; padding: 0; }
 .market-figures li { padding: var(--space-1, 4px) 0; }
 .market-src { color: var(--color-text-muted); }
-form button, form input { min-height: var(--target-min, 44px); }
+form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; }
+form label { flex-basis: 100%; font-size: var(--text-sm); font-weight: 500; }
+form :deep(.p-inputtext) { flex: 1 1 16rem; min-width: 0; }
 </style>
