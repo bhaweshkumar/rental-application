@@ -13,3 +13,9 @@ export function sortNullsLast<T>(rows: readonly T[], key: (row: T) => number | n
   const known = rows.filter((r) => key(r) !== null).sort((a, b) => order * (key(a)! - key(b)!))
   return [...known, ...rows.filter((r) => key(r) === null)]
 }
+
+/** Epoch milliseconds of an ISO timestamp, so mixed formats (Z, +00:00, fractions) order by instant; unparsable sorts as 0. */
+export const sortTime = (iso: string | null | undefined): number => {
+  const t = Date.parse(iso ?? '')
+  return Number.isNaN(t) ? 0 : t
+}

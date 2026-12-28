@@ -9,7 +9,7 @@ import InputText from 'primevue/inputtext'
 import EvaluationTabs from '@/components/EvaluationTabs.vue'
 import { ApiError, listHistory, type HistoryItem } from '@/api/client'
 import { assessmentLabel, DECISION_LABELS, formatTimestamp } from '@/format'
-import { matchesText } from '@/tableUtils'
+import { matchesText, sortTime } from '@/tableUtils'
 
 const route = useRoute()
 const id = ref(String(route.params.id))
@@ -41,7 +41,7 @@ const label = (item: HistoryItem) =>
 const filter = ref('')
 const rows = computed(() =>
   items.value
-    .map((item) => ({ ...item, recordLabel: label(item), assessment: assessmentLabel(item.status) }))
+    .map((item) => ({ ...item, ts: sortTime(item.created_at), recordLabel: label(item), assessment: assessmentLabel(item.status) }))
     .filter((r) => matchesText(filter.value, r.recordLabel)),
 )
 
@@ -68,14 +68,14 @@ watch(() => route.params.id, (v) => {
         <InputText v-model="filter" size="small" type="search" data-testid="history-filter" />
       </label>
     </p>
-    <DataTable :value="rows" data-key="id" sort-field="created_at" :sort-order="-1" :pt="{ table: { 'aria-label': 'History' } }">
+    <DataTable :value="rows" data-key="id" sort-field="ts" :sort-order="-1" :pt="{ table: { 'aria-label': 'History' } }">
       <template #empty>No records match the filter.</template>
       <Column header="Record">
         <template #body="{ data: item }">
           <router-link :to="{ name: 'deal-snapshot', params: { id, kind: item.kind, recordId: item.id } }">{{ item.recordLabel }}</router-link>
         </template>
       </Column>
-      <Column field="created_at" header="Created" sortable>
+      <Column field="ts" header="Created" sortable>
         <template #body="{ data: item }"><span class="num">{{ formatTimestamp(item.created_at) }}</span></template>
       </Column>
       <Column field="assessment" header="Assessment" sortable />

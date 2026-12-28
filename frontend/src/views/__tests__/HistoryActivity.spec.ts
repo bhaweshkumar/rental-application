@@ -92,6 +92,21 @@ describe('History table (REQ-1304)', () => {
     expect(ids(w)).toEqual(['new', 'mid', 'old'])
   })
 
+  it('orders mixed timestamp formats by instant, not by string', async () => {
+    historyMock.mockResolvedValue(page([
+      rec('z-late', '2026-12-21T10:00:00.500Z', 'pass'),
+      rec('offset', '2026-12-21T10:00:00+00:00', 'pass'),
+      rec('frac', '2026-12-21T09:59:59.999Z', 'pass'),
+      rec('tz', '2026-12-21T11:30:00+02:00', 'pass'),
+    ], null))
+    const w = mountView(HistoryView)
+    await flushPromises()
+    // 09:30Z tz < 09:59:59.999 frac < 10:00:00 offset < 10:00:00.500 z-late (newest first below)
+    expect(ids(w)).toEqual(['z-late', 'offset', 'frac', 'tz'])
+    await created(w).trigger('click')
+    expect(ids(w)).toEqual(['tz', 'frac', 'offset', 'z-late'])
+  })
+
   it('sorts by assessment and filters by the record label with a labeled box', async () => {
     historyMock.mockResolvedValue(page([
       rec('s1', '2026-12-21T09:00:00Z', 'pass'), rec('d1', '2026-12-21T10:00:00Z', 'fail', 'decision'), rec('s2', '2026-12-20T09:00:00Z', 'fail'),

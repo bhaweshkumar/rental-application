@@ -71,6 +71,25 @@ describe('DealsView undo toast', () => {
     expect(w.get('[data-testid="undo-toast"]').text()).toContain('N-a moved back to Analysis.')
   })
 
+  it('status change with a Strategy filter and a sort active moves the row and shows the undo toast', async () => {
+    const s = (id: string, status: EvaluationSummary['status'], strategy: string) => ({ ...item(id, status), strategy })
+    vi.mocked(listEvaluations)
+      .mockResolvedValueOnce(list(s('a', 'analysis', 'ltr'), s('b', 'analysis', 'ltr'), s('c', 'analysis', 'flip')))
+      .mockResolvedValueOnce(list(s('a', 'closed', 'ltr'), s('b', 'analysis', 'ltr'), s('c', 'analysis', 'flip')))
+    vi.mocked(setEvaluationStatus).mockResolvedValue({} as never)
+    const w = await render()
+    await w.get('[data-testid="deals-strategy-filter"]').setValue('ltr')
+    const analysis = () => w.get('[data-testid="section-analysis"]')
+    await analysis().findAll('th')[0]!.trigger('click')
+    await analysis().findAll('th')[0]!.trigger('click') // descending
+    expect(analysis().findAll('tbody tr').map((r) => r.find('strong').text())).toEqual(['N-b', 'N-a'])
+    await w.get('[data-testid="status-a"]').setValue('closed')
+    await flushPromises()
+    expect(w.get('[data-testid="section-closed"]').text()).toContain('N-a')
+    expect(analysis().findAll('tbody tr').map((r) => r.find('strong').text())).toEqual(['N-b'])
+    expect(w.get('[data-testid="undo-toast"]').text()).toContain('N-a moved to Closed.')
+  })
+
   it('failed undo shows the error', async () => {
     vi.mocked(listEvaluations).mockResolvedValue(list(item('a')))
     vi.mocked(archiveEvaluation).mockResolvedValue({} as never)

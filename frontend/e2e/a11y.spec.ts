@@ -267,8 +267,25 @@ test.describe('axe at 320px and 1280px', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   })
 
+  // History and Activity render their tables only once a record exists, so save an analysis first (as decision-loop.spec.ts does).
   for (const width of [320, 1280]) {
-    for (const [name, path] of [['home', '/app'], ['deals', '/app/deals'], ['compare', '/app/deals/compare'], ['settings', '/app/settings/integrations'], ['property step', 'STEP:property'], ['analysis', 'STEP:analysis'], ['history', 'STEP:history'], ['activity', 'STEP:activity']]) {
+    test(`history and activity tables at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(`/app/deals/${id}/analysis`)
+      await page.getByTestId('save-analysis').click()
+      await expect(page.getByTestId('save-analysis-status')).toContainText('Analysis saved.')
+      for (const screen of ['history', 'activity']) {
+        await page.goto(`/app/deals/${id}/${screen}`)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await expect(page.getByRole('table')).toBeVisible()
+        await scan(page)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+      }
+    })
+  }
+
+  for (const width of [320, 1280]) {
+    for (const [name, path] of [['home', '/app'], ['deals', '/app/deals'], ['compare', '/app/deals/compare'], ['settings', '/app/settings/integrations'], ['property step', 'STEP:property'], ['analysis', 'STEP:analysis']]) {
       test(`${name} at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 })
         await page.goto(path!.startsWith('STEP:') ? `/app/deals/${id}/${path!.slice(5)}` : path!)
