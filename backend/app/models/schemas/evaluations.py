@@ -345,6 +345,8 @@ class EvaluationDetail(BaseModel):
     current_step: str
     revision: int
     strategy: str = "ltr"
+    archived: bool = False
+    status: str = "analysis"
     inputs: dict
     results: dict
 
@@ -370,3 +372,87 @@ class CompareResponse(BaseModel):
     direction: Literal["ascending", "descending"]
     rows: list[CompareRow]
     excluded: list[CompareExcluded]
+
+
+# Phase 17 manual comps (D15). Money is signed only on adjustments; sale prices are positive.
+CompCondition = Literal["poor", "fair", "average", "good", "renovated"]
+SignedMoney = Annotated[float, Field(ge=-1e12, le=1e12, allow_inf_nan=False)]
+
+
+class CompAdjustment(_Strict):
+    label: str = Field(min_length=1, max_length=80)
+    amount: SignedMoney
+
+    @field_validator("amount")
+    @classmethod
+    def _nonzero(cls, v: float) -> float:
+        if v == 0:
+            raise ValueError("must not be zero")
+        return v
+
+
+class CompItem(_Strict):
+    id: Optional[str] = Field(default=None, max_length=36)
+    address: str = Field(min_length=1, max_length=300)
+    sale_price: Annotated[float, Field(gt=0, le=1e12, allow_inf_nan=False)]
+    sq_ft: int = Field(gt=0, le=10_000_000)
+    sold_date: date
+    distance_miles: Optional[Annotated[float, Field(ge=0, le=100_000, allow_inf_nan=False)]] = None
+    condition: Optional[CompCondition] = None
+    adjustments: list[CompAdjustment] = Field(default_factory=list, max_length=8)
+    notes: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("address")
+    @classmethod
+    def _address_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("must not be blank")
+        return v.strip()
+
+    @field_validator("sold_date")
+    @classmethod
+    def _not_future(cls, v: date) -> date:
+        if v > date.today():
+            raise ValueError("must not be in the future")
+        return v
+
+
+class CompsPut(_Strict):
+    items: list[CompItem] = Field(max_length=12)
+
+
+class CompsAcceptRequest(_Strict):
+    """Accept takes no client money: any field is a 422 (REQ-1803)."""
+
+
+class CompResultRow(BaseModel):
+    id: Optional[str] = None
+    adjusted_price: float
+    adjusted_ppsf: float
+    excluded: Optional[str] = None
+
+
+class CompsResult(BaseModel):
+    comps: list[CompResultRow]
+    included_count: int
+    arv_suggestion: Optional[Money] = None
+    range_low: Optional[Money] = None
+    range_high: Optional[Money] = None
+    confidence: Optional[Literal["high", "medium", "low"]] = None
+    spread_pct: Optional[float] = None
+    reason: Optional[str] = None
+
+
+class CompsAccepted(BaseModel):
+    arv: Money
+    low: Money
+    high: Money
+    confidence: Literal["high", "medium", "low"]
+    comp_count: int
+    accepted_at: datetime
+
+
+class CompsResponse(BaseModel):
+    items: list[CompItem]
+    result: CompsResult
+    accepted: Optional[CompsAccepted] = None

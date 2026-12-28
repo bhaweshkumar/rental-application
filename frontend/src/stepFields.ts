@@ -33,6 +33,7 @@ export interface FieldDef {
   options?: readonly string[]
   clearable?: boolean // backend accepts an explicit null for this field
   suggestedText?: string // overrides the default suggestion wording
+  arvCompsLink?: boolean // Phase 17: shows the comps link and accepted-comps label (REQ-1805)
   suggested?: number // domain default shown as a suggestion; never sent until the user confirms it
 }
 
@@ -83,7 +84,7 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
   value_add: [
     { group: 'value_add', key: 'rehab_rate_per_sqft', label: 'Rehab rate per square foot', kind: 'number', unit: 'usd', period: 'per sq ft', min: 0, max: () => MONEY_MAX, clearable: true },
     { ...pct('value_add', 'contingency_pct', 'Contingency'), suggested: 15, clearable: true },
-    money('value_add', 'arv', 'After-repair value (ARV)', undefined, true),
+    { ...money('value_add', 'arv', 'After-repair value (ARV)', undefined, true), arvCompsLink: true },
     { ...pct('value_add', 'refinance_ltv_pct', 'Refinance loan-to-value (LTV)'), clearable: true },
   ],
   // Phase 8 Flip plan (REQ-902). Hard-money loan fields show only for a financed purchase.
@@ -99,7 +100,7 @@ export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> 
   ],
   // Phase 9 Wholesale plan (REQ-1008). ARV is the shared value_add.arv, so it round-trips with Flip.
   wholesale: [
-    money('value_add', 'arv', 'After-repair value (ARV)', undefined, true),
+    { ...money('value_add', 'arv', 'After-repair value (ARV)', undefined, true), arvCompsLink: true },
     money('wholesale', 'repair_estimate', 'Repair estimate', undefined, true),
     money('wholesale', 'assignment_fee', 'Assignment fee', undefined, true),
     money('wholesale', 'marketing_cost', 'Marketing cost', undefined, true),
