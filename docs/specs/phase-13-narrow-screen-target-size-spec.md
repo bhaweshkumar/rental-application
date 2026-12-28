@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by the owner on 2026-12-27; not yet implemented. It follows the owner's scoping answers of 2026-12-27 recorded
+Implemented, pending acceptance (e2e partly run). Approved by the owner on 2026-12-27. It follows the owner's scoping answers of 2026-12-27 recorded
 in `docs/plans/2026-12-25-platform-roadmap.md` (Task 4 block, "Phase 13 scoping answers").
 It builds on the UI polish spec (`phase-10-ui-polish-spec.md`) and the PrimeVue tables spec
 (`phase-12-primevue-tables-spec.md`). No code starts until the owner approves this spec and
@@ -160,3 +160,13 @@ My calls in this spec (the owner can overturn any of them):
   judges the look in a browser; no browser look has been done for Phases 7 to 13.
 - [Assumption] axe's `target-size` check passes at 24px with the gaps above. If it does not,
   the plan reports the measurement and adjusts the value in the token, not the rule.
+
+## Implementation Notes (2026-12-27)
+
+- Deviation from D1: Notifications keeps its full visible text "Notifications" (not "Alerts"). With "Alerts" axe reports
+  `label-content-name-mismatch`, because the accessible name ("Notifications, N new leads") must contain the visible label
+  (WCAG 2.5.3). With the full word and the 480px padding tightening, the top bar measured 320px wide with a "99+" badge
+  (322px with only the first set of changes) [Evidence: isolated Playwright probe]. Search shows "Search" at 768px and below.
+- REQ-1405: the Profit First allocations table on Analysis widened the page to 486px; it is now in a focusable scroll
+  region named "Allocations and sweep schedule table" (same pattern as the Annual projection table).
+- E2E run through an isolated config: `phase13-narrow.spec.ts`, `a11y.spec.ts`, `phase12-tables.spec.ts` (47 passed). Other specs were not run.

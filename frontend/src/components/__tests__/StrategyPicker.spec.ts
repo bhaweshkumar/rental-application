@@ -40,3 +40,16 @@ describe('StrategyPicker', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([['flip']])
   })
 })
+
+describe('StrategyPicker (REQ-1403)', () => {
+  it('selects by Enter and Space and shows the check mark only on the selected card', async () => {
+    const all = strategies.map((s) => ({ ...s, enabled: true }))
+    const wrapper = mount(StrategyPicker, { props: { strategies: all, modelValue: 'ltr' } })
+    const cards = wrapper.findAll('[role=radio]')
+    await cards[1]!.trigger('keydown', { key: 'Enter' })
+    await cards[2]!.trigger('keydown', { key: ' ' })
+    expect(wrapper.emitted('update:modelValue')).toEqual([['flip'], ['wholesale']])
+    expect(cards.map((c) => c.find('.check').exists())).toEqual([true, false, false, false])
+    expect(wrapper.get('.check').attributes('aria-hidden')).toBe('true')
+  })
+})
