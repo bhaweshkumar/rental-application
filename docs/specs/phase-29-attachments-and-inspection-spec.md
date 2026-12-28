@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by agent review under the owner's delegation of 2026-12-28 (the owner can overturn it); not yet implemented.
+implemented, pending acceptance (e2e partly run)
 
 ## Problem and Goals
 
