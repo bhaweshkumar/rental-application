@@ -88,7 +88,7 @@ test.describe('axe', () => {
   test('new analysis strategy picker', async ({ page }) => {
     await page.goto('/app/deals/new')
     const group = page.getByRole('radiogroup')
-    await expect(group.getByRole('radio')).toHaveCount(4)
+    await expect(group.getByRole('radio')).toHaveCount(5) // LTR, Flip, Wholesale, STR, Multifamily (Phase 18)
     await expect(group.getByRole('radio', { name: 'Flip' })).not.toHaveAttribute('aria-disabled', 'true') // enabled in Phase 8
     await expect(group.getByRole('radio', { name: 'Wholesale' })).not.toHaveAttribute('aria-disabled', 'true') // enabled in Phase 9
     await expect(group.getByRole('radio', { name: 'Short-term rental' })).not.toHaveAttribute('aria-disabled', 'true') // enabled in Phase 11
