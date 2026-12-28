@@ -93,7 +93,7 @@ test('financed: rate, term, and closing costs never sent keep the evaluation inc
   await expect(value(page, 'dscr')).toHaveText('Not available yet')
 
   await page.goto(`/app/deals/${id}/financing`)
-  await page.getByLabel('Interest rate').fill('7')
+  await page.getByLabel('Interest rate', { exact: true }).fill('7')
   await page.getByLabel('Loan term').fill('25')
   await page.getByLabel('Closing costs').fill('2')
   await page.getByLabel('Closing costs').blur()
@@ -136,14 +136,14 @@ test('cash: the financing step hides loan fields and keeps closing costs', async
   await expect(page.getByLabel('Closing costs')).toHaveCount(0) // nothing to enter until a mode is chosen
 
   await page.getByRole('radio', { name: 'Cash' }).check()
-  for (const label of loanFields) await expect(page.getByLabel(label)).toHaveCount(0)
+  for (const label of loanFields) await expect(page.getByLabel(label, { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Closing costs')).toBeVisible()
   await scan(page)
 
   await page.getByRole('radio', { name: 'Financed' }).check()
-  for (const label of loanFields) await expect(page.getByLabel(label)).toBeVisible()
+  for (const label of loanFields) await expect(page.getByLabel(label, { exact: true })).toBeVisible()
   await page.getByRole('radio', { name: 'Cash' }).check()
-  for (const label of loanFields) await expect(page.getByLabel(label)).toHaveCount(0)
+  for (const label of loanFields) await expect(page.getByLabel(label, { exact: true })).toHaveCount(0)
   await expect(page.locator('.save-status').filter({ hasText: /^\s*Saved(\s+at\b.*)?\s*$/ })).toBeVisible()
 })
 
@@ -163,7 +163,7 @@ test('incomplete: pursue blocked with a gaps list and link; investigate allowed 
   await expect(link).toHaveAttribute('href', `/app/deals/${gaps.id}/financing`)
   await link.click()
   await expect(page).toHaveURL(/\/financing$/)
-  await expect(page.getByLabel('Interest rate')).toBeVisible()
+  await expect(page.getByLabel('Interest rate', { exact: true })).toBeVisible()
 
   await page.goto(`/app/deals/${gaps.id}/decision`)
   await page.getByTestId('decide-investigate_further').click()

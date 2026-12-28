@@ -68,7 +68,7 @@ test('create, fill, reach Analysis, restart backend, resume: identical values', 
   await page.getByRole('radio', { name: 'Financed' }).check()
   await page.getByLabel('Down payment entry').selectOption('LTV %')
   await page.getByLabel('Loan-to-value (LTV)').fill('75')
-  await page.getByLabel('Interest rate').fill('7')
+  await page.getByLabel('Interest rate', { exact: true }).fill('7')
   await page.getByLabel('Loan term').fill('30')
   await page.getByLabel('Closing costs').fill('3')
   await page.getByRole('button', { name: 'Next: Value-add' }).click()

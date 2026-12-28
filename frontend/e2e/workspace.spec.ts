@@ -35,7 +35,7 @@ test('fill steps 1-4, leave, return: data persists', async ({ page, request }) =
   await expect(page).toHaveURL(/\/financing$/)
   await page.getByRole('radio', { name: 'Financed' }).check() // loan fields appear only after the purchase mode is chosen
   await page.getByLabel('Loan-to-value (LTV)').fill('75')
-  await page.getByLabel('Interest rate').fill('6.5')
+  await page.getByLabel('Interest rate', { exact: true }).fill('6.5')
   await page.getByLabel('Loan term').fill('30')
   await page.getByLabel('Closing costs').fill('3')
   await page.getByLabel('Closing costs').blur()
@@ -55,7 +55,7 @@ test('fill steps 1-4, leave, return: data persists', async ({ page, request }) =
   await expect(page.getByLabel('Property taxes')).toHaveValue('3600')
   await page.getByRole('button', { name: /^4 Financing/ }).click()
   await expect(page.getByLabel('Loan-to-value (LTV)')).toHaveValue('75')
-  await expect(page.getByLabel('Interest rate')).toHaveValue('6.5')
+  await expect(page.getByLabel('Interest rate', { exact: true })).toHaveValue('6.5')
 })
 
 test('out-of-bounds value shows a linked error and is not saved', async ({ page, request }) => {

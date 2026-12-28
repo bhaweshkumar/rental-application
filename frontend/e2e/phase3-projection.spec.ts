@@ -78,7 +78,7 @@ test('out-of-range projection values are rejected in the form and not saved', as
   const id = await create(request)
   await put(request, id, BASE)
   await page.goto(`/app/deals/${id}/analysis`)
-  for (const [label, bad] of [['Holding period', '11'], ['Annual rent growth', '-1'], ['Exit cap rate', '0']] as const) {
+  for (const [label, bad] of [['Holding period', '31'], ['Annual rent growth', '-1'], ['Exit cap rate', '0']] as const) {
     const f = page.getByLabel(label, { exact: true })
     await f.fill(bad)
     await f.blur()
