@@ -66,7 +66,7 @@ test('interaction: keystroke to status, blur to Saved', async ({ page }, info) =
   await page.evaluate(() => {
     const w = window as unknown as { __m: Record<string, number> }
     w.__m = {}
-    const status = document.querySelector('[role="status"]')!
+    const status = document.querySelector('.save-status')!
     new MutationObserver(() => {
       const t = status.textContent ?? ''
       const now = performance.now()
