@@ -44,7 +44,7 @@ const stepPath = (id: string, step: string) => `/app/deals/${id}/${step}`
       <div><dt>Complete</dt><dd class="num" data-testid="count-complete">{{ store.complete }}</dd></div>
     </KpiGrid>
 
-    <EmptyState v-if="store.counts.total === 0" title="No evaluations yet" description="Start by evaluating a property." />
+    <EmptyState v-if="store.counts.total === 0" status title="No evaluations yet" description="Start by evaluating a property." />
     <section v-else aria-labelledby="recent-h">
       <h2 id="recent-h">Recent evaluations</h2>
       <ul class="dense-list">

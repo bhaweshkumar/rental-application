@@ -8,5 +8,5 @@ const route = useRoute()
 
 <template>
   <h1>{{ route.meta.title }}</h1>
-  <EmptyState data-testid="module-placeholder" title="Coming soon" description="Coming soon. This module is not built yet." />
+  <EmptyState data-testid="module-placeholder" title="Coming soon" description="This module is not built yet." />
 </template>

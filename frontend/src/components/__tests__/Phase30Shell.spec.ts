@@ -27,6 +27,7 @@ describe('Phase 30 shell styling', () => {
     const p = mount(ModulePlaceholderView, { global: { plugins: [router, createPinia(), PrimeVue] } })
     expect(p.find('h1').text()).toBe('Leasing')
     expect(p.find('[data-testid="module-placeholder"]').text()).toContain('Coming soon')
+    expect(p.text().match(/Coming soon/g)).toHaveLength(1)
     expect(p.find('.empty-state').exists()).toBe(true)
     const n = mount(NotFoundView, { global: { plugins: [router, PrimeVue] } })
     expect(n.find('h1').text()).toBe('Page not found')

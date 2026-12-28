@@ -21,7 +21,8 @@ describe('Phase 30 shared parts', () => {
     expect(w.text()).toContain('No deals yet')
     expect(w.find('.empty-description').text()).toBe('Start one')
     expect(w.find('button').text()).toBe('New')
-    expect(w.attributes('role')).toBe('status')
+    expect(w.attributes('role')).toBeUndefined()
+    expect(mount(EmptyState, { props: { title: 't', status: true } }).attributes('role')).toBe('status')
   })
 
   it('DataToolbar renders search, filters and actions slots', () => {
@@ -33,5 +34,6 @@ describe('Phase 30 shared parts', () => {
     const css = source('ui/PageSection')
     expect(css).toContain('var(--radius-card)')
     expect(css).toContain('var(--card-padding)')
+    expect(css).toMatch(/@media \(max-width: 768px\)[\s\S]*padding:\s*var\(--space-4\)/)
   })
 })

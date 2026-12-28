@@ -21,4 +21,9 @@ defineProps<{ title: string; id?: string }>()
   margin: 0 0 var(--space-4);
   font-size: var(--text-lg);
 }
+@media (max-width: 768px) {
+  .page-section {
+    padding: var(--space-4);
+  }
+}
 </style>
