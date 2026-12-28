@@ -27,7 +27,7 @@ Goals:
 
 ### In scope
 
-- A scenario store (one table, Alembic revision 0003) and CRUD routes under a deal.
+- A scenario store (one table, one Alembic revision; id per D15) and CRUD routes under a deal.
 - A compare route that runs the engine on the base profile and each selected scenario and returns side-by-side metrics.
 - Five financing extras as optional profile inputs, with engine outputs, and a horizon cap raise from 10 to 30 years.
 - A "Scenarios" tab (LTR only, like Sensitivity) and extras fields in the Financing step.
@@ -54,35 +54,79 @@ Goals:
 | ID | Decision | Reason |
 | --- | --- | --- |
 | D1 | A scenario stores overrides only: `{input_name: value}` over the Phase 16 input set plus the five extras. The base profile is read at compare time, never copied. | Keeps one source of truth; the base case edit flows into every scenario. [Assumption] Owner accepts that editing the base changes scenario results. |
-| D2 | Overridable inputs in v1: `purchase_price`, `monthly_rent`, `interest_rate_pct`, `vacancy_pct` (the Phase 16 `INPUTS`) plus `ltv_pct`, `pmi_rate_pct`, `points_pct`, `heloc_amount`, `heloc_rate_pct`, `capex_reserve_pct`. Other inputs are not overridable. | Reuses `_read`, `_write` and `_flexed` validation. [Assumption] The list covers the owner's "what if" cases; more can be added later without a migration (overrides are JSON). |
+| D2 | Overridable inputs in v1: `purchase_price`, `monthly_rent`, `interest_rate_pct`, `vacancy_pct` (the Phase 16 `INPUTS`) plus `ltv_pct`, `pmi_rate_pct`, `points_pct`, `heloc_amount`, `heloc_rate_pct`, `capex_reserve_pct`. Other inputs are not overridable. Overrides are absolute values, not Phase 16 steps. Profile location and bounds are in the table after this one. | [Evidence] Phase 16 `_read`, `_write` and `_flexed` in `sensitivity_service.py` are hardcoded to the four `INPUTS` names and `_flexed` applies a step to a base, so they are not reused as is. The scenario code adds one allow-list table (name, profile path, bound) and reuses `_flex_run`'s deep-copy-then-`compute` pattern and the existing `_flexed` bound rules for the four Phase 16 names. The owner's "what if" list can grow later without a migration (overrides are JSON). |
+| D2a | See the override table below the decisions table. | Names each read and write location and each bound. |
 | D3 | A scenario compare calls `sensitivity_service._flex_run`-style deep copy plus the registry `compute_results`. No formula is added to the scenario or sensitivity modules. | "Build on Phase 16, do not duplicate". |
 | D4 | The Sensitivity tab gains a "Save as scenario" action only for one-way cells with a non-null value, creating a scenario with that single override. | Answers the Phase 16 open question with the smallest change. [Assumption] Two-way cells are not saved in v1. |
-| D5 | Limit: 10 scenarios per deal, 8 overrides each, name 1 to 60 characters, unique per deal (case-insensitive). | Bounds the compare cost; [Assumption] 10 is enough for a single-user tool. |
-| D6 | PMI applies only to a financed purchase with `ltv_pct` above 80. Monthly PMI = `loan_amount * pmi_rate_pct / 100 / 12`. It is added to the monthly obligation and to `annual_debt_service_incl_extras`, not to the lender's principal and interest. PMI drops off with no schedule logic in v1 (flat, first-year view). | [Assumption] Conventional 80% LTV rule; auto-drop at 78% needs a schedule and is deferred. |
+| D5 | Limit: 10 scenarios per deal, 8 overrides each, name 1 to 60 characters, unique per deal (case-insensitive). Compare shows at most 5 scenario columns plus base (REQ-2904). | Bounds the compare cost; [Assumption] 10 is enough for a single-user tool. |
+| D6 | PMI applies only to a financed purchase whose first-lien `ltv_pct` is above 80; the HELOC does not count toward the gate (first-lien LTV gates PMI, combined LTV is reported only). Monthly PMI = `loan_amount * pmi_rate_pct / 100 / 12`. It is added to the monthly obligation and to `annual_debt_service_incl_extras`, not to the lender's principal and interest. PMI drops off with no schedule logic in v1 (flat, first-year view). | [Assumption] Conventional 80% LTV rule; auto-drop at 78% needs a schedule and is deferred. |
 | D7 | Loan points: `points_cost = loan_amount * points_pct / 100`, paid at closing and added to `total_cash_required`. They do not change the rate; the owner enters the bought-down rate separately. | Rate-for-points pricing is lender data the app does not have. |
 | D8 | HELOC: a second lien drawn at purchase, `heloc_amount` at `heloc_rate_pct`, interest-only. Monthly interest = `heloc_amount * heloc_rate_pct / 100 / 12`. The drawn amount reduces `down_payment` cash required (its proceeds fund the down payment). | [Assumption] Interest-only draw period; amortizing HELOC repayment is a later change. Combined LTV (`(loan + heloc) / price`) must be at most 100%. |
 | D9 | CapEx reserve: `capex_reserve_pct` percent of effective gross income, taken as an operating expense line in NOI. It is separate from the existing `monthly_maintenance_reserve`. | [Assumption] Percent of EGI is the common rule of thumb; a dollar-per-month form is deferred. |
 | D10 | Horizon: raise the `holding_period_years` validation cap from 10 to 30 in `proforma_service` and `dcf_service`; default stays unchanged. | Smallest change for "30-year option". [Assumption] Loop cost at 30 years is negligible; the plan measures it. |
 | D11 | Unknown versus zero: every extra defaults to `None` (not set). `None` leaves the result identical to today. An explicit `0` is a real value (no PMI, no points). Null and 0 stay distinct in storage, API and UI. | ADR-8 and AGENTS.md. |
-| D12 | New outputs need an `ENGINE_VERSION` bump: from `2026.12.11` to `2026.12.12` (a date-sequence bump, new outputs added). Results for profiles with no extras are numerically identical. | Bump rule: new outputs or changed formulas bump; this adds outputs. |
+| D12 | `ENGINE_VERSION` bumps to the next date-sequence value after the version on `main` at merge time (at the time of writing `main` has `2026.12.11` [Evidence: `evaluation_service.py`]; other pending specs also bump, so the builder rebases and re-picks). The trigger is new outputs in `compute_results` (REQ-2901 lists them). Results for profiles with no extras are numerically identical. | Bump rule: new outputs or changed formulas bump; this adds outputs. A hardcoded target would collide with sibling specs. |
 | D13 | `SNAPSHOT_SCHEMA_VERSION` stays 2. New outputs sit as additive keys inside the existing `results` and `inputs` objects, which validation treats as free-form objects. Old snapshots stay readable; old snapshots lack the keys and show "Not available". | Justification: `_validate_snapshot_payload` checks shape, not keys. [Assumption] The snapshot compare view tolerates missing keys; the plan verifies it. If it does not, the plan raises a version bump and stops for owner review. |
+| D15 | Migration id: the revision id is the next free id after the current Alembic head on `main` at merge time, and `down_revision` is that head. Branches p25, p26, p28 and p29 each add one migration, so none may hardcode `0003`. The builder rebases onto `main`, renumbers the revision and file name, and a test asserts `alembic heads` returns exactly one head after the rebase. Migrations merge one at a time. | Same rule as the p26 spec D9. Single head is a merge-time property, not a property of a branch tested alone. |
+| D16 | Deal removal: deals are only soft-deleted (`DealStatus.deleted`, `deal_repo.soft_delete`; [Evidence] no hard-delete path for deals exists in `app/`), and the backend sets no `PRAGMA foreign_keys` [Evidence: `app/database.py` has none], so SQLite does not enforce foreign keys or `ON DELETE`. Scenarios are kept on soft delete and are unreachable because every scenario route first resolves the deal with the existing `status != deleted` filter. If a hard-delete path is ever added, the repository must delete that deal's scenarios explicitly in the same transaction. The migration declares the foreign keys without `ON DELETE CASCADE` (plain `foreign_key=` like existing models). | Matches existing models and avoids relying on an unenforced constraint. |
 | D14 | The frontend computes no money (ADR-6): compare columns show backend values and a backend-supplied `delta` against the base. | ADR-6. |
+
+### Override table (D2a)
+
+Overrides are absolute values. Bounds are checked on create, edit and at compare time (the base may have changed).
+
+| Override | Read and written at | Bound | Notes |
+| --- | --- | --- | --- |
+| `purchase_price` | `profile.acquisition_details.purchase_price` (whole dollars, rounded as in Phase 16 `_write`) | greater than 0 | |
+| `monthly_rent` | `profile.verdict_inputs.monthly_rent` | 0 or more | |
+| `interest_rate_pct` | `profile.capital_markets_details.interest_rate_pct` | 0 or more | `not_applicable` on a cash purchase |
+| `vacancy_pct` | `profile.verdict_inputs.vacancy_pct` | 0 to 100 | |
+| `ltv_pct` | `profile.acquisition_details.ltv_pct` (an `int` in `domain.py`; API type `LtvPct` is an int 1 to 100) | whole number 1 to 100 | A float or bool is rejected; `not_applicable` on a cash purchase |
+| `pmi_rate_pct` | new optional field `profile.verdict_inputs.pmi_rate_pct` [Assumption: beside the other LTR rate inputs; the plan confirms the location] | 0 to 5 | |
+| `points_pct` | new optional `profile.capital_markets_details.points_pct` | 0 to 5 | |
+| `heloc_amount` | new optional `profile.capital_markets_details.heloc_amount` | 0 or more, and combined LTV at most 100 | |
+| `heloc_rate_pct` | new optional `profile.capital_markets_details.heloc_rate_pct` | 0 to 25 | |
+| `capex_reserve_pct` | new optional `profile.verdict_inputs.capex_reserve_pct` | 0 to 30 | |
+
+Phase 16 flex path: [Evidence] `_read` and `_write` raise `KeyError` or fall into the vacancy branch for any name outside `INPUTS`, so it does not support other keys. REQ-2903 therefore adds a scenario resolver with this table; the Phase 16 grid code is not changed.
 
 ## Functional Requirements
 
 ### REQ-2901: Financing extras in the engine
 
-- Behavior: five optional inputs (D6 to D9) on the LTR profile and new outputs in `compute_results`: `pmi_monthly`,
-  `points_cost`, `heloc_monthly_interest`, `capex_reserve_monthly`, `combined_ltv_pct`. Existing outputs include the extras
-  when set: NOI deducts the CapEx reserve; monthly cash flow deducts PMI and HELOC interest; DSCR denominator is first-lien
-  debt service plus PMI plus HELOC interest [Assumption: lenders count the second lien; the owner can overturn]; total cash
-  required adds points and subtracts the HELOC draw. All amounts are rounded to cents once, at the end.
+- Behavior: five optional inputs (D6 to D9) on the LTR profile and new outputs in `compute_results`: the outputs in the table below.
+  Existing outputs include the extras when set: NOI deducts the CapEx reserve; monthly cash flow deducts PMI and HELOC interest;
+  DSCR denominator is `annual_debt_service_incl_extras` (first-lien debt service plus 12 times PMI plus 12 times HELOC
+  interest) [Assumption: lenders count the second lien and PMI; the owner can overturn]; total cash required adds points and
+  subtracts the HELOC draw. All amounts are rounded to cents once, at the end.
+- Representation (one shape for every new output): each new output is a JSON number or `null`, and the results object gains
+  one sibling `extras_state` object mapping each new output name to a string: `set`, `unknown` or `not_applicable`.
+  `null` plus `unknown` means an input is missing; a number (0.00) plus `not_applicable` means the extra does not apply; a number
+  plus `set` is a computed value. An explicit 0 input gives 0.00 plus `set`. `extras_missing_fields` is a list of profile
+  field names (for example `["heloc_rate_pct"]`), empty when nothing is missing.
+
+| New output | Type | Unit | Notes |
+| --- | --- | --- | --- |
+| `pmi_monthly` | number or null | dollars per month | `not_applicable` at first-lien `ltv_pct` 80 or below or cash purchase |
+| `points_cost` | number or null | dollars, one time | |
+| `heloc_monthly_interest` | number or null | dollars per month | `unknown` when `heloc_amount` is set above 0 and `heloc_rate_pct` is `None` |
+| `capex_reserve_monthly` | number or null | dollars per month | |
+| `combined_ltv_pct` | number or null | percent | null when loan or price is 0 or less |
+| `annual_debt_service_incl_extras` | number or null | dollars per year | first-lien annual debt service plus 12 times PMI plus 12 times HELOC interest; null if any needed term is `unknown` |
+| `extras_state` | object | string per output | `set`, `unknown` or `not_applicable` |
+| `extras_missing_fields` | list of string | field names | |
+
+  Changed existing outputs when extras are set (unchanged when all `None`): `noi` (and annual NOI), `monthly_cash_flow`,
+  `annual_cash_flow`, `dscr`, `cash_on_cash`, `total_cash_required`, and `cap_rate` (via NOI). When any needed extra is
+  `unknown`, the outputs that depend on it return `null` (not computed without it) and `extras_missing_fields` names the field,
+  never a silent 0.
 - Acceptance criteria:
   - With every extra `None`, a profile's outputs equal the pre-change outputs (golden test on at least three existing fixtures).
-  - Worked example 1 (PMI) and 2 (points, HELOC, CapEx) below match to the cent.
-  - PMI with `ltv_pct <= 80` or a cash purchase returns `pmi_monthly` 0.00 with state `not_applicable`; with `pmi_rate_pct` `None` it returns `None` (unknown).
+  - Worked examples 1 to 3 below match to the cent, including the DSCR and the total cash required of example 3.
+  - PMI with `ltv_pct <= 80` or a cash purchase returns `pmi_monthly` 0.00 with state `not_applicable`; with `pmi_rate_pct` `None` and `ltv_pct` above 80 it returns `null` with state `unknown` and `pmi_rate_pct` in `extras_missing_fields`.
+  - A HELOC cannot trigger PMI: first-lien `ltv_pct` 75 with a HELOC to 83% combined has no PMI (example 2).
   - `loan_amount <= 0` or a zero `purchase_price` returns `None` for `combined_ltv_pct`, never a division error.
-  - `heloc_amount > 0` with a `None` `heloc_rate_pct` marks `heloc_rate_pct` missing and the outputs incomplete, not zero interest.
+  - `heloc_amount > 0` with a `None` `heloc_rate_pct` returns `heloc_monthly_interest` `null`, state `unknown`, `heloc_rate_pct` in `extras_missing_fields`, and `null` for the outputs that depend on it; not zero interest.
   - `combined_ltv_pct > 100` returns a validation error naming `heloc_amount`.
   - A DSCR whose denominator is 0 stays `None` (unchanged rule).
 
@@ -99,16 +143,15 @@ Goals:
   `DELETE /{scenario_id}`. Creation and edit validate each override with the `_flexed`-style rules (D2) and D5 limits.
 - Acceptance criteria:
   - Create returns 201 with the stored name and overrides; list returns them in creation order.
-  - An unknown input name, a value that fails validation, a duplicate name, an 11th scenario or a 9th override returns 422 (409 for the duplicate name, `scenario_name_taken`).
+  - One status per case: a duplicate name (case-insensitive) returns 409 `scenario_name_taken`; an 11th scenario on a deal returns 422 `scenario_limit_reached`; a 9th override returns 422 `override_limit_reached`; an unknown input name returns 422 `unknown_override`; a value outside its bound returns 422 `invalid_override` naming the input; a bad name length or request shape returns 422 `invalid_request`.
   - Another owner's deal or scenario returns the sibling 404. A non-LTR deal returns 409 `scenarios_not_supported`.
   - Delete is a hard delete of the scenario only; the deal, snapshots, decisions and activity feed are unchanged.
-  - Deleting a deal removes its scenarios (cascade) [Assumption: matches deal deletion; the plan checks whether deals are soft-deleted, `DealStatus.deleted`, and then keeps scenarios].
+  - Soft-deleting a deal (`DealStatus.deleted`) keeps its scenarios rows; scenario routes for that deal return the sibling 404 (D16). No cascade is relied on. A test inserts a scenario, soft-deletes the deal and asserts 404 on list, create and compare and that the row still exists.
 
 ### REQ-2904: Compare
 
-- Behavior: `POST /api/v1/evaluations/{id}/scenarios/compare` with `{scenario_ids: [...]}` (empty means all, at most 5 columns
-  plus base) returns `base` and one column per scenario with metrics `monthly_cash_flow`, `dscr`, `cap_rate`, `cash_on_cash`,
-  `total_cash_required`, `pmi_monthly`, `points_cost`, `heloc_monthly_interest`, a `delta` per metric against base, the
+- Behavior: `POST /api/v1/evaluations/{id}/scenarios/compare` with `{scenario_ids: [...]}`. Explicit ids: at most 5; more than 5 returns 422 `compare_limit_exceeded`. An unknown or foreign id returns the sibling 404. Empty or omitted means "the first 5 scenarios in creation order" and the response carries `truncated: true` and `total_scenarios` when the deal has 6 to 10 scenarios (false otherwise), so the UI says "Showing 5 of N; pick which to compare". The response has the base column plus the selected scenarios returns `base` and one column per scenario with metrics `monthly_cash_flow`, `dscr`, `cap_rate`, `cash_on_cash`,
+  `total_cash_required`, `pmi_monthly`, `points_cost`, `heloc_monthly_interest`, `annual_debt_service_incl_extras`, `extras_state`, a `delta` per metric against base, the
   `pass_state` for cash flow and DSCR (Phase 16 mapping) and `engine_version`.
 - Acceptance criteria:
   - The base column equals `compute_results` on the stored profile; a scenario with no overrides equals base with all deltas 0.
@@ -139,8 +182,8 @@ Goals:
 
 ### NFR-2901: Single dependency-free change
 
-- Behavior: no package is added. One Alembic revision (0003) with a working downgrade.
-- Acceptance criteria: `package.json`, lock files and `backend/pyproject`/requirements are unchanged; `alembic heads` shows one head.
+- Behavior: no package is added. One Alembic revision (id per D15) with a working downgrade.
+- Acceptance criteria: `package.json`, lock files and `backend/pyproject`/requirements are unchanged; `alembic heads` shows exactly one head after the rebase onto `main` at merge time (D15).
 
 ### NFR-2902: Non-regression and performance
 
@@ -156,25 +199,42 @@ unless stated. Rounding to cents happens once at the end of each output.
 1. **PMI.** Price 250,000, `ltv_pct` 90, loan 225,000, `pmi_rate_pct` 0.6. `pmi_monthly = 225000 * 0.6 / 100 / 12 = 112.50`.
    With `ltv_pct` 75 (loan 187,500) PMI is `not_applicable`, 0.00.
 2. **Points, HELOC, CapEx.** Price 250,000, `ltv_pct` 75, loan 187,500; `points_pct` 1: `points_cost = 1,875.00`. HELOC 20,000 at
-   9%: `heloc_monthly_interest = 20000 * 9 / 100 / 12 = 150.00`; `combined_ltv_pct = (187500 + 20000) / 250000 * 100 = 83.00`. CapEx
-   5% with rent 2,000, vacancy 5%: EGI per month = 1,900.00, `capex_reserve_monthly = 95.00`.
-3. **Cash flow with extras.** First-lien P&I at 7.5%, 30 years on 187,500 is about 1,311.04 per month (existing formula). With
-   the HELOC and CapEx above, monthly cash flow falls by 150.00 (HELOC) and 95.00 (CapEx, via NOI) versus the base.
+   9%: `heloc_monthly_interest = 20000 * 9 / 100 / 12 = 150.00`; `combined_ltv_pct = (187500 + 20000) / 250000 * 100 = 83.00`.
+   PMI is `not_applicable` here: the gate is first-lien `ltv_pct` 75 (80 or below), and the 83.00 combined LTV does not trigger
+   PMI. CapEx 5% with rent 2,000, vacancy 5%: EGI per month = 1,900.00, `capex_reserve_monthly = 95.00`. First-lien P&I at
+   7.5%, 30 years on 187,500 is 1,311.03 (existing formula).
+3. **Full result with all extras (cents-exact).** Inputs [Assumption: illustrative, no other expense lines]: price 250,000,
+   `ltv_pct` 90 (loan 225,000), rate 7.5%, 30 years, rent 2,000, vacancy 5%, property tax 250.00, insurance 100.00 and
+   maintenance reserve 100.00 per month, closing costs 3% of price (7,500.00), `pmi_rate_pct` 0.6, `points_pct` 1,
+   `heloc_amount` 20,000 at 9%, `capex_reserve_pct` 5.
+   - First-lien P&I = 1,573.23 per month (18,878.79 per year).
+   - EGI = 2,000 * 0.95 = 1,900.00 per month; `capex_reserve_monthly` = 95.00; NOI = 1,900.00 - 250.00 - 100.00 - 100.00 - 95.00
+     = 1,355.00 per month, 16,260.00 per year.
+   - `pmi_monthly` = 225,000 * 0.6 / 100 / 12 = 112.50, applies because first-lien `ltv_pct` 90 is above 80.
+   - `heloc_monthly_interest` = 150.00; `combined_ltv_pct` = (225,000 + 20,000) / 250,000 * 100 = 98.00 (at most 100, valid).
+   - `annual_debt_service_incl_extras` = 18,878.79 + 12 * 112.50 + 12 * 150.00 = 22,028.79.
+   - DSCR = 16,260.00 / 22,028.79 = 0.74 (0.7381 before rounding to 2 decimals).
+   - `monthly_cash_flow` = 1,355.00 - 1,573.23 - 112.50 - 150.00 = -480.73 (annual -5,768.79); computed from unrounded P&I
+     (1,573.2326) then rounded once.
+   - `points_cost` = 225,000 * 1 / 100 = 2,250.00.
+   - `total_cash_required` = down payment 25,000.00 + closing 7,500.00 + points 2,250.00 - HELOC draw 20,000.00 = 14,750.00
+     (without extras: 32,500.00).
 4. **Unknown versus zero.** `pmi_rate_pct` `None`: PMI output `None`, the compare table shows "Unknown". `pmi_rate_pct` 0: output 0.00.
 5. **Zero denominator.** Loan 0 (cash purchase): `pmi_monthly` 0.00 not applicable, `combined_ltv_pct` `None`, DSCR `None`.
 
 ## Errors, Data, and State
 
-- Envelope errors: 404 `not_found`, 409 `scenarios_not_supported`, `evaluation_incomplete`, `scenario_name_taken`, 422 request shape.
+- Envelope errors, one status each: 404 `not_found`; 409 `scenarios_not_supported`, `evaluation_incomplete`, `scenario_name_taken`;
+  422 `scenario_limit_reached`, `override_limit_reached`, `unknown_override`, `invalid_override`, `compare_limit_exceeded`, `invalid_request`.
 - Profile data: the five extras are new optional fields in the existing `deal_data` JSON (`DealProfile`); no migration needed
   for them. Defaults are `None`; missing keys in old rows read as `None` [Assumption: `domain.py` dataclass defaults cover old rows; the plan verifies].
-- **Migration 0003 `scenarios`** (guardrails: tested only on a throwaway SQLite database; merged alone; agents never run it
-  on the owner's database). Table `deal_scenarios`:
+- **Migration `deal_scenarios`** (id per D15) (guardrails: tested only on a throwaway SQLite database; merged one at a time with a single head per D15;
+  agents never run it on the owner's database). Table `deal_scenarios`:
 
 | Column | Type | Constraints |
 | --- | --- | --- |
 | `id` | String | primary key, uuid4 string (matches `deals.id`) |
-| `deal_id` | String | not null, foreign key `deals.id`, `ON DELETE CASCADE` [Assumption: SQLite foreign keys must be enabled; the plan checks] |
+| `deal_id` | String | not null, foreign key `deals.id`, no `ON DELETE` action (D16: not enforced; the repository deletes explicitly if ever needed) |
 | `user_id` | String | not null, foreign key `users.id` (owner check parity with `deals`) |
 | `name` | String(60) | not null |
 | `overrides` | JSON | not null, default `{}` |
@@ -183,7 +243,7 @@ unless stated. Rounding to cents happens once at the end of each output.
 
   - Unique index `ux_deal_scenarios_deal_name` on (`deal_id`, `lower(name)`) [Assumption: SQLite supports the expression index; else store a `name_key` column].
   - Index `ix_deal_scenarios_deal_id` on `deal_id`; index `ix_deal_scenarios_user_id` on `user_id`.
-  - `revision = '0003'`, `down_revision = '0002'`. Downgrade drops the three indexes then the table. Use `batch_alter_table` patterns of 0002 where altering; this is a create only.
+  - `revision` is the next free id after the head on `main` at merge time and `down_revision` is that head (D15); do not hardcode. Downgrade drops the three indexes then the table. Use `batch_alter_table` patterns of 0002 where altering; this is a create only.
   - The SQLModel class lives in `backend/app/models/db/` beside `deal.py`; the repository follows `deal_repo.py` patterns.
 - State: a scenario has no lifecycle beyond create, edit, delete. Results are computed on read, never stored.
 
@@ -207,7 +267,7 @@ unless stated. Rounding to cents happens once at the end of each output.
   rent; `None` versus 0 per extra; HELOC without rate; combined LTV over 100; horizon 1, 10, 30, 31, 0; delta with `None`;
   scenario with no overrides equals base; rounding at the end only.
 - Backend API: CRUD, limits, duplicate name, other-owner 404, non-LTR 409, compare 200 and 409, unchanged-database check,
-  cascade or soft-delete behavior, migration upgrade and downgrade on a throwaway SQLite file, single `alembic heads`.
+  soft-delete keeps scenario rows and routes return 404 (D16), a repository test that explicit scenario deletion for a deal works and leaves other deals' scenarios, 422 codes per case, compare 6 to 10 scenarios (explicit more than 5 is 422; empty is truncated with `truncated: true`), migration upgrade and downgrade on a throwaway SQLite file (downgrade drops indexes then table and leaves `deals` intact), and a test that `alembic heads` returns one head after rebase.
 - Frontend: tab registration and strategy filter, table text and markers, Unknown versus 0, no decision action, extras blank
   versus 0 round trip, 320px wrapper.
 - Commands: `cd backend && pytest tests/`, `pytest tests/`, from `frontend/` `type-check`, `lint`, `test:unit`, `build`. No e2e in the agent run.
@@ -230,6 +290,6 @@ unless stated. Rounding to cents happens once at the end of each output.
 
 - Plan: `docs/plans/<date>-phase-28-scenarios-and-financing-extras.md` (written after approval; traces REQ-2901 to REQ-2906 and NFR-2901, NFR-2902).
 - Index: the orchestrator adds the `docs/specs/README.md` row.
-- Shared files touched by implementation: `backend/app/services/evaluation_service.py` (`ENGINE_VERSION`), `domain.py`,
+- Shared files touched by implementation: `backend/app/services/evaluation_service.py` (`ENGINE_VERSION`, date-sequence per D12), `domain.py`,
   `verdict_service.py`, `proforma_service.py`, `dcf_service.py`, `sensitivity_service.py`, `frontend/src/evaluationTabs.ts`,
-  `backend/alembic/versions/0003_deal_scenarios.py`.
+  `backend/alembic/versions/<next-id>_deal_scenarios.py` (id per D15).
