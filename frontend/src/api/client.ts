@@ -361,3 +361,46 @@ const WH = '/webhooks/lead-intake'
 export const getWebhookState = () => request<WebhookState>('GET', WH)
 export const generateWebhookSecret = () => request<WebhookState & { secret: string }>('POST', `${WH}/secret`)
 export const deleteWebhookSecret = () => request<WebhookState>('DELETE', `${WH}/secret`)
+
+// Phase 24 estimated vs actual; mirrors routers/v1/actuals.py. Money is dollars with two decimals; the backend computes every figure.
+export const ACTUAL_LINES = [
+  'rent', 'other_income', 'property_taxes', 'insurance', 'hoa',
+  'property_management', 'maintenance', 'utilities', 'other_expenses', 'debt_service',
+] as const
+export type ActualLine = (typeof ACTUAL_LINES)[number]
+export interface ActualsRow {
+  actual: number | null
+  baseline: number | null
+  variance: number | null
+  variance_pct: number | null
+  favorable: boolean | null
+  complete?: boolean // totals only
+}
+export interface ActualsComparison {
+  lines: Record<ActualLine, ActualsRow>
+  totals: Record<'total_income' | 'total_expenses' | 'noi' | 'cash_flow', ActualsRow>
+}
+export interface ActualsMonth {
+  period: string
+  lines: Record<ActualLine, number | null>
+  comparison: ActualsComparison
+  updated_at: string | null
+}
+export interface ActualsPayload {
+  revision: number
+  baseline: { snapshot_id: string; assessment_revision: number; created_at: string | null; newer_available: boolean } | null
+  months: ActualsMonth[]
+  ytd: (ActualsComparison & { year: number; months_recorded: number })[]
+  can_record: boolean
+  strategy_supported: boolean
+  archived: boolean
+}
+const actualsPath = (id: string) => `/evaluations/${encodeURIComponent(id)}/actuals`
+export const getActuals = (id: string) => request<ActualsPayload>('GET', actualsPath(id))
+// Lines go as typed text (blank is null) so the backend parses the exact decimal.
+export const putActualMonth = (id: string, period: string, expectedRevision: number, lines: Partial<Record<ActualLine, string | null>>) =>
+  request<{ revision: number; month: ActualsMonth }>('PUT', `${actualsPath(id)}/${encodeURIComponent(period)}`, { expected_revision: expectedRevision, ...lines })
+export const deleteActualMonth = (id: string, period: string, expectedRevision: number) =>
+  request<ActualsPayload>('DELETE', `${actualsPath(id)}/${encodeURIComponent(period)}?expected_revision=${expectedRevision}`)
+export const rebaselineActuals = (id: string, expectedRevision: number) =>
+  request<ActualsPayload>('POST', `${actualsPath(id)}/rebaseline`, { expected_revision: expectedRevision })

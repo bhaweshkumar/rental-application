@@ -30,7 +30,7 @@ async function mountAt(path: string) {
     history: createMemoryHistory(),
     routes: [
       { path: '/app/deals/:id/:step', name: 'deal-step', component: View },
-      ...['deal-history:history', 'deal-activity:activity'].map((r) => ({ path: `/app/deals/:id/${r.split(':')[1]}`, name: r.split(':')[0], component: { template: '<div />' } })),
+      ...['deal-history:history', 'deal-activity:activity', 'deal-actuals:actuals'].map((r) => ({ path: `/app/deals/:id/${r.split(':')[1]}`, name: r.split(':')[0], component: { template: '<div />' } })),
       { path: '/app/deals/:id/history/:kind/:recordId', name: 'deal-snapshot', component: { template: '<div />' } },
     ],
   })

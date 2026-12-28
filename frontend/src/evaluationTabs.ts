@@ -15,6 +15,7 @@ export const EVALUATION_TABS = reactive<EvaluationTab[]>([
   { key: 'steps', label: 'Steps', routeName: 'deal-step', params: { step: 'property' } },
   { key: 'history', label: 'History', routeName: 'deal-history' },
   { key: 'activity', label: 'Activity', routeName: 'deal-activity' },
+  { key: 'actuals', label: 'Actuals', routeName: 'deal-actuals' },
 ])
 
 export const registerEvaluationTab = (tab: EvaluationTab) => {

@@ -144,6 +144,7 @@ describe('Evaluation open clears the lead', () => {
       { path: '/app/deals/:id/:step', name: 'deal-step', component: StepView },
       { path: '/app/deals/:id/history', name: 'deal-history', component: Stub },
       { path: '/app/deals/:id/activity', name: 'deal-activity', component: Stub },
+      { path: '/app/deals/:id/actuals', name: 'deal-actuals', component: Stub },
       { path: '/app/deals/:id/history/:kind/:recordId', name: 'deal-snapshot', component: Stub },
     ] })
     await router.push('/app/deals/e1/property')
