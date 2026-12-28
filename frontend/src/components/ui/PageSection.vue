@@ -12,11 +12,13 @@ defineProps<{ title: string; id?: string }>()
 <style scoped>
 .page-section {
   margin: 0 0 var(--space-5);
+  padding: var(--card-padding);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-card);
 }
 .page-section-title {
-  margin: 0 0 var(--space-3);
-  padding-bottom: var(--space-2);
-  border-bottom: var(--border);
+  margin: 0 0 var(--space-4);
   font-size: var(--text-lg);
 }
 </style>
