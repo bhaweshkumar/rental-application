@@ -25,11 +25,8 @@ api_v1_router.include_router(evaluations_router)
 api_v1_router.include_router(actuals_router)
 api_v1_router.include_router(imports_router)
 api_v1_router.include_router(providers_router)
-<<<<<<< HEAD
 api_v1_router.include_router(tasks_router)
-=======
 api_v1_router.include_router(market_router)
->>>>>>> agents/phase-27-market-data-adapters
 api_v1_router.include_router(webhooks_router)
 
 # Phase 3 will add: from app.routers.v1.deals import deals_router, etc.
