@@ -15,6 +15,7 @@ from app.models.db.analysis_snapshot import AnalysisSnapshot
 from app.models.schemas.decisions import DecisionRequest, SaveAnalysisRequest
 from app.models.schemas.evaluations import CompareResponse, EvaluationCreate, EvaluationStatusUpdate, EvaluationUpdate
 from app.models.schemas.envelope import ResponseEnvelope
+from app.models.schemas.sensitivity import SensitivityRequest
 from app.repositories.deal_repo import (
     LeadArchivedError,
     IdempotencyConflictError,
@@ -36,6 +37,7 @@ from app.services.calc.comparison_service import (
     METRIC_DIRECTIONS,
     rank_metric_values,
 )
+from app.services.calc import sensitivity_service
 from app.services.calc.analysis_history import build_snapshot_payload
 from app.services.calc.verdict_service import get_warnings
 
@@ -776,3 +778,31 @@ def list_activity(
         "items": items,
         "next_offset": offset + limit if len(events) > limit else None,
     })
+
+
+@router.post("/{evaluation_id}/sensitivity")
+def sensitivity(
+    evaluation_id: str,
+    body: SensitivityRequest,
+    db: Session = Depends(get_db),
+    current_user: User | LocalPrincipal = Depends(get_current_user),
+) -> dict:
+    """Read-only one-way or two-way sensitivity grid (Phase 16). Writes nothing; archived is readable (D10)."""
+    owner_id = _deal_owner_id(db, current_user, create=False)
+    deal, _ = _load(db, evaluation_id, owner_id)
+    try:
+        data = sensitivity_service.run(
+            deal_from_record(deal.deal_data), deal.strategy, [a.model_dump() for a in body.axes], body.metric,
+        )
+    except sensitivity_service.NotSupported:
+        raise HTTPException(status_code=409, detail={
+            "code": "sensitivity_not_supported",
+            "message": "Sensitivity analysis is available for long-term rental evaluations only.",
+        })
+    except sensitivity_service.IncompleteBase as exc:
+        raise HTTPException(status_code=409, detail={
+            "code": "evaluation_incomplete",
+            "message": "Complete the evaluation inputs before running a sensitivity grid.",
+            "missing_fields": exc.missing_fields,
+        })
+    return _envelope(data)
