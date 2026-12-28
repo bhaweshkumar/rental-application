@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
 
 import EvaluationTabs from '@/components/EvaluationTabs.vue'
 import {
@@ -247,12 +248,12 @@ onMounted(load)
         <form novalidate data-testid="actuals-form" @submit.prevent="save()">
           <p>
             <label for="actuals-period">Month</label>
-            <input id="actuals-period" v-model="period" type="month" :max="maxMonth" required :disabled="formDisabled" :aria-describedby="fieldErrors.period ? 'err-period' : undefined" />
+            <InputText id="actuals-period" v-model="period" type="month" :max="maxMonth" required :disabled="formDisabled" :aria-describedby="fieldErrors.period ? 'err-period' : undefined" />
             <span v-if="fieldErrors.period" id="err-period" class="field-error">Month: {{ fieldErrors.period }}</span>
           </p>
           <p v-for="l in ACTUAL_LINES" :key="l">
             <label :for="`actuals-${l}`">{{ LABELS[l] }}</label>
-            <input :id="`actuals-${l}`" v-model="form[l]" type="text" inputmode="decimal" autocomplete="off" :disabled="formDisabled" :aria-describedby="fieldErrors[l] ? `err-${l}` : undefined" :aria-invalid="fieldErrors[l] ? 'true' : undefined" />
+            <InputText :id="`actuals-${l}`" v-model="form[l]" type="text" inputmode="decimal" autocomplete="off" :disabled="formDisabled" :aria-describedby="fieldErrors[l] ? `err-${l}` : undefined" :aria-invalid="fieldErrors[l] ? 'true' : undefined" />
             <span v-if="fieldErrors[l]" :id="`err-${l}`" class="field-error">{{ LABELS[l] }}: {{ fieldErrors[l] }}</span>
           </p>
           <Button type="submit" label="Save month" :disabled="formDisabled || !period" />

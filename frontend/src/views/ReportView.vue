@@ -61,6 +61,7 @@ const summary = computed(() => [
 const kpis = computed(() => kpiRows(strategy.value, results.value))
 // Criteria that hold dollars; the other targets keep their plain value (Phase 22 D2).
 const MONEY_TARGETS = new Set(['monthly_cash_flow_target', 'min_net_profit'])
+const TARGET_LABELS: Record<string, string> = { dscr_target: 'DSCR target' }
 const humanize = (k: string) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 const assumptions = computed(() => {
   const a = (payload.value?.assumptions ?? {}) as Record<string, unknown>
@@ -68,7 +69,7 @@ const assumptions = computed(() => {
   const criteria = Object.entries((a.criteria ?? {}) as Record<string, unknown>)
   return [
     ...flat.map(([k, v]) => ({ label: humanize(k), value: typeof v === 'boolean' ? (v ? 'Yes' : 'No') : v === null ? NOT_PROVIDED : String(v) })),
-    ...criteria.map(([k, v]) => ({ label: `Target: ${humanize(k)}`, value: MONEY_TARGETS.has(k) ? formatKpi(v, 'money') : v === null || v === undefined ? NOT_PROVIDED : String(v) })),
+    ...criteria.map(([k, v]) => ({ label: `Target: ${TARGET_LABELS[k] ?? humanize(k)}`, value: MONEY_TARGETS.has(k) ? formatKpi(v, 'money') : k === 'dscr_target' ? formatKpi(v, 'ratio') : v === null || v === undefined ? NOT_PROVIDED : String(v) })),
   ]
 })
 const missing = computed(() => ((payload.value?.missing_fields ?? []) as string[]))

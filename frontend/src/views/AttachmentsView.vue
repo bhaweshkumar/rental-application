@@ -147,7 +147,7 @@ async function doDelete() {
   <template v-else>
     <p v-if="archived" role="status" data-testid="archived-banner" class="banner"><strong>This deal is archived.</strong> Files are read-only.</p>
     <p class="muted" data-testid="metadata-notice">
-      Files stay on this computer, in your local attachments folder (setting ATTACHMENTS_DIR), and are never uploaded.
+      Files stay on this computer, in your local attachments folder, and are never uploaded.
       Location and camera details are removed from JPEG and PNG photos. PDF metadata is not removed.
     </p>
     <p v-if="error" role="alert" data-testid="attachments-error">{{ error }}</p>

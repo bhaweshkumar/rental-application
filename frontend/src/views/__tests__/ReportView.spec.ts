@@ -102,7 +102,7 @@ describe('ReportView content (REQ-1503)', () => {
     }
     const a = w.get('[data-testid="report-assumptions"]').text()
     expect(a).toContain('Target: Monthly cash flow target$300.00')
-    expect(a).toContain('Target: Dscr target1.2')
+    expect(a).toContain('Target: DSCR target1.20x')
   })
 
   it.each([
