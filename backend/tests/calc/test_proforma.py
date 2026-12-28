@@ -93,7 +93,7 @@ def test_invalid_operating_input_names_field(field, value):
 
 
 @pytest.mark.parametrize(("field", "value"), [
-    ("holding_period_years", 0), ("holding_period_years", 11),
+    ("holding_period_years", 0), ("holding_period_years", 31),
     ("holding_period_years", 1.5), ("holding_period_years", None),
     ("holding_period_years", True),
     ("rent_growth_pct", -101), ("expense_growth_pct", -101),

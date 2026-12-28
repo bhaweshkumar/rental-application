@@ -60,7 +60,7 @@ def test_single_head_and_up_down_up(tmp_path, monkeypatch):
     with engine.connect() as c:
         assert tuple(c.execute(text("SELECT address, revision FROM deals WHERE id='d1'")).one()) == ("1 Main St", 3)
 
-    command.downgrade(config, "-1")
+    command.downgrade(config, prev)
     assert not NEW & set(inspect(engine).get_table_names())
     command.upgrade(config, "head")
     assert NEW <= set(inspect(engine).get_table_names())

@@ -23,7 +23,7 @@ const readinessMock = vi.mocked(getDecisionReadiness)
 
 // Server results for the spec worked example (captured from backend/tests/test_evaluation_flip_api.py).
 const WORKED = {
-  engine_version: '2026.12.11', complete: true, missing_fields: [],
+  engine_version: '2026.12.12', complete: true, missing_fields: [],
   missing_fields_by_step: { property: [], financing: [], value_add: [], flip: [] },
   criteria: { mao_pct: { value: 70, is_default: true }, min_net_profit: { value: 25000, is_default: true }, min_roi_pct: { value: 15, is_default: false } },
   criteria_results: [

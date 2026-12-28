@@ -32,7 +32,7 @@ def test_create_wholesale_ok_str_still_rejected(client, h, monkeypatch):
 
 def test_new_wholesale_lists_only_wholesale_fields(client, h):
     res = _create(client, h, strategy="wholesale").json()["data"]["results"]
-    assert res["engine_version"] == "2026.12.11" and res["complete"] is False
+    assert res["engine_version"] == "2026.12.12" and res["complete"] is False
     assert res["missing_fields"] == ["purchase_price", "arv", "repair_estimate", "assignment_fee", "marketing_cost", "closing_costs"]
     assert res["end_buyer_max_price"] is None and res["net_wholesale_profit"] is None
 
@@ -72,7 +72,7 @@ def test_arv_round_trips_with_flip(client, h):
 def test_wholesale_snapshot_payload_carries_block(client, h):
     d = _wholesale(client, h)
     s = _save(client, h, d["id"], d["revision"]).json()["data"]["payload"]
-    assert s["strategy"] == "wholesale" and s["schema_version"] == 2 and s["engine_version"] == "2026.12.11"
+    assert s["strategy"] == "wholesale" and s["schema_version"] == 2 and s["engine_version"] == "2026.12.12"
     assert s["results"]["wholesale"]["net_wholesale_profit"] == 10500 and s["results"]["evaluation"]["status"] == "meets_criteria"
     assert s["missing_fields"] == [] and s["inputs"]["evaluation"]["wholesale"]["assignment_fee"] == 12000
     assert s["assumptions"]["criteria"] == {"investor_target_pct": 70, "min_net_profit": 10000}

@@ -15,6 +15,7 @@ from app.routers.v1.imports import router as imports_router
 from app.routers.v1.market import router as market_router
 from app.routers.v1.providers import router as providers_router
 from app.routers.v1.tasks import router as tasks_router
+from app.routers.v1.scenarios import router as scenarios_router
 from app.routers.v1.webhooks import router as webhooks_router
 
 api_v1_router = APIRouter()
@@ -25,6 +26,7 @@ api_v1_router.include_router(deal_settings_router)
 api_v1_router.include_router(attachments_router)
 api_v1_router.include_router(evaluations_router)
 api_v1_router.include_router(actuals_router)
+api_v1_router.include_router(scenarios_router)
 api_v1_router.include_router(imports_router)
 api_v1_router.include_router(providers_router)
 api_v1_router.include_router(tasks_router)

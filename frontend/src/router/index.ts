@@ -33,6 +33,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/app/deals/:id/sensitivity', name: 'deal-sensitivity', component: () => import('@/views/SensitivityView.vue'), meta: { section: 'deals', title: 'Sensitivity' } },
   { path: '/app/deals/:id/attachments', name: 'deal-attachments', component: () => import('@/views/AttachmentsView.vue'), meta: { section: 'deals', title: 'Attachments' } },
   { path: '/app/deals/:id/inspection', name: 'deal-inspection', component: () => import('@/views/InspectionView.vue'), meta: { section: 'deals', title: 'Inspection' } },
+  { path: '/app/deals/:id/scenarios', name: 'deal-scenarios', component: () => import('@/views/ScenariosView.vue'), meta: { section: 'deals', title: 'Scenarios' } },
   { path: '/app/deals/:id/:step', name: 'deal-step', component: () => import('@/views/EvaluationStepView.vue'), meta: { section: 'deals', title: 'Evaluation' } },
   {
     path: '/app/settings/integrations',

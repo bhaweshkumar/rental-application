@@ -20,8 +20,8 @@ def generate_proforma(
     if not isinstance(assumptions, ProformaAssumptions):
         raise ValueError("assumptions must be provided")
     years = assumptions.holding_period_years
-    if isinstance(years, bool) or not isinstance(years, int) or not 1 <= years <= 10:
-        raise ValueError("holding_period_years must be an integer from 1 to 10")
+    if isinstance(years, bool) or not isinstance(years, int) or not 1 <= years <= 30:
+        raise ValueError("holding_period_years must be an integer from 1 to 30")
 
     def validate_nonnegative(field: str, value: object, maximum: Optional[float] = None) -> None:
         if (

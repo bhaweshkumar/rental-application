@@ -12,6 +12,7 @@ import { RentalPreset } from './theme'
 registerEvaluationTab({ key: 'sensitivity', label: 'Sensitivity', routeName: 'deal-sensitivity', strategies: ['ltr'] })
 registerEvaluationTab({ key: 'attachments', label: 'Attachments', routeName: 'deal-attachments' })
 registerEvaluationTab({ key: 'inspection', label: 'Inspection', routeName: 'deal-inspection' })
+registerEvaluationTab({ key: 'scenarios', label: 'Scenarios', routeName: 'deal-scenarios', strategies: ['ltr'] })
 
 const app = createApp(App)
 

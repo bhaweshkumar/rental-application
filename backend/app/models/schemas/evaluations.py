@@ -85,6 +85,12 @@ class FinancingInputs(_Strict):
     interest_rate_pct: Optional[Pct] = None
     term_years: Optional[int] = Field(default=None, ge=1, le=100)
     closing_costs_pct: Optional[IntPct] = None
+    # Phase 28 extras: only sent values are stored; an explicit null clears (not set), 0 is a real value.
+    pmi_rate_pct: Optional[Annotated[float, Field(ge=0, le=5, allow_inf_nan=False)]] = None
+    points_pct: Optional[Annotated[float, Field(ge=0, le=5, allow_inf_nan=False)]] = None
+    heloc_amount: Optional[Money] = None
+    heloc_rate_pct: Optional[Annotated[float, Field(ge=0, le=25, allow_inf_nan=False)]] = None
+    capex_reserve_pct: Optional[Annotated[float, Field(ge=0, le=30, allow_inf_nan=False)]] = None
 
 
 class IncomeInputs(_Strict):
@@ -223,7 +229,7 @@ class MultifamilyCriteriaInputs(_Strict):
 class ProjectionInputs(_Strict):
     """Proforma/DCF assumptions. Only sent values are stored; explicit null reverts to the default."""
 
-    holding_period_years: Optional[Annotated[int, Field(ge=1, le=10)]] = None
+    holding_period_years: Optional[Annotated[int, Field(ge=1, le=30)]] = None
     rent_growth_pct: Optional[Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]] = None
     expense_growth_pct: Optional[Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]] = None
     discount_rate_pct: Optional[Pct] = None

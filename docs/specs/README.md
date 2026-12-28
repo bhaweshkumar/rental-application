@@ -50,6 +50,7 @@
 - [Phase 24 Estimated vs actual](phase-24-estimated-vs-actual-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 26 Tasks and inbox](phase-26-tasks-and-inbox-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 27 Market data adapters](phase-27-market-data-adapters-spec.md): implemented, pending acceptance (e2e partly run)
+- [Phase 28 Scenarios and financing extras](phase-28-scenarios-and-financing-extras-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 29 Attachments and inspection](phase-29-attachments-and-inspection-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 8 Flip strategy](phase-8-flip-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
   (REQ-901 to REQ-912); spec 2 of 4 for Flip, Wholesale and STR; built on the Phase 6

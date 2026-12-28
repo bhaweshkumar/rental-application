@@ -208,3 +208,29 @@ describe('market phase select', () => {
     expect((inc.get('#f-income-vacancy_pct').element as HTMLInputElement).value).toBe('6')
   })
 })
+
+describe('FinancingStep extras (Phase 28, REQ-2906)', () => {
+  const FINANCED = { financing: { purchase_mode: 'financed' } }
+  it('shows blank extras by default and hides loan extras for cash', async () => {
+    const { w } = await mountStep(FinancingStep, FINANCED)
+    expect((w.get('#f-financing-pmi_rate_pct').element as HTMLInputElement).value).toBe('')
+    expect(w.find('#f-financing-capex_reserve_pct').exists()).toBe(true)
+    const cash = await mountStep(FinancingStep, { financing: { purchase_mode: 'cash' } })
+    expect(cash.w.find('#f-financing-pmi_rate_pct').exists()).toBe(false)
+    expect(cash.w.find('#f-financing-capex_reserve_pct').exists()).toBe(true)
+  })
+
+  it('saves a typed 0 as 0 and a cleared field as null', async () => {
+    const { w } = await mountStep(FinancingStep, FINANCED)
+    await type(w, 'f-financing-pmi_rate_pct', '0')
+    expect(sent().at(-1)).toEqual({ financing: { pmi_rate_pct: 0 } })
+    await type(w, 'f-financing-pmi_rate_pct', '')
+    expect(sent().at(-1)).toEqual({ financing: { pmi_rate_pct: null } })
+  })
+
+  it('rejects an out-of-range PMI rate before sending', async () => {
+    const { w } = await mountStep(FinancingStep, FINANCED)
+    await type(w, 'f-financing-pmi_rate_pct', '9')
+    expect(sent()).toEqual([])
+  })
+})

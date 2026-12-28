@@ -5,6 +5,7 @@ from .deal import Deal, DealStatus
 from .deal_verdict import DealVerdict
 from .analysis_snapshot import AnalysisSnapshot
 from .activity_event import ActivityEvent, ActivityEventType
+from .deal_scenario import DealScenario
 from .report import Report
 from .deal_task import DealTask
 from .refresh_token import RefreshToken
@@ -25,6 +26,7 @@ __all__ = [
     "AnalysisSnapshot",
     "ActivityEvent",
     "ActivityEventType",
+    "DealScenario",
     "Report",
     "DealTask",
     "RefreshToken",

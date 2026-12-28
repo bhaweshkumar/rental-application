@@ -25,9 +25,9 @@ def _validate_holding_period(holding_period_years: object) -> None:
     if (
         isinstance(holding_period_years, bool)
         or not isinstance(holding_period_years, int)
-        or not 1 <= holding_period_years <= 10
+        or not 1 <= holding_period_years <= 30
     ):
-        raise ValueError("holding_period_years must be an integer from 1 to 10")
+        raise ValueError("holding_period_years must be an integer from 1 to 30")
 
 
 def estimate_outstanding_principal(

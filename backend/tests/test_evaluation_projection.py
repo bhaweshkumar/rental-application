@@ -61,7 +61,7 @@ def test_unknown_rent_is_unavailable_not_zero(client, h):
 
 
 @pytest.mark.parametrize("bad", [
-    {"holding_period_years": 0}, {"holding_period_years": 11}, {"holding_period_years": 2.5},
+    {"holding_period_years": 0}, {"holding_period_years": 31}, {"holding_period_years": 2.5},
     {"rent_growth_pct": 101}, {"expense_growth_pct": -1}, {"rent_growth_pct": -2}, {"discount_rate_pct": -1},
     {"discount_rate_pct": 101}, {"exit_cap_rate_pct": 0}, {"exit_cap_rate_pct": 101}, {"bogus": 1},
 ])

@@ -19,7 +19,7 @@ def _config(path: Path | None = None) -> Config:
 
 def test_single_head_and_chain():
     script = ScriptDirectory.from_config(_config())
-    assert script.get_heads() == ["0006"]
+    assert script.get_heads() == ["0007"]
     assert script.get_revision("0003_deal_tasks").down_revision == "0004"
 
 
