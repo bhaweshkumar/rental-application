@@ -9,6 +9,7 @@ from typing import Optional
 
 from app.models.domain.domain import DealProfile
 from app.services.calc.flip_service import calculate_flip, flip_inputs_from_profile
+from app.constants.criteria_defaults import BUILT_IN_DSCR_TARGET, BUILT_IN_MONTHLY_CASH_FLOW_TARGET
 from app.services.calc.multifamily_service import calculate_multifamily, multifamily_inputs_from_profile
 from app.services.calc.str_service import calculate_str, str_inputs_from_profile
 from app.services.calc.wholesale_service import calculate_wholesale, wholesale_inputs_from_profile
@@ -243,18 +244,36 @@ _OUTPUT_METRICS = {
 }
 
 
-def compute_results(profile: DealProfile, strategy: str = "ltr") -> dict:
-    return strategies.get(strategy).compute_results(profile)
+def _with_sources(results: dict, strategy: str, sources: tuple[str, str]) -> dict:
+    """Additive `*_source` (REQ-2606): "deal", "default" (owner row) or "built_in". Added after calc, so snapshots never carry it."""
+    crit = results.get("criteria")
+    if strategy == "ltr" and crit is not None:
+        for name, src in zip(("monthly_cash_flow_target", "dscr_target"), sources):
+            crit[f"{name}_source"] = src if crit[f"{name}_is_default"] else "deal"
+    elif strategy in ("str", "multifamily") and crit is not None:
+        for name, src in zip(("monthly_cash_flow_target", "dscr_target"), sources):
+            crit[name]["source"] = src if crit[name]["is_default"] else "deal"
+    return results
 
 
-def compute_ltr_results(profile: DealProfile) -> dict:
+def compute_results(
+    profile: DealProfile,
+    strategy: str = "ltr",
+    *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET,
+    default_sources: tuple[str, str] = ("built_in", "built_in"),
+) -> dict:
+    results = strategies.get(strategy).compute_results(profile, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
+    return _with_sources(results, strategy, default_sources)
+
+
+def compute_ltr_results(profile: DealProfile, *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET) -> dict:
     p = copy.deepcopy(profile)
     refresh_deal_calculations(p)
     vo, cap = p.verdict_outputs, p.capital_markets_details
     has_price = (p.acquisition_details.purchase_price or 0) > 0
-    evaluation = evaluate_deal_assessment(p)
+    evaluation = evaluate_deal_assessment(p, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
     missing = evaluation.missing_fields
-    assessment = build_assessment(p)
+    assessment = build_assessment(p, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
     chosen = user_criteria(p)
     return {
         "engine_version": ENGINE_VERSION,
@@ -298,20 +317,20 @@ def compute_ltr_results(profile: DealProfile) -> dict:
     }
 
 
-def compute_flip_results(profile: DealProfile) -> dict:
+def compute_flip_results(profile: DealProfile, *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET) -> dict:  # targets unused: no shared defaults
     return calculate_flip(flip_inputs_from_profile(profile), ENGINE_VERSION)
 
 
-def compute_wholesale_results(profile: DealProfile) -> dict:
+def compute_wholesale_results(profile: DealProfile, *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET) -> dict:  # targets unused: no shared defaults
     return calculate_wholesale(wholesale_inputs_from_profile(profile), ENGINE_VERSION)
 
 
-def compute_str_results(profile: DealProfile) -> dict:
-    return calculate_str(str_inputs_from_profile(profile), ENGINE_VERSION)
+def compute_str_results(profile: DealProfile, *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET) -> dict:
+    return calculate_str(str_inputs_from_profile(profile), ENGINE_VERSION, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
 
 
-def compute_multifamily_results(profile: DealProfile) -> dict:
-    return calculate_multifamily(multifamily_inputs_from_profile(profile), ENGINE_VERSION)
+def compute_multifamily_results(profile: DealProfile, *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET) -> dict:
+    return calculate_multifamily(multifamily_inputs_from_profile(profile), ENGINE_VERSION, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
 
 
 def expense_view(profile: DealProfile) -> dict:

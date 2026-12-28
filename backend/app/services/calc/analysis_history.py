@@ -3,6 +3,7 @@ import copy
 from dataclasses import asdict
 from typing import Optional
 
+from app.constants.criteria_defaults import BUILT_IN_DSCR_TARGET, BUILT_IN_MONTHLY_CASH_FLOW_TARGET
 from app.models.domain import DealProfile, VersionedAssessment
 from app.models.domain.serialization import deal_from_record as _deal_from_record
 from app.services.calc.flip_service import calculate_flip, flip_inputs_from_profile
@@ -41,9 +42,12 @@ def build_snapshot_payload(
     evaluation_inputs: Optional[dict] = None,
     strategy: str = "ltr",
     comps: Optional[dict] = None,
+    *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET,
 ) -> dict:
     """Adds the optional `comps` evidence block (D14, additive key); see `_build_snapshot_core`."""
-    payload = _build_snapshot_core(deal, origin, revision, engine_version, evaluation_inputs, strategy)
+    payload = _build_snapshot_core(
+        deal, origin, revision, engine_version, evaluation_inputs, strategy, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target,
+    )
     if comps is not None:
         payload["comps"] = comps
     return payload
@@ -56,6 +60,7 @@ def _build_snapshot_core(
     engine_version: str,
     evaluation_inputs: Optional[dict] = None,
     strategy: str = "ltr",
+    *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET,
 ) -> dict:
     """Schema v2 payload (ADR-6): deterministic for one deal_data, engine version, and revision.
 
@@ -69,13 +74,13 @@ def _build_snapshot_core(
     if strategy == "wholesale":
         return _wholesale_snapshot_payload(deal, origin, revision, engine_version, evaluation_inputs)
     if strategy == "str":
-        return _str_snapshot_payload(deal, origin, revision, engine_version, evaluation_inputs)
+        return _str_snapshot_payload(deal, origin, revision, engine_version, evaluation_inputs, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
     if strategy == "multifamily":
-        return _multifamily_snapshot_payload(deal, origin, revision, engine_version, evaluation_inputs)
+        return _multifamily_snapshot_payload(deal, origin, revision, engine_version, evaluation_inputs, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
     working = copy.deepcopy(deal)
     refresh_deal_calculations(working)
-    assessment = build_assessment(working)
-    evaluation = evaluate_deal_assessment(working)
+    assessment = build_assessment(working, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
+    evaluation = evaluate_deal_assessment(working, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
     metrics = {name: asdict(getattr(evaluation, name)) for name in _METRIC_FIELDS}
     return {
         "schema_version": SNAPSHOT_SCHEMA_VERSION,
@@ -167,9 +172,9 @@ def _wholesale_snapshot_payload(deal: DealProfile, origin: str, revision: int, e
     }
 
 
-def _str_snapshot_payload(deal: DealProfile, origin: str, revision: int, engine_version: str, evaluation_inputs: Optional[dict]) -> dict:
+def _str_snapshot_payload(deal: DealProfile, origin: str, revision: int, engine_version: str, evaluation_inputs: Optional[dict], *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET) -> dict:
     """Schema v2 payload for a Short-term rental evaluation (REQ-1210): inputs, criteria, the STR block and its own missing list."""
-    block = calculate_str(str_inputs_from_profile(deal), engine_version)
+    block = calculate_str(str_inputs_from_profile(deal), engine_version, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
     return {
         "schema_version": SNAPSHOT_SCHEMA_VERSION,
         "engine_version": engine_version,
@@ -194,9 +199,9 @@ def _str_snapshot_payload(deal: DealProfile, origin: str, revision: int, engine_
     }
 
 
-def _multifamily_snapshot_payload(deal: DealProfile, origin: str, revision: int, engine_version: str, evaluation_inputs: Optional[dict]) -> dict:
+def _multifamily_snapshot_payload(deal: DealProfile, origin: str, revision: int, engine_version: str, evaluation_inputs: Optional[dict], *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET) -> dict:
     """Schema v2 payload for a Multifamily evaluation (REQ-1910): inputs, criteria, the Multifamily block and its own missing list."""
-    block = calculate_multifamily(multifamily_inputs_from_profile(deal), engine_version)
+    block = calculate_multifamily(multifamily_inputs_from_profile(deal), engine_version, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
     return {
         "schema_version": SNAPSHOT_SCHEMA_VERSION,
         "engine_version": engine_version,

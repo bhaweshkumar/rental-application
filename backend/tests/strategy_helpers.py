@@ -12,7 +12,7 @@ def register_fake(monkeypatch, name: str = "flip", *, required: str = "purchase_
     def missing(profile):
         return [] if getattr(profile.acquisition_details, required, None) else [required]
 
-    def compute(profile):
+    def compute(profile, **_kw):
         return {
             "engine_version": "fake", "complete": not missing(profile), "missing_fields": missing(profile),
             "missing_fields_by_step": {}, "criteria": {}, "criteria_results": {},

@@ -6,6 +6,8 @@ results are computed. All five strategies (`ltr`, `flip`, `wholesale`, `str`, `m
 from dataclasses import dataclass
 from typing import Callable, Optional
 
+from app.constants.criteria_defaults import BUILT_IN_DSCR_TARGET, BUILT_IN_MONTHLY_CASH_FLOW_TARGET
+
 from app.models.domain.domain import DealProfile
 
 
@@ -15,7 +17,7 @@ class Strategy:
     label: str
     enabled: bool
     missing_fields: Optional[Callable[[DealProfile], list[str]]] = None
-    compute_results: Optional[Callable[[DealProfile], dict]] = None
+    compute_results: Optional[Callable[..., dict]] = None  # (profile, *, default_monthly_cash_flow_target, default_dscr_target)
     missing_by_step: Optional[Callable[[list[str]], dict]] = None  # None = the LTR step grouping
 
 
@@ -28,10 +30,10 @@ def _ltr_missing_fields(profile: DealProfile) -> list[str]:
     return list(evaluate_deal_assessment(p).missing_fields)
 
 
-def _ltr_compute_results(profile: DealProfile) -> dict:
+def _ltr_compute_results(profile: DealProfile, *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET) -> dict:
     from app.services.evaluation_service import compute_ltr_results  # lazy: evaluation_service imports this module
 
-    return compute_ltr_results(profile)
+    return compute_ltr_results(profile, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
 
 
 def _flip_missing_fields(profile: DealProfile) -> list[str]:
@@ -46,7 +48,7 @@ def _flip_by_step(names: list[str]) -> dict:
     return missing_fields_by_step(names)
 
 
-def _flip_compute_results(profile: DealProfile) -> dict:
+def _flip_compute_results(profile: DealProfile, *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET) -> dict:
     from app.services.evaluation_service import compute_flip_results
 
     return compute_flip_results(profile)
@@ -64,7 +66,7 @@ def _wholesale_by_step(names: list[str]) -> dict:
     return missing_fields_by_step(names)
 
 
-def _wholesale_compute_results(profile: DealProfile) -> dict:
+def _wholesale_compute_results(profile: DealProfile, *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET) -> dict:
     from app.services.evaluation_service import compute_wholesale_results
 
     return compute_wholesale_results(profile)
@@ -82,10 +84,10 @@ def _str_by_step(names: list[str]) -> dict:
     return missing_fields_by_step(names)
 
 
-def _str_compute_results(profile: DealProfile) -> dict:
+def _str_compute_results(profile: DealProfile, *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET) -> dict:
     from app.services.evaluation_service import compute_str_results
 
-    return compute_str_results(profile)
+    return compute_str_results(profile, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
 
 
 def _mf_missing_fields(profile: DealProfile) -> list[str]:
@@ -100,10 +102,10 @@ def _mf_by_step(names: list[str]) -> dict:
     return missing_fields_by_step(names)
 
 
-def _mf_compute_results(profile: DealProfile) -> dict:
+def _mf_compute_results(profile: DealProfile, *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET) -> dict:
     from app.services.evaluation_service import compute_multifamily_results
 
-    return compute_multifamily_results(profile)
+    return compute_multifamily_results(profile, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
 
 
 STRATEGIES: dict[str, Strategy] = {

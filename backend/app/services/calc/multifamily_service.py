@@ -9,12 +9,11 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional
 
+from app.constants.criteria_defaults import BUILT_IN_DSCR_TARGET, BUILT_IN_MONTHLY_CASH_FLOW_TARGET
 from app.models.domain.domain import DealProfile
 from app.services.calc.profit_first_service import round_to_cents
 from app.services.calc.verdict_service import get_missing_fields_for_step, refresh_deal_calculations
 
-DEFAULT_MONTHLY_CASH_FLOW_TARGET = 300.0  # D8, labeled assumption
-DEFAULT_DSCR_TARGET = 1.20  # D8, labeled assumption
 HIGH_VACANCY_PCT = 30.0  # REQ-1906, informational threshold [Assumption]
 
 FIELD_STEPS = {
@@ -175,13 +174,17 @@ def _div(a: Optional[float], b: Optional[float], mult: float = 1.0) -> Optional[
     return None if a is None or b is None or b <= 0 else a / b * mult
 
 
-def calculate_multifamily(i: MultifamilyInputs, engine_version: str) -> dict:
+def calculate_multifamily(i: MultifamilyInputs, engine_version: str,
+    *,
+    default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET,
+    default_dscr_target: float = BUILT_IN_DSCR_TARGET,
+) -> dict:
     """The Multifamily results block. Formulas: spec "Financial Constraints"."""
     missing = missing_fields(i)
     price = _price(i)
     cash = i.purchase_mode == "cash"
-    target = DEFAULT_MONTHLY_CASH_FLOW_TARGET if i.monthly_cash_flow_target is None else i.monthly_cash_flow_target
-    dscr_target = DEFAULT_DSCR_TARGET if i.dscr_target is None else i.dscr_target
+    target = default_monthly_cash_flow_target if i.monthly_cash_flow_target is None else i.monthly_cash_flow_target
+    dscr_target = default_dscr_target if i.dscr_target is None else i.dscr_target
 
     rows = i.units
     counts = [_count(r) for r in rows]

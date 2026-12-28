@@ -1,4 +1,5 @@
 """Verdict evaluation service — deal scoring and calculation refresh."""
+from app.constants.criteria_defaults import BUILT_IN_DSCR_TARGET, BUILT_IN_MONTHLY_CASH_FLOW_TARGET
 from dataclasses import replace
 from math import isfinite
 from typing import Dict, List, Optional, Tuple
@@ -137,8 +138,8 @@ def classify_verdict(
     dscr: Optional[float],
     *,
     has_missing_inputs: bool = False,
-    monthly_cash_flow_target: float = 300.0,
-    dscr_target: float = 1.20,
+    monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET,
+    dscr_target: float = BUILT_IN_DSCR_TARGET,
 ) -> Tuple[str, List[str]]:
     """Classifies a deal according to the cash-flow-first passive rental rules."""
     reasons: List[str] = []
@@ -572,16 +573,20 @@ def missing_fields_by_step(names: List[str]) -> Dict[str, List[str]]:
     return grouped
 
 
-def build_assessment(deal: DealProfile) -> VersionedAssessment:
+def build_assessment(
+    deal: DealProfile,
+    *,
+    default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET,
+    default_dscr_target: float = BUILT_IN_DSCR_TARGET,
+) -> VersionedAssessment:
     """Maps a refreshed DealProfile to the assessment the single engine evaluates (ADR-2)."""
     capital = deal.capital_markets_details
     inputs = deal.verdict_inputs
     chosen = user_criteria(deal)
-    defaults = VersionedAssessment()
     mode, total = expense_entry(deal)
     return VersionedAssessment(
-        monthly_cash_flow_target=chosen.get("monthly_cash_flow_target", defaults.monthly_cash_flow_target),
-        dscr_target=chosen.get("dscr_target", defaults.dscr_target),
+        monthly_cash_flow_target=chosen.get("monthly_cash_flow_target", default_monthly_cash_flow_target),
+        dscr_target=chosen.get("dscr_target", default_dscr_target),
         purchase_mode=deal.other_details.get("wizard_purchase_mode"),
         purchase_price=deal.acquisition_details.purchase_price,
         monthly_rent=inputs.monthly_rent,
@@ -601,12 +606,21 @@ def build_assessment(deal: DealProfile) -> VersionedAssessment:
     )
 
 
-def evaluate_deal_assessment(deal: DealProfile) -> VersionedEvaluation:
+def evaluate_deal_assessment(
+    deal: DealProfile,
+    *,
+    default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET,
+    default_dscr_target: float = BUILT_IN_DSCR_TARGET,
+) -> VersionedEvaluation:
     """Single verdict engine (ADR-2): evaluate_assessment plus step-level missing fields.
 
     Expects a deal whose derived financing is already refreshed. Pure; no writes.
     """
-    assessment = build_assessment(deal)
+    assessment = build_assessment(
+        deal,
+        default_monthly_cash_flow_target=default_monthly_cash_flow_target,
+        default_dscr_target=default_dscr_target,
+    )
     evaluation = evaluate_assessment(assessment)
 
     names = [
