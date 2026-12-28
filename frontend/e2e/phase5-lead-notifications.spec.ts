@@ -21,17 +21,17 @@ test('badge counts new leads, opening one clears it, Mark all seen clears the re
   const before = Number(/(\d+) new/.exec((await nav.getAttribute('aria-label')) ?? '')?.[1])
   expect(before).toBeGreaterThanOrEqual(2)
 
-  const rowA = page.getByRole('listitem').filter({ hasText: a })
+  const rowA = page.getByRole('row').filter({ hasText: a })
   await expect(rowA.getByTestId('new-marker')).toBeVisible()
   await page.getByTestId('new-filter').click()
   await expect(page.getByTestId('new-filter')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('listitem').filter({ hasText: b })).toBeVisible()
+  await expect(page.getByRole('row').filter({ hasText: b })).toBeVisible()
   await page.getByTestId('new-filter').click()
 
   await rowA.getByRole('link', { name: /Resume/ }).click()
   await expect(page.getByTestId('lead-details')).toBeVisible()
   await page.goto('/app/deals')
-  await expect(page.getByRole('listitem').filter({ hasText: a }).getByTestId('new-marker')).toHaveCount(0)
+  await expect(page.getByRole('row').filter({ hasText: a }).getByTestId('new-marker')).toHaveCount(0)
 
   await page.getByTestId('mark-all-seen').click()
   await expect(page.getByTestId('new-marker')).toHaveCount(0)

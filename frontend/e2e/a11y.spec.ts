@@ -268,7 +268,7 @@ test.describe('axe at 320px and 1280px', () => {
   })
 
   for (const width of [320, 1280]) {
-    for (const [name, path] of [['home', '/app'], ['deals', '/app/deals'], ['compare', '/app/deals/compare'], ['settings', '/app/settings/integrations'], ['property step', 'STEP:property'], ['analysis', 'STEP:analysis']]) {
+    for (const [name, path] of [['home', '/app'], ['deals', '/app/deals'], ['compare', '/app/deals/compare'], ['settings', '/app/settings/integrations'], ['property step', 'STEP:property'], ['analysis', 'STEP:analysis'], ['history', 'STEP:history'], ['activity', 'STEP:activity']]) {
       test(`${name} at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 })
         await page.goto(path!.startsWith('STEP:') ? `/app/deals/${id}/${path!.slice(5)}` : path!)

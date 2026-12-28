@@ -19,7 +19,7 @@ test('generate a secret, post a lead, see the Lead tag and details, rotate, dele
   expect((await hook(secret, { address: street.toUpperCase() })).status()).toBe(200)
 
   await page.goto('/app/deals')
-  const row = page.getByRole('listitem').filter({ hasText: street })
+  const row = page.getByRole('row').filter({ hasText: street })
   await expect(row.getByTestId('lead-tag')).toBeVisible()
   await row.getByRole('link', { name: /Resume/ }).click()
   await expect(page.getByTestId('lead-details')).toContainText('Dummy Seller')
