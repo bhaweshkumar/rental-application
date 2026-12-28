@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by agent review under the owner's delegation of 2026-12-28 (the owner can overturn it); not yet implemented. It builds on `phase-5-provider-settings-spec.md` (key, consent, gating, error codes) and `phase-5-enrichment-arv-spec.md` (provenance labels, "apply" never silent). It adds one read-only endpoint and fills the `/app/market` placeholder. It adds no migration, no dependency and no second provider.
+Approved by agent review under the owner's delegation of 2026-12-28 (the owner can overturn it); implemented, pending acceptance (e2e partly run). It builds on `phase-5-provider-settings-spec.md` (key, consent, gating, error codes) and `phase-5-enrichment-arv-spec.md` (provenance labels, "apply" never silent). It adds one read-only endpoint and fills the `/app/market` placeholder. It adds no migration, no dependency and no second provider.
 
 ## Problem and Goals
 
