@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by agent review under the owner's delegation of 2026-12-28 (the owner can overturn it); not yet implemented.
+Approved by agent review under the owner's delegation of 2026-12-28 (the owner can overturn it); implemented, pending acceptance (e2e partly run).
 
 Background: It follows the owner's held-item scoping answers of 2026-12-27 in
 `docs/plans/2026-12-25-platform-roadmap.md` ("Held-item scoping answers"): Alembic migrations are allowed with guardrails

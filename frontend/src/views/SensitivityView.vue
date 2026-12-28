@@ -6,7 +6,7 @@ import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 
 import EvaluationTabs from '@/components/EvaluationTabs.vue'
-import { ApiError, runSensitivity, type SensitivityCell, type SensitivityInput, type SensitivityMetric, type SensitivityResult } from '@/api/client'
+import { ApiError, createScenario, runSensitivity, type SensitivityCell, type SensitivityInput, type SensitivityMetric, type SensitivityResult } from '@/api/client'
 import { formatCurrency, formatPercent, formatRatio } from '@/format'
 
 const route = useRoute()
@@ -72,9 +72,30 @@ const rows = computed(() => {
   if (!r) return []
   return r.axes[0]!.steps.map((s, i) => ({
     label: s.label,
+    index: i,
     ...Object.fromEntries(columns.value.map((c, j) => [c.key, cellAt(r, i, j)])),
   }))
 })
+
+// D4: a one-way row with a non-null value can be kept as a one-override scenario (two-way cells cannot).
+const saved = ref('')
+const canSave = (index: number) => {
+  const cells = result.value?.mode === 'one_way' ? result.value.cells.filter((c) => c.row_index === index) : []
+  return cells.some((c) => c.value !== null) && !cells.some((c) => c.is_base) && cells[0]?.flexed_value != null
+}
+async function saveScenario(index: number, label: string) {
+  const r = result.value!
+  const input = r.axes[0]!
+  const flexed = cellAt(r, index, 0)!.flexed_value!
+  saved.value = ''
+  error.value = ''
+  try {
+    await createScenario(id, { name: `${input.label} ${label}`, overrides: { [input.input]: flexed } })
+    saved.value = `Saved scenario "${input.label} ${label}".`
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : 'Could not save the scenario.'
+  }
+}
 
 const valueText = (c: SensitivityCell | undefined, m: SensitivityMetric) =>
   !c ? '' : c.value === null ? `Unknown (${REASONS[c.reason ?? 'incomplete'] ?? c.reason})` : (FORMAT[m](c.value) ?? 'Unknown')
@@ -110,6 +131,7 @@ const heat = (c: SensitivityCell | undefined) => (c && c.rank !== null ? `heat-$
   <p v-if="sameInput" role="alert">Choose two different inputs.</p>
   <p v-if="loading" role="status">Running…</p>
   <p v-if="error" role="alert" data-testid="sens-error">{{ error }}</p>
+  <p v-if="saved" role="status" data-testid="sens-saved">{{ saved }} <router-link :to="{ name: 'deal-scenarios', params: { id } }">Open Scenarios</router-link></p>
   <template v-if="result">
     <p data-testid="sens-note">
       Row steps flex {{ result.axes[0]!.label }}<template v-if="result.mode === 'two_way'">; column steps flex {{ result.axes[1]!.label }}</template>.
@@ -119,7 +141,12 @@ const heat = (c: SensitivityCell | undefined) => (c && c.rank !== null ? `heat-$
     <div class="grid-scroll">
       <!-- PrimeVue's table container is what scrolls, so it is the focusable, named region. -->
       <DataTable :value="rows" :pt="{ table: { 'aria-label': 'Sensitivity grid' }, tableContainer: { tabindex: 0, role: 'region', 'aria-label': 'Sensitivity grid scroll area' } }">
-        <Column field="label" :header="result.axes[0]!.label" />
+        <Column :header="result.axes[0]!.label">
+          <template #body="{ data }">
+            {{ data.label }}
+            <Button v-if="canSave(data.index)" type="button" size="small" severity="secondary" label="Save as scenario" :aria-label="`Save ${data.label} as scenario`" data-testid="save-scenario" @click="saveScenario(data.index, data.label)" />
+          </template>
+        </Column>
         <Column v-for="col in columns" :key="col.key" :header="col.header">
           <template #body="{ data }">
             <div :class="['cell', heat(data[col.key])]" data-testid="sens-cell">

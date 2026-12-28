@@ -91,9 +91,9 @@ describe('ProjectionSection', () => {
 
   it('field bounds follow the spec', () => {
     const f = (k: string) => PROJECTION_FIELDS.find((x) => x.key === k)!
-    expect(validateText(f('holding_period_years'), '11')).not.toBeNull()
+    expect(validateText(f('holding_period_years'), '31')).not.toBeNull()
     expect(validateText(f('holding_period_years'), '2.5')).not.toBeNull()
-    expect(validateText(f('holding_period_years'), '10')).toBeNull()
+    expect(validateText(f('holding_period_years'), '30')).toBeNull()
     expect(validateText(f('rent_growth_pct'), '-1')).not.toBeNull()
     expect(validateText(f('discount_rate_pct'), '101')).not.toBeNull()
     expect(validateText(f('exit_cap_rate_pct'), '0')).not.toBeNull()

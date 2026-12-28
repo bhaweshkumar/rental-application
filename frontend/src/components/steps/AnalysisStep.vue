@@ -57,6 +57,22 @@ const incomplete = computed(() => ((r.value.missing_fields as string[] | undefin
 const verdict = computed(() => r.value.verdict as { status?: string; reasons?: string[] } | undefined)
 const verdictText = computed(() => assessmentLabel(verdict.value?.status))
 const market = computed(() => r.value.market as { market_phase?: string | null; state?: string | null; risk_label?: string; risk_as_of?: string; risk_source?: string; vacancy_pct?: number | null; vacancy_is_override?: boolean } | undefined)
+const EXTRAS: { key: string; label: string; unit: string; fmt: (n: number | null | undefined) => string | null }[] = [
+  { key: 'pmi_monthly', label: 'Mortgage insurance (PMI)', unit: 'per month', fmt: formatCurrency },
+  { key: 'points_cost', label: 'Loan points', unit: 'one time', fmt: formatCurrency },
+  { key: 'heloc_monthly_interest', label: 'HELOC interest', unit: 'per month', fmt: formatCurrency },
+  { key: 'capex_reserve_monthly', label: 'CapEx reserve', unit: 'per month', fmt: formatCurrency },
+  { key: 'combined_ltv_pct', label: 'Combined LTV', unit: 'percent', fmt: formatPercent },
+  { key: 'annual_debt_service_incl_extras', label: 'Debt service with extras', unit: 'per year', fmt: formatCurrency },
+]
+// Shown only for extras the owner set; unknown ones say so, nothing is shown as 0 unless 0 was entered.
+const extraStates = computed(() => (r.value.extras_state ?? {}) as Record<string, string>)
+const extras = computed(() =>
+  EXTRAS.filter((e) => ['set', 'unknown'].includes(extraStates.value[e.key] ?? '')).map((e) => {
+    const raw = section('outputs')[e.key] as number | null | undefined
+    return { ...e, text: raw == null ? 'Unknown' : (e.fmt(raw) ?? 'Unknown') }
+  }),
+)
 const engine = computed(() => r.value.engine_version as string | undefined)
 
 const FIELD_LABEL = new Map(Object.values(FIELDS).flat().map((f) => [f.key, f.label]))
@@ -143,6 +159,13 @@ onMounted(() => {
           <MetricCard :id="m.key" :label="m.label" :unit="m.unit" :value="m.value" :explanation="m.explanation" :inputs="m.inputs" :missing="m.missing" :updating="updating" />
         </li>
       </KpiGrid>
+    </section>
+
+    <section v-if="extras.length" aria-labelledby="extras-h" data-testid="extras-block">
+      <h2 id="extras-h">Financing extras</h2>
+      <ul>
+        <li v-for="e in extras" :key="e.key" :data-testid="`extra-${e.key}`">{{ e.label }}: {{ e.text }} ({{ e.unit }})</li>
+      </ul>
     </section>
 
     <section v-if="market" aria-labelledby="market-h" data-testid="market-block">

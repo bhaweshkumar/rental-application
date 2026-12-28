@@ -44,6 +44,17 @@ const pct = (group: string, key: string, label: string, integer = false, min = 0
   group, key, label, kind: 'number', unit: 'pct', min, max: () => 100, integer,
 })
 
+// Phase 28 financing extras: blank means not set (sent as null), a typed 0 is a real value. Bounds mirror FinancingInputs.
+const extra = (key: string, label: string, max: number, unit: Unit = 'pct', period?: string): FieldDef =>
+  ({ group: 'financing', key, label, kind: 'number', unit, period, min: 0, max: () => max, clearable: true })
+export const FINANCING_EXTRAS: FieldDef[] = [
+  extra('pmi_rate_pct', 'Mortgage insurance (PMI) rate', 5, 'pct', 'per year; applies above 80% LTV'),
+  extra('points_pct', 'Loan points', 5, 'pct', 'of the loan, paid at closing'),
+  extra('heloc_amount', 'HELOC amount', MONEY_MAX, 'usd', 'drawn at purchase'),
+  extra('heloc_rate_pct', 'HELOC interest rate', 25),
+  extra('capex_reserve_pct', 'CapEx reserve', 30, 'pct', 'of effective gross income'),
+]
+
 export const FLIP_LOAN_MODES = ['LTV %', 'Loan amount $'] as const
 
 export const FIELDS: Record<Exclude<Step, 'analysis' | 'decision'>, FieldDef[]> = {

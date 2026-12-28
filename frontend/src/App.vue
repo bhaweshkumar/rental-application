@@ -11,7 +11,7 @@ import { useEvaluationStore } from '@/stores/evaluation'
 
 const DEAL_ROUTES = ['deal-step', 'deal-history', 'deal-snapshot', 'deal-activity']
 // Sensitivity and Comps need the deal name for the crumb but show no PageHeader.
-const LABEL_ROUTES = [...DEAL_ROUTES, 'deal-sensitivity', 'deal-comps']
+const LABEL_ROUTES = [...DEAL_ROUTES, 'deal-sensitivity', 'deal-scenarios', 'deal-comps']
 const route = useRoute()
 const evaluation = useEvaluationStore()
 const showHeader = computed(() => DEAL_ROUTES.includes(String(route.name)))

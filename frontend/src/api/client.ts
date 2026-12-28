@@ -166,6 +166,42 @@ export interface SensitivityResult {
 export const runSensitivity = (id: string, body: { axes: { input: SensitivityInput }[]; metric?: SensitivityMetric }) =>
   request<SensitivityResult>('POST', `/evaluations/${encodeURIComponent(id)}/sensitivity`, body)
 
+// Phase 28 scenarios (REQ-2903, REQ-2904). Values are backend output; the frontend only formats them.
+export type ScenarioOverrideName =
+  | 'purchase_price' | 'monthly_rent' | 'interest_rate_pct' | 'vacancy_pct' | 'ltv_pct'
+  | 'pmi_rate_pct' | 'points_pct' | 'heloc_amount' | 'heloc_rate_pct' | 'capex_reserve_pct'
+export type ScenarioOverrides = Partial<Record<ScenarioOverrideName, number>>
+export interface ScenarioRow { id: string; name: string; overrides: ScenarioOverrides; created_at: string; updated_at: string }
+export const SCENARIO_METRICS = [
+  'monthly_cash_flow', 'dscr', 'cap_rate', 'cash_on_cash_return', 'total_cash_required', 'pmi_monthly',
+  'points_cost', 'heloc_monthly_interest', 'annual_debt_service_incl_extras',
+] as const
+export type ScenarioMetric = (typeof SCENARIO_METRICS)[number]
+export interface ScenarioColumn {
+  id?: string
+  name?: string
+  overrides?: ScenarioOverrides
+  reason: 'invalid_input' | 'missing_input' | 'incomplete' | 'not_applicable' | null
+  metrics: Record<ScenarioMetric, number | null>
+  delta: Record<ScenarioMetric, number | null>
+  pass_state: { monthly_cash_flow: string; dscr: string }
+  extras_state: Record<string, 'set' | 'unknown' | 'not_applicable'>
+}
+export interface ScenarioCompare {
+  engine_version: string
+  base: ScenarioColumn
+  scenarios: ScenarioColumn[]
+  truncated: boolean
+  total_scenarios: number
+}
+const scen = (id: string) => `/evaluations/${encodeURIComponent(id)}/scenarios`
+export const listScenarios = (id: string) => request<{ items: ScenarioRow[] }>('GET', scen(id))
+export const createScenario = (id: string, body: { name: string; overrides: ScenarioOverrides }) => request<ScenarioRow>('POST', scen(id), body)
+export const patchScenario = (id: string, sid: string, body: { name?: string; overrides?: ScenarioOverrides }) =>
+  request<ScenarioRow>('PATCH', `${scen(id)}/${encodeURIComponent(sid)}`, body)
+export const deleteScenario = (id: string, sid: string) => request<{ deleted: boolean }>('DELETE', `${scen(id)}/${encodeURIComponent(sid)}`)
+export const compareScenarios = (id: string, scenario_ids?: string[]) => request<ScenarioCompare>('POST', `${scen(id)}/compare`, scenario_ids ? { scenario_ids } : {})
+
 // GET /deals/metrics/local returns an untyped dict keyed by UTC month ("YYYY-MM"); see
 // DealRepository.local_metrics. "investors" is a per-installation flag, not a person count.
 export interface LocalMonthMetrics {

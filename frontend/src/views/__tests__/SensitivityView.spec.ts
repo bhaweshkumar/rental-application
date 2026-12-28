@@ -4,16 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 
-import { ApiError, runSensitivity, type SensitivityResult } from '@/api/client'
+import { ApiError, createScenario, runSensitivity, type SensitivityResult } from '@/api/client'
 import SensitivityView from '../SensitivityView.vue'
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: 'e1' } }) }))
 vi.mock('@/api/client', async (orig) => ({
   ...(await orig<typeof import('@/api/client')>()),
   runSensitivity: vi.fn<typeof import('@/api/client').runSensitivity>(),
+  createScenario: vi.fn<typeof import('@/api/client').createScenario>(),
 }))
 const runMock = vi.mocked(runSensitivity)
-const mountView = () => mount(SensitivityView, { global: { stubs: { EvaluationTabs: { template: '<nav />' } }, plugins: [PrimeVue] } })
+const mountView = () => mount(SensitivityView, { global: { stubs: { EvaluationTabs: { template: '<nav />' }, 'router-link': { template: '<a><slot /></a>' } }, plugins: [PrimeVue] } })
 
 const cell = (row_index: number, col_index: number, extra: object = {}) => ({
   row_index, col_index, step_label: 's', flexed_value: 1, value: 100, reason: null, pass_state: 'pass', rank: 3, is_base: false, ...extra,
@@ -113,5 +114,30 @@ describe('SensitivityView', () => {
     const w = mountView()
     await w.get('[data-testid="sens-second"]').setValue('purchase_price')
     expect(w.get('button').attributes('disabled')).toBeDefined()
+  })
+
+  it('saves a one-way row as a one-override scenario (Phase 28 D4) and never offers it for two-way', async () => {
+    const two = twoWay('monthly_cash_flow', 'pass')
+    runMock.mockResolvedValue(two)
+    let w = mountView()
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.find('[data-testid="save-scenario"]').exists()).toBe(false)
+
+    const oneWay = {
+      ...two, mode: 'one_way', metric: null, axes: [two.axes[0]!],
+      cells: [0, 1].flatMap((row) => [0, 1, 2].map((col) => cell(row, col, { flexed_value: 210000, is_base: row === 0 }))),
+    } as SensitivityResult
+    runMock.mockResolvedValue(oneWay)
+    vi.mocked(createScenario).mockResolvedValue({ id: 's', name: 'n', overrides: {}, created_at: '', updated_at: '' })
+    w = mountView()
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    const buttons = w.findAll('[data-testid="save-scenario"]')
+    expect(buttons).toHaveLength(1) // the base row cannot be saved
+    await buttons[0]!.trigger('click')
+    await flushPromises()
+    expect(createScenario).toHaveBeenCalledWith('e1', { name: 'Purchase price +5%', overrides: { purchase_price: 210000 } })
+    expect(w.get('[data-testid="sens-saved"]').text()).toContain('Open Scenarios')
   })
 })
