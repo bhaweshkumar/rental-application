@@ -119,6 +119,11 @@ async function submit() {
   border: var(--border);
   border-radius: var(--radius-card);
 }
+@media (max-width: 768px) {
+  .form-card {
+    padding: var(--space-4);
+  }
+}
 .field {
   display: grid;
   gap: var(--space-1);

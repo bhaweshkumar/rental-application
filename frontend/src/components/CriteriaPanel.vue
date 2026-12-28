@@ -87,6 +87,7 @@ const statusOf = (d: Def) => STATUS[resultFor(d)?.status ?? ''] ?? { icon: '', t
             autocomplete="off"
             :placeholder="isDefault(d) && hasValue(d) ? String(shown(d)) : undefined"
             :aria-describedby="`crit-${d.key}-help`"
+            :invalid="!!errors[d.key]"
             :aria-invalid="errors[d.key] ? 'true' : undefined"
             @update:model-value="(v) => onInput(d, String(v ?? ''))"
             @blur="onBlur"

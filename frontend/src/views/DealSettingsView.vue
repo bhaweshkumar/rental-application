@@ -101,6 +101,7 @@ const resetField = (k: Key) => {
           autocomplete="off"
           :placeholder="f.builtIn(state)"
           :aria-describedby="`ds-${f.key}-help${errors[f.key] ? ` ds-${f.key}-err` : ''}`"
+          :invalid="!!errors[f.key]"
           :aria-invalid="errors[f.key] ? 'true' : undefined"
         />
         <small :id="`ds-${f.key}-help`">Built-in: {{ f.builtIn(state) }}. Empty uses the built-in; 0 is a real target.</small>

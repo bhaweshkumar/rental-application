@@ -162,7 +162,8 @@ async function onChange(e: Event) {
 .import-card h2 { margin-top: 0; }
 fieldset { border: var(--border); border-radius: var(--radius); margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); }
 fieldset label { margin-right: var(--space-5); }
-input[type='file'] { display: block; margin-top: var(--space-1); font: inherit; }
+input[type='file'] { display: block; max-width: 100%; margin-top: var(--space-1); font: inherit; }
+@media (max-width: 768px) { .import-card { padding: var(--space-4); } }
 input[type='file']::file-selector-button { min-height: var(--control-height); padding: 0 var(--space-4); margin-right: var(--space-3); border: var(--border-width) solid var(--p-surface-300); border-radius: var(--radius); background: var(--color-surface); color: var(--color-text); font: inherit; cursor: pointer; }
 .import-actions { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
 </style>

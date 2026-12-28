@@ -82,6 +82,7 @@ describe('DealSettingsView', () => {
     await flushPromises()
     expect(m.putCriteriaDefaults).not.toHaveBeenCalled()
     expect(w.get('#ds-monthly_cash_flow_target-err').text()).toContain('Enter a value from 0')
+    expect(cf(w).classes()).toContain('p-invalid')
   })
 
   it('a failed save without field errors keeps the text and says so', async () => {

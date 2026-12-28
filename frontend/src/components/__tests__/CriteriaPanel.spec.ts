@@ -67,6 +67,7 @@ describe('CriteriaPanel', () => {
     await w.get('#crit-dscr').trigger('blur')
     await flushPromises()
     expect(w.text()).toContain('Enter a value from 0 to 100.')
+    expect(w.get('#crit-dscr').classes()).toContain('p-invalid')
     expect(update).not.toHaveBeenCalled()
   })
 
