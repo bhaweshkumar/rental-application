@@ -26,7 +26,7 @@ test('New analysis offers Flip and opens the Flip step list', async ({ page }) =
   await page.getByRole('button', { name: 'Start evaluation' }).click()
   await expect(page).toHaveURL(/\/app\/deals\/[^/]+\/property$/)
   const nav = page.getByRole('navigation', { name: 'Evaluation steps' })
-  await expect(nav.getByRole('button')).toHaveText([/Property/, /Purchase and loan/, /Rehab and ARV/, /Flip plan/, /Analysis/, /Decision/])
+  await expect(nav.locator('.progress').getByRole('button')).toHaveText([/Property/, /Purchase and loan/, /Rehab and ARV/, /Flip plan/, /Analysis/, /Decision/])
   await expect(page.getByTestId('header-strategy')).toHaveText('Flip')
 })
 

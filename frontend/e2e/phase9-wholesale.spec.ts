@@ -24,7 +24,7 @@ test('New analysis offers Wholesale and opens the Wholesale step list', async ({
   await page.getByRole('button', { name: 'Start evaluation' }).click()
   await expect(page).toHaveURL(/\/app\/deals\/[^/]+\/property$/)
   const nav = page.getByRole('navigation', { name: 'Evaluation steps' })
-  await expect(nav.getByRole('button')).toHaveText([/Property/, /Wholesale plan/, /Analysis/, /Decision/])
+  await expect(nav.locator('.progress').getByRole('button')).toHaveText([/Property/, /Wholesale plan/, /Analysis/, /Decision/])
   await expect(page.getByTestId('header-strategy')).toHaveText('Wholesale')
 })
 
@@ -50,7 +50,7 @@ test('the Wholesale plan step saves a typed fee and keeps it after reload', asyn
   await page.goto(`/app/deals/${id}/wholesale`)
   await page.getByLabel('Assignment fee').fill('12000')
   await page.getByLabel('Assignment fee').blur()
-  await expect(page.getByRole('status').filter({ hasText: /^\s*Saved(\s+at\b.*)?\s*$/ })).toBeVisible()
+  await expect(page.locator('.save-status').filter({ hasText: /^\s*Saved(\s+at\b.*)?\s*$/ })).toBeVisible()
   await page.reload()
   await expect(page.getByLabel('Assignment fee')).toHaveValue('12000')
 })

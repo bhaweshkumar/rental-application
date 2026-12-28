@@ -10,7 +10,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const FINANCED = { purchase_mode: 'financed', mode: 'LTV %', ltv_pct: 75, interest_rate_pct: 7.0, term_years: 30, closing_costs_pct: 3 }
 const BASE = {
-  property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995 },
+  property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995, market_phase: 'Expansion' },
   purchase_price: 200000,
   income: { monthly_rent: 2400, monthly_other_income: 50, vacancy_pct: 6 },
   expenses: {
@@ -97,7 +97,7 @@ test('financed: rate, term, and closing costs never sent keep the evaluation inc
   await page.getByLabel('Loan term').fill('25')
   await page.getByLabel('Closing costs').fill('2')
   await page.getByLabel('Closing costs').blur()
-  await expect(page.getByRole('status').filter({ hasText: /^\s*Saved(\s+at\b.*)?\s*$/ })).toBeVisible()
+  await expect(page.locator('.save-status').filter({ hasText: /^\s*Saved(\s+at\b.*)?\s*$/ })).toBeVisible()
   await page.getByRole('button', { name: /^6 Analysis/ }).click()
   await expect(page.getByTestId('incomplete')).toHaveCount(0)
   // $150,000 loan at 7% for 25 years; closing 2% = $4,000 (hardcoded oracle).
@@ -144,7 +144,7 @@ test('cash: the financing step hides loan fields and keeps closing costs', async
   for (const label of loanFields) await expect(page.getByLabel(label)).toBeVisible()
   await page.getByRole('radio', { name: 'Cash' }).check()
   for (const label of loanFields) await expect(page.getByLabel(label)).toHaveCount(0)
-  await expect(page.getByRole('status').filter({ hasText: /^\s*Saved(\s+at\b.*)?\s*$/ })).toBeVisible()
+  await expect(page.locator('.save-status').filter({ hasText: /^\s*Saved(\s+at\b.*)?\s*$/ })).toBeVisible()
 })
 
 test('incomplete: pursue blocked with a gaps list and link; investigate allowed and counted separately', async ({ page, request }) => {
