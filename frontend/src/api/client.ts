@@ -21,6 +21,7 @@ export interface EvaluationSummary {
   status?: PipelineStatus // always sent by the server; a missing value reads as analysis
   lead_received_at?: string | null // set for webhook leads; never carries contact data
   lead_unread?: boolean // active lead not yet seen (Phase 5e)
+  latest_analysis_at?: string | null // Phase 14: newest saved analysis (UTC, Z suffix); null when none
 }
 export interface EvaluationList {
   items: EvaluationSummary[]
