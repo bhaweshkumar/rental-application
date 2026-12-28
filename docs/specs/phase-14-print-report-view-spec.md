@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by agent review under the owner's delegation of 2026-12-27 (the owner can overturn it); not yet implemented.
+Implemented, pending acceptance (e2e partly run). The Phase 14 spec and shell e2e specs ran green on isolated ports; the manual print-preview checks (REQ-1504 M) are not done.
 
 It implements roadmap decision C16 (PDF export uses a print-optimized report view and the browser's Save as PDF; no
 server renderer) and respects C18 (share links are parked), both in `docs/plans/2026-12-25-platform-roadmap.md`.
