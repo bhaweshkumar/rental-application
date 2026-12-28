@@ -21,7 +21,7 @@ def test_upgrade_downgrade_upgrade_and_single_head(tmp_path, monkeypatch):
     path = tmp_path / "actuals.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
     config = _config(path)
-    assert ScriptDirectory.from_config(config).get_heads() == ["0003_deal_tasks"]
+    assert ScriptDirectory.from_config(config).get_heads() == ["0006"]
     engine = create_engine(f"sqlite:///{path}")
     command.upgrade(config, "0002")
     assert not set(NEW) & set(inspect(engine).get_table_names())

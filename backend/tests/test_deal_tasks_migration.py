@@ -19,7 +19,7 @@ def _config(path: Path | None = None) -> Config:
 
 def test_single_head_and_chain():
     script = ScriptDirectory.from_config(_config())
-    assert script.get_heads() == ["0003_deal_tasks"]
+    assert script.get_heads() == ["0006"]
     assert script.get_revision("0003_deal_tasks").down_revision == "0004"
 
 
@@ -49,7 +49,7 @@ def test_upgrade_inspect_downgrade_reupgrade(tmp_path, monkeypatch):
             continue
         raise AssertionError("check constraint not enforced")
 
-    command.downgrade(cfg, "-1")
+    command.downgrade(cfg, "0004")
     assert "deal_tasks" not in inspect(engine).get_table_names()
     assert "deals" in inspect(engine).get_table_names()
     command.upgrade(cfg, "head")

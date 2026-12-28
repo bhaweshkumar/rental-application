@@ -55,6 +55,7 @@ async function mountView(view: unknown) {
       { path: '/app/deals/:id/inspection', name: 'deal-inspection', component: view as never },
       { path: '/app/deals/:id/history', name: 'deal-history', component: Stub },
       { path: '/app/deals/:id/activity', name: 'deal-activity', component: Stub },
+      { path: '/app/deals/:id/actuals', name: 'deal-actuals', component: Stub },
       { path: '/app/deals/:id/:step', name: 'deal-step', component: Stub },
     ],
   })
