@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { ASSET_TYPES, FIELDS, FINANCING_MODES, FLIP_CRITERIA_FIELDS, FLIP_LOAN_MODES, MARKET_PHASES, US_STATES, WHOLESALE_CRITERIA_FIELDS, STR_CRITERIA_FIELDS, helpText, nextYear, validateText, type FieldDef } from '../stepFields'
+import { ASSET_TYPES, FIELDS, FINANCING_MODES, FLIP_CRITERIA_FIELDS, FLIP_LOAN_MODES, MARKET_PHASES, US_STATES, WHOLESALE_CRITERIA_FIELDS, STR_CRITERIA_FIELDS, MULTIFAMILY_CRITERIA_FIELDS, helpText, nextYear, validateText, type FieldDef } from '../stepFields'
 
 const read = (rel: string) => readFileSync(resolve(process.cwd(), '..', rel), 'utf8') // vitest root is frontend/
 const schema = read('backend/app/models/schemas/evaluations.py')
@@ -10,7 +10,7 @@ const constants = read('backend/app/constants/real_estate.py')
 
 const num = (s: string) => Number(s.replaceAll('_', ''))
 const CLASS_OF: Record<string, string> = {
-  property: 'PropertyInputs', income: 'IncomeInputs', expenses: 'ExpenseInputs', financing: 'FinancingInputs', value_add: 'ValueAddInputs', flip: 'FlipInputs', flip_criteria: 'FlipCriteriaInputs', wholesale: 'WholesaleInputs', wholesale_criteria: 'WholesaleCriteriaInputs', str: 'StrInputs', str_criteria: 'StrCriteriaInputs', top: 'EvaluationInputs',
+  property: 'PropertyInputs', income: 'IncomeInputs', expenses: 'ExpenseInputs', financing: 'FinancingInputs', value_add: 'ValueAddInputs', flip: 'FlipInputs', flip_criteria: 'FlipCriteriaInputs', wholesale: 'WholesaleInputs', wholesale_criteria: 'WholesaleCriteriaInputs', str: 'StrInputs', str_criteria: 'StrCriteriaInputs', multifamily: 'MultifamilyInputs', multifamily_criteria: 'MultifamilyCriteriaInputs', top: 'EvaluationInputs',
 }
 const group1 = (re: RegExp, s: string) => re.exec(s)?.[1] ?? ''
 const opt = (v: string) => (v === '' ? undefined : num(v))
@@ -73,6 +73,12 @@ describe('frontend bounds mirror backend schema', () => {
     expect(schema).toMatch(/dscr_target: Optional\[Annotated\[float, Field\(ge=0, le=100/)
     expect(STR_CRITERIA_FIELDS.find((x) => x.key === 'dscr_target')).toMatchObject({ min: 0 })
   })
+
+  for (const f of MULTIFAMILY_CRITERIA_FIELDS.filter((x) => x.key !== 'dscr_target')) {
+    it(`multifamily_criteria.${f.key}`, () => {
+      expect({ min: f.min, max: f.max?.(), integer: Boolean(f.integer), maxLength: undefined }).toEqual(backendBounds(f))
+    })
+  }
 
   it('every selectable list equals the backend list', () => {
     expect([...FLIP_LOAN_MODES]).toEqual([...group1(/\n    loan_mode: Optional\[Literal\[([^\]]*)\]\]/, schema).matchAll(/"([^"]*)"/g)].map((m) => m[1]))

@@ -47,10 +47,17 @@ interface StrPayload {
   cash_on_cash_pct: Num; cap_rate_pct: Num; dscr: Num; break_even_occupancy_pct: Num
   costs: Record<string, Num>
 }
+interface MultifamilyPayload {
+  unit_count: Num; gross_potential_rent: Num; vacancy_loss: Num; other_income: Num; effective_gross_income: Num
+  operating_expenses: Num; expense_ratio_pct: Num; noi: Num; monthly_cash_flow: Num; total_cash_needed: Num
+  cash_on_cash_pct: Num; cap_rate_pct: Num; dscr: Num; grm: Num; price_per_unit: Num; noi_per_unit: Num
+  avg_rent_per_unit: Num; break_even_occupancy_pct: Num
+  by_unit_type: { label: string | null; count: Num; monthly_rent: Num; annual_gross: Num; vacancy_pct: Num; vacancy_loss: Num; effective_rent: Num }[]
+}
 interface RecordPayload {
   strategy?: string
   assumptions?: { purchase_mode?: string | null }
-  results: { evaluation: EvalPayload; flip?: FlipPayload; wholesale?: WholesalePayload; str?: StrPayload }
+  results: { evaluation: EvalPayload; flip?: FlipPayload; wholesale?: WholesalePayload; str?: StrPayload; multifamily?: MultifamilyPayload }
   warnings: WarningItem[]
 }
 const payload = computed(() => (analysis.value?.payload ?? decision.value?.payload ?? null) as RecordPayload | null)
@@ -98,6 +105,20 @@ const STR_COST_LABELS: Record<string, string> = {
   utilities: 'Utilities', insurance: 'Insurance', property_taxes: 'Property taxes', hoa: 'HOA dues', software: 'Software and subscriptions',
   other_fixed: 'Other fixed costs', operating_expenses: 'Operating expenses',
 }
+// A Multifamily record renders the figures and the by-type table it stored (REQ-1910).
+const mf = computed(() => payload.value?.results.multifamily ?? null)
+const MF_FIGURES = computed(() => {
+  const m = mf.value
+  if (!m) return []
+  return [
+    ['Monthly cash flow', formatCurrency(m.monthly_cash_flow)], ['Net operating income', formatCurrency(m.noi)],
+    ['Cap rate', formatPercent(m.cap_rate_pct)], ['Cash-on-cash', formatPercent(m.cash_on_cash_pct)],
+    ['DSCR', payload.value?.assumptions?.purchase_mode === 'cash' ? 'Not applicable' : formatRatio(m.dscr)],
+    ['Break-even occupancy', formatPercent(m.break_even_occupancy_pct)], ['Price per unit', formatCurrency(m.price_per_unit)],
+    ['NOI per unit', formatCurrency(m.noi_per_unit)], ['Gross rent multiplier', formatRatio(m.grm)],
+    ['Expense ratio', formatPercent(m.expense_ratio_pct)], ['Total cash needed', formatCurrency(m.total_cash_needed)],
+  ] as [string, string | null][]
+})
 const COST_LABELS: Record<string, string> = {
   purchase: 'Purchase price', closing: 'Closing costs', rehab_base: 'Rehab base', contingency: 'Contingency', rehab_total: 'Rehab total',
   holding: 'Holding costs', points: 'Loan points', interest: 'Loan interest', financing_total: 'Financing total', selling: 'Selling costs', all_in: 'All-in cost',
@@ -152,6 +173,24 @@ const title = computed(() => (kind === 'decision' ? `Decision: ${DECISION_LABELS
       <ul class="metrics" data-testid="str-snapshot-costs">
         <li v-for="(label, key) in STR_COST_LABELS" :key="key">{{ label }}: {{ formatCurrency(str.costs[key]) ?? 'Unknown' }}</li>
       </ul>
+    </template>
+    <template v-else-if="mf">
+      <p data-testid="snapshot-strategy">Strategy when recorded: Multifamily</p>
+      <ul class="metrics" data-testid="multifamily-figures">
+        <li v-for="[label, value] in MF_FIGURES" :key="label">{{ label }}: {{ value ?? 'Unknown' }}</li>
+      </ul>
+      <h2>Unit mix</h2>
+      <table data-testid="multifamily-snapshot-units">
+        <caption class="sr-only">Unit mix when recorded, in US dollars</caption>
+        <thead><tr><th scope="col">Unit type</th><th scope="col">Units</th><th scope="col">Rent per unit per month</th><th scope="col">Vacancy percent</th><th scope="col">Effective rent per year</th></tr></thead>
+        <tbody>
+          <tr v-for="(u, i) in mf.by_unit_type" :key="i">
+            <th scope="row">{{ u.label || `Unit type ${i + 1}` }}</th>
+            <td>{{ u.count ?? 'Unknown' }}</td><td>{{ formatCurrency(u.monthly_rent) ?? 'Unknown' }}</td>
+            <td>{{ formatPercent(u.vacancy_pct) ?? 'Unknown' }}</td><td>{{ formatCurrency(u.effective_rent) ?? 'Unknown' }}</td>
+          </tr>
+        </tbody>
+      </table>
     </template>
     <ul v-else class="metrics">
       <li v-for="(m, key) in metrics" :key="key">

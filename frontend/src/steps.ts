@@ -1,5 +1,5 @@
 // Mirrors backend STEPS (backend/app/models/schemas/evaluations.py).
-export const ALL_STEPS = ['property', 'income', 'expenses', 'financing', 'value_add', 'flip', 'wholesale', 'str', 'analysis', 'decision'] as const
+export const ALL_STEPS = ['property', 'income', 'expenses', 'financing', 'value_add', 'flip', 'wholesale', 'str', 'multifamily', 'analysis', 'decision'] as const
 export type Step = (typeof ALL_STEPS)[number]
 
 // The long-term rental list: the seven steps that existed before Flip.
@@ -14,6 +14,7 @@ export const STEP_LABELS: Record<Step, string> = {
   flip: 'Flip plan',
   wholesale: 'Wholesale plan',
   str: 'STR plan',
+  multifamily: 'Unit mix',
   analysis: 'Analysis',
   decision: 'Decision',
 }
@@ -31,6 +32,7 @@ const STEPS_BY_STRATEGY: Record<string, readonly Step[]> = {
   flip: ['property', 'financing', 'value_add', 'flip', 'analysis', 'decision'],
   wholesale: ['property', 'wholesale', 'analysis', 'decision'],
   str: ['property', 'financing', 'str', 'analysis', 'decision'],
+  multifamily: ['property', 'financing', 'multifamily', 'analysis', 'decision'],
 }
 export const stepsFor = (strategy: string): readonly Step[] => STEPS_BY_STRATEGY[strategy] ?? STEPS
 
@@ -44,4 +46,5 @@ export const STRATEGY_LABELS: Record<string, string> = {
   flip: 'Flip',
   wholesale: 'Wholesale',
   str: 'Short-term rental',
+  multifamily: 'Multifamily',
 }

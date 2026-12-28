@@ -49,7 +49,7 @@ async function submit() {
     const created = await store.create({
       name: name.value.trim(),
       address: address.value.trim(),
-      ...(strategy.value !== 'ltr' ? { strategy: strategy.value as 'flip' | 'wholesale' | 'str' } : {}), // ltr is the server default
+      ...(strategy.value !== 'ltr' ? { strategy: strategy.value as 'flip' | 'wholesale' | 'str' | 'multifamily' } : {}), // ltr is the server default
     })
     await router.push(`/app/deals/${created.id}/property`)
   } catch (e) {

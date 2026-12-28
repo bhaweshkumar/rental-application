@@ -31,7 +31,7 @@ export interface EvaluationDetail {
   name: string
   current_step: string
   revision: number
-  strategy?: string // ltr | flip | wholesale | str; a missing value reads as ltr
+  strategy?: string // ltr | flip | wholesale | str | multifamily; a missing value reads as ltr
   status?: PipelineStatus
   archived?: boolean // set by the detail route (_detail); not in the OpenAPI schema
   inputs: Record<string, unknown>
