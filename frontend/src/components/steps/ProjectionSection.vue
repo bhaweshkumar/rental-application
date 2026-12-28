@@ -106,7 +106,7 @@ const cell = (r: Row, k: keyof Row) => (k === 'debt_service' && cash.value && r[
 .inputs { border: 0; padding: 0; margin: 0 0 var(--space-4); }
 legend { font-weight: 600; }
 .scroll { overflow-x: auto; }
-.scroll:focus-visible { outline: 3px solid var(--p-primary-color); outline-offset: 2px; }
+.scroll:focus-visible { outline: var(--focus-width) solid var(--focus-color); outline-offset: var(--focus-width); }
 table { border-collapse: collapse; width: 100%; }
 th, td { border: 1px solid var(--p-surface-300); padding: var(--space-2) var(--space-3); text-align: right; white-space: nowrap; }
 caption { text-align: left; font-weight: 600; padding-bottom: var(--space-1); }

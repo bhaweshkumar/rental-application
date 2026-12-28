@@ -81,6 +81,12 @@ Each step must feel consistent: same header, same control sizes, same empty and 
   One primary button per view region.
 - Acceptance criteria: grep finds no native `<select>`, `<input type="checkbox">` or `<textarea>` in `views/` and `components/` except inside
   a test file. `FieldInput.vue` renders PrimeVue controls and keeps shorthand parsing and its `aria` wiring.
+- **Amendment (slice 30d, accepted deviation):** native controls are kept where they carry tested keyboard, mobile or form behavior, and are styled
+  to the tokens instead: `<select>` (`.ui-select`), checkbox, radio, textarea, `input[type=file]`, plus `UndoToast`, `ModalDialog`, the
+  DecisionStep decision buttons (`aria-disabled` pattern), TopBar, StepNav, StrategyPicker, the Actuals month link-button, the StrPlan months
+  toggle and MetricCard. Converting them would break about 12 e2e `selectOption` calls and the keyboard-only test (NFR-3002 parity outranks
+  REQ-3002/3003). Loading and error states on Settings, Market and Inbox stay plain text with `role=alert` (no Skeleton or retry Message);
+  REQ-3005 is met for empty states only on these screens. Print styles may use `black` and `white`.
 
 ### REQ-3003: Overlays and feedback
 

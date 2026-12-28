@@ -38,7 +38,7 @@ const label = computed(() => (routeId.value ? dealLabel(routeId.value, evaluatio
 <style scoped>
 .chip {
   padding: var(--space-1) var(--space-2);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--p-primary-50);
   color: var(--p-primary-color);
   font-size: var(--text-sm);

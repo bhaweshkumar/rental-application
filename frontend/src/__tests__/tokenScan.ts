@@ -27,6 +27,7 @@ export function violationsIn(text: string): string[] {
     const at = `${prop}: ${value}`
     if (/#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla)\(/.test(value)) out.push(`color literal: ${at}`)
     if (prop === 'font-size' && !/^(var\(--text-(xs|sm|md|lg|xl|2xl)\)|inherit)$/.test(value)) out.push(`font size: ${at}`)
+    if (prop === 'border-radius' && !/^(var\(--[a-z-]+\)|0|50%|inherit)( (var\(--[a-z-]+\)|0|50%))*$/.test(value)) out.push(`radius: ${at}`)
     if (prop === 'font' && /\d(px|rem|em|%)/.test(value)) out.push(`font shorthand: ${at}`)
     if (/^(margin|padding|gap|row-gap|column-gap)(-|$)/.test(prop)) {
       const literals = value.replace(/var\([^)]*\)/g, ' ').split(/\s+/).filter((t) => /\d/.test(t))

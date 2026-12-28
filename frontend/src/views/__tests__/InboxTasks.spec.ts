@@ -39,6 +39,7 @@ describe('InboxView (REQ-2713, REQ-2714)', () => {
     vi.mocked(getInbox).mockResolvedValue(box())
     const w = await mountView()
     expect(w.get('[data-testid=inbox-empty]').text()).toBe('Nothing to follow up.')
+    expect(w.get('[data-testid=inbox-empty]').classes()).toContain('empty-state')
   })
 
   it('orders groups overdue, due today, snoozed, upcoming, leads and links the deal', async () => {

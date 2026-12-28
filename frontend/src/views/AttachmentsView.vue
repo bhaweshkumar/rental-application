@@ -248,9 +248,9 @@ async function doDelete() {
 
 <style scoped>
 .muted { color: var(--p-text-muted-color); font-size: var(--text-sm); }
-.banner { padding: var(--space-3) var(--space-4); border: 2px solid var(--p-surface-400); border-radius: 6px; }
+.banner { padding: var(--space-3) var(--space-4); border: 2px solid var(--p-surface-400); border-radius: var(--radius); }
 .grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--space-4); }
-.card { border: var(--border); border-radius: 6px; padding: var(--space-3); min-width: 0; }
+.card { border: var(--border); border-radius: var(--radius); padding: var(--space-3); min-width: 0; }
 .frame { overflow: hidden; }
 img { max-width: 100%; height: auto; display: block; }
 .name { overflow-wrap: anywhere; }

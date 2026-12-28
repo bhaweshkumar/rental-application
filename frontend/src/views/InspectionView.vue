@@ -254,10 +254,10 @@ async function focusItem(itemId: string) {
 
 <style scoped>
 .muted { color: var(--p-text-muted-color); font-size: var(--text-sm); }
-.banner { padding: var(--space-3) var(--space-4); border: 2px solid var(--p-surface-400); border-radius: 6px; }
-.item { border: var(--border); border-radius: 6px; margin: 0 0 var(--space-3); padding: var(--space-3); min-width: 0; }
+.banner { padding: var(--space-3) var(--space-4); border: 2px solid var(--p-surface-400); border-radius: var(--radius); }
+.item { border: var(--border); border-radius: var(--radius); margin: 0 0 var(--space-3); padding: var(--space-3); min-width: 0; }
 .states { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.state { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target-min); min-width: var(--target-min); padding: 0 var(--space-3); border: var(--border); border-radius: 6px; }
+.state { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target-min); min-width: var(--target-min); padding: 0 var(--space-3); border: var(--border); border-radius: var(--radius); }
 .state.on { font-weight: 700; border-width: 3px; }
 .state input { width: var(--target-min); height: var(--target-min); margin: 0; }
 .field { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); }

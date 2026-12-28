@@ -55,7 +55,7 @@ const summary = computed(
 .track { flex: 1; display: flex; height: var(--space-5); background: var(--p-surface-100); border: 1px solid var(--p-surface-400); }
 .seg { display: block; height: 100%; }
 .trapped, .sw.trapped { background: var(--status-info-text); }
-.captured, .sw.captured { background: repeating-linear-gradient(45deg, var(--status-success-text), var(--status-success-text) 4px, var(--status-success-surface) 4px, var(--status-success-surface) 8px); border-left: 2px solid var(--status-success-text); }
+.captured, .sw.captured { background: repeating-linear-gradient(45deg, var(--status-success-text), var(--status-success-text) 4px, var(--status-success-surface) 4px, var(--status-success-surface) 8px); border-left: 2px solid var(--p-surface-900); }
 .sw { display: inline-block; width: var(--space-4); height: var(--space-4); vertical-align: middle; border: 1px solid var(--p-surface-900); }
 .legend { color: var(--p-surface-700); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
