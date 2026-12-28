@@ -294,6 +294,30 @@ Data compatibility:
   a confirmed square-feet value is used.
 - If a later release adds a migration, run it on a copy first, as described under Setup.
 
+### Local MCP server (read-only, stdio)
+
+`python -m app.mcp_server` lets an AI client on this machine (for example Claude Desktop or Claude Code) read your deals and run a stateless Quick verdict. It has five read-only tools (`list_deals`, `get_deal`, `list_analyses`, `get_analysis`, `quick_analyze`), opens no port, never writes to the database and removes lead contact data from every result. Spec: `docs/specs/phase-23-local-mcp-server-spec.md`.
+
+Start the app once first so the database exists at the latest migration. Add this block to the client config, replacing the two paths with absolute paths on your machine (both `env` keys are required; a relative `DATABASE_URL` is not supported):
+
+```json
+{
+  "mcpServers": {
+    "rental-application": {
+      "command": "/ABS/PATH/TO/backend/.venv/bin/python",
+      "args": ["-m", "app.mcp_server"],
+      "cwd": "/ABS/PATH/TO/backend",
+      "env": {
+        "DEPLOYMENT_MODE": "local",
+        "DATABASE_URL": "sqlite:////ABS/PATH/TO/rental_platform.db"
+      }
+    }
+  }
+}
+```
+
+Privacy: the AI client sends tool results (deal names, addresses, prices, notes) to its model provider. Choose the client with that in mind. Keep the database out of WAL mode: a read-only connection to a WAL database can fail when the app is stopped. Outputs are estimates for decision support, not advice.
+
 ## Running Tests
 
 Run repo-level checks (SDD gate, local service scripts):
