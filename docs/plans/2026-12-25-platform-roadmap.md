@@ -161,7 +161,13 @@ All answered on 2026-12-25 (see the decisions table). Remaining open items befor
   - **Styling:** PrimeVue styled mode. The Phase 10 tokens are mapped into the Aura preset in `frontend/src/theme.ts`, so there is one theme and little new CSS.
   - **Tests:** existing unit tests that pin hand-written markup are rewritten to assert behavior (visible text, roles, sort order), not tags or class names.
   - No new dependency (the `primevue` package is already installed), no new route.
-- Status: foundation (spec 1, Phase 6), Flip (spec 2, Phase 8), Wholesale (spec 3, Phase 9), the workspace shell (Phase 7), the UI polish (Phase 10) and STR (spec 4, Phase 11) are merged, pending owner acceptance. Phase 12 (PrimeVue tables) is scoped. Next step: draft the Phase 12 spec.
+- Phase 13 scoping answers from the owner on 2026-12-27 (narrow-screen and target-size fixes). Context: the isolated e2e run after the Phase 12 merge left 12 tests failing for UI reasons. The top bar overflows to 509px at a 320px viewport, and axe reports `target-size` on the strategy picker buttons and on the Deals "Resume" links.
+  - **Top bar at 768px and below:** shorten and hide. The brand is hidden, the search button reads "Search", and New, Notifications and Account use short labels. Everything stays visible in one row. No new UI.
+  - **Minimum target size:** 24 by 24 CSS pixels (WCAG 2.5.8, level AA), as a `--target-min` token in `frontend/src/assets/tokens.css`. The 44px level (2.5.5) is not adopted.
+  - **Reach:** only the failing spots. The strategy picker becomes styled cards with gaps, and the Deals "Resume" links get the 24px minimum. No global rule for all links and buttons.
+  - **Done means:** the three strategy-picker axe tests and the nine 320px tests pass in the isolated e2e run with no new failures, plus unit tests for the picker.
+  - No new dependency, no new route, no backend change.
+- Status: foundation (spec 1, Phase 6), Flip (spec 2, Phase 8), Wholesale (spec 3, Phase 9), the workspace shell (Phase 7), the UI polish (Phase 10), STR (spec 4, Phase 11) and the PrimeVue tables (Phase 12) are merged, pending owner acceptance. Phase 13 (narrow-screen and target-size fixes) is scoped. Next step: draft the Phase 13 spec.
 
 ### Task 5: P-D3 Market data and wholesale (placeholder)
 
