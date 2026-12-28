@@ -55,13 +55,14 @@ Goals:
 | --- | --- | --- |
 | D1 | Saved views and stars live in `localStorage`, not the backend. [Assumption] | The roadmap item says single user, no table; avoids a migration and an API change. Cost: data is per browser and lost if the owner clears site data. |
 | D2 | A view stores only: name, `search`, `strategy`, `newOnly`, `starredOnly`, `archived`, `layout`. Never deal data, money or ids. | Keeps stored data small, non-sensitive and valid after deals change. |
-| D3 | Stars are a set of evaluation ids under their own key. A star for a deal that no longer exists is ignored on read and pruned on the next write. [Assumption] | A backend field would need a migration (excluded). Pruning avoids unbounded growth. |
-| D4 | Both keys carry a version (`rental.deals.views.v1`, `rental.deals.stars.v1`). Reads validate shape; bad or unparsable data reads as empty and is never thrown. | Matches the `useShortcuts` key style [Assumption: exact key prefix to be confirmed in the plan]; protects against corrupt storage. |
-| D5 | Saved sort is out of scope for v1. The Deals tables use per-table PrimeVue sorting that is not held in one place. [Assumption] | Saving sort would need a shared sort state; that is a larger change than the filters. A later phase can add it. |
-| D6 | Board is the same status sections laid out as columns, switched by a List/Board button group (`aria-pressed`). No drag-and-drop; moving a deal keeps the existing status select. [Assumption] | The owner asked for buttons, no library. Reuses `sections` so filters and counts match the list. |
-| D7 | Applying a view replaces all filters at once and syncs `?leads=new` as today. The active view name shows until a filter changes, then shows "Custom". | One predictable action; the existing deep link from the bell keeps working. |
+| D3 | Stars are a set of evaluation ids under their own key. The set is never pruned against the displayed list, because `store.load(archived)` holds only the active or only the archived list, never both [Evidence: `stores/evaluations.ts` `load` replaces `items`]. The set is capped at 500 ids; starring at the cap is refused with a message. A star for a deal that no longer exists is simply never matched. [Assumption: 500 is an estimate] | A backend field would need a migration (excluded). Pruning against one list would delete the stars of the other list after an Archived toggle. A cap bounds growth without that risk. |
+| D4 | Three keys: `rental.deals.views`, `rental.deals.stars`, `rental.deals.layout`. Each stored value carries `version: 1` inside the JSON, not in the key name. Reads validate shape; bad or unparsable data reads as empty and is never thrown. | The existing key is `rental.shortcuts` [Evidence: `useShortcuts.ts` `SHORTCUTS_KEY`], which has no version suffix, so the `rental.<area>` style is followed and the version lives in the value. Protects against corrupt storage. |
+| D5 | Saved sort is out of scope for v1. Each status section renders its own PrimeVue `DataTable` with `sortable` columns (Evaluation, Strategy), so sort state is per table and not held in one place. [Evidence: `DealsView.vue` `<DataTable v-for sec in sections>`] | Saving sort would need a shared sort state; that is a larger change than the filters. A later phase can add it. |
+| D6 | Board is the same `sections` computed rendered through the same per-section row template, with only the container CSS changed from stacked to side-by-side columns (each `section-<status>` element stays one section, so counts and row actions are the same code). Switched by a List/Board button group (`aria-pressed`). No drag-and-drop; moving a deal keeps the existing status select. [Assumption: the existing DataTable per section is reused inside each column; the plan confirms it fits at column width] | The owner asked for buttons, no library. Reuses `sections` so filters and counts match the list. |
+| D7 | Applying a view replaces all filters at once and syncs `?leads=new` as today. The active view name shows until any filter, Starred or layout value differs from the applied view's saved values, then shows "Custom"; editing it back to equal the saved values shows the view name again (derived by comparison, not a flag). Opening Deals with no view applied shows "Custom" only if some filter is non-default, otherwise no view name. | One predictable action; the existing deep link from the bell keeps working. |
 | D8 | Maximum 20 views and name length 1 to 40 characters, trimmed; names are unique, case-insensitive. [Assumption] | Keeps the control usable and storage small; numbers are my estimate. |
-| D9 | The Starred filter and star toggle apply to deals in the current list (active or archived per the archived toggle). | Same data the table already shows; no extra request. |
+| D9 | The Starred filter and star toggle apply to deals in the current list (active or archived per the archived toggle). Stars on the other list are kept (D3). The "Starred" count is the number of starred deals in the current list after the other filters are ignored, shown on the Starred toggle label (for example "Starred (3)"); section headings keep their own per-status counts, which follow all active filters. | Same data the table already shows; no extra request. One pinned count scope makes it testable. |
+| D11 | `archived` is the one saved-view field that needs a request. Apply order: (1) set search, Strategy, New, Starred, layout synchronously; (2) if the view's `archived` differs from `store.archived`, call `store.load(view.archived)` and await it; (3) announce "View X applied" only after the load succeeds. While loading, the existing "Loading..." / `store.loading` state shows and the view control is disabled. If the load fails, `store.error` shows the existing load-error message with Retry, the filters from step 1 stay set, the status line announces "View X applied, but the list could not be loaded", and Retry reloads with `view.archived` [Evidence: `store.load` sets `archived` first and does not throw; on failure it sets `error` and keeps old `items`]. | `archived` lives in the store, not in `DealsView`, and changes by network request. The order and failure state must be explicit. |
 | D10 | Starring is not a deal change: it does not touch `revision`, `updated_at` or the activity log, and has no undo toast. | It is a local viewing preference. |
 
 ## Functional Requirements
@@ -80,6 +81,9 @@ Goals:
 - Behavior: choosing a view sets all filters at once (D7); rename and delete are offered per view.
 - Acceptance criteria:
   - Applying a view sets search, Strategy, New, Starred, archived and layout, and the list matches those filters.
+  - When the view's `archived` differs from the current one, apply follows D11: a loading state shows, then the matching list; on load failure the load-error message and Retry show and the status line says the list could not be loaded.
+  - When `archived` is equal, apply makes no request.
+  - After the user edits any filter, Starred or layout, the name shows "Custom"; setting it back to the saved values shows the view name again (D7).
   - `?leads=new` matches the New filter after apply; opening `/app/deals?leads=new` still works with no view.
   - Rename follows the REQ-2101 name rules; delete asks for confirmation and removes only that view.
   - If a saved Strategy value no longer exists in the strategy registry, apply sets Strategy to "all" and shows a message.
@@ -92,7 +96,9 @@ Goals:
 - Acceptance criteria:
   - The toggle is a button with `aria-pressed` and an accessible name that includes the deal name; it is at least
     `--target-min` tall and wide.
-  - Toggling updates storage and the Starred count at once, with no network request.
+  - Toggling updates storage and the Starred count (D9: starred deals in the current list) at once, with no network request.
+  - Stars survive an Active/Archived toggle: star a deal in Active, toggle Archived, star a deal there, toggle back; both stars are still set and storage holds both ids.
+  - At the 500-id cap, starring shows a message and adds nothing; unstarring always works.
   - The starred state is shown by an icon change and text or a label, not color alone.
   - With Starred on and no starred deals, the list shows an empty message that names the filter.
 
@@ -101,17 +107,18 @@ Goals:
 - Behavior: a List/Board button group switches layout (D6). Board shows one column per pipeline status with the same
   rows and the same actions.
 - Acceptance criteria:
-  - Both layouts show the same deals for the same filters, with the same per-status counts.
+  - Both layouts render the same `sections` computed, so for the same filters they show the same deals and the same per-status headings and counts; a unit test asserts the same ids and counts in both layouts.
+  - Row actions (status select, Resume, Archive, star) come from the same row template in both layouts; a test finds each by its existing test id in Board.
   - The Board scrolls inside its own container and never widens the page at 320px (Phase 13 REQ-1405 pattern).
   - Existing test ids (`section-<status>`, `status-<id>`, `deals-search`, `deals-strategy-filter`) stay in List.
   - No drag handlers or new package; status moves use the status select.
-  - Layout is part of a saved view (D2) and is also remembered on its own between visits.
+  - Layout is part of a saved view (D2) and is also remembered on its own between visits under `rental.deals.layout` (D4); applying a view also updates that remembered value.
 
 ### REQ-2105: Safe storage
 
-- Behavior: one frontend module reads and writes both keys (D4) and is the only code that touches them.
+- Behavior: one frontend module reads and writes all three keys (D4) and is the only code that touches them.
 - Acceptance criteria:
-  - Unparsable, wrong-shape or wrong-version data reads as "no views" and "no stars"; the view still renders.
+  - Unparsable, wrong-shape or wrong-version data reads as "no views", "no stars" and layout "list"; the view still renders.
   - If `localStorage` throws (private mode, quota), the UI works for the session and shows one non-blocking message
     that saving is unavailable.
   - Writes happen only on user action; reads never write.
@@ -140,9 +147,9 @@ Goals:
 ## Errors, Data, and State
 
 - State: `search`, `strategyFilter`, `newOnly` stay in `DealsView.vue`; the storage module owns views, stars and the
-  layout preference. A store under `frontend/src/stores/` may wrap it [Assumption: the plan picks module or store].
-- Stored shape: `{ version: 1, views: [{ name, search, strategy, newOnly, starredOnly, archived, layout }] }` and
-  `{ version: 1, ids: string[] }`.
+  layout preference; `archived` stays in the evaluations store and changes only through `store.load` (D11). A store under `frontend/src/stores/` may wrap it [Assumption: the plan picks module or store].
+- Stored shape: `rental.deals.views` = `{ version: 1, views: [{ name, search, strategy, newOnly, starredOnly, archived, layout }] }`;
+  `rental.deals.stars` = `{ version: 1, ids: string[] }`; `rental.deals.layout` = `{ version: 1, layout: "list" | "board" }`.
 - Errors: invalid names and the limit show inline messages; storage failure shows one message (REQ-2105). No API call
   is added, so no `ResponseEnvelope` handling changes.
 - Privacy: nothing leaves the browser; names are user text and are rendered as text, never as HTML.
@@ -156,9 +163,9 @@ Goals:
 
 ## Testing and Validation
 
-- Unit (Vitest): the storage module (valid, corrupt, wrong version, throwing storage, pruning, limits, duplicate
-  names); `DealsView` (save, apply, rename, delete, star toggle, Starred filter combined with others, layout toggle,
-  stale strategy on apply).
+- Unit (Vitest): the storage module (valid, corrupt, wrong version, throwing storage, limits, duplicate
+  names, star cap, stars kept across Active/Archived toggle, layout key); `DealsView` (save, apply, rename, delete, star toggle, Starred filter combined with others, layout toggle,
+  stale strategy on apply, apply with differing `archived` including a failed load, Custom versus view name, Starred count scope, Board and List show the same ids and counts).
 - Frontend (from `frontend/`): `type-check`, `lint`, `test:unit`, `build`.
 - E2E and browser look are not run by this spec's author; the owner or a later task runs the isolated e2e run
   (never the owner's ports or database).
