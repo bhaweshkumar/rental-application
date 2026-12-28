@@ -32,13 +32,13 @@ test('Sensitivity: tab opens, grid runs, base case and markers are text, nothing
   await expect(grid).toBeVisible()
   await expect(grid.getByTestId('sens-cell')).toHaveCount(25)
   await expect(grid.getByText('Base case')).toHaveCount(1)
-  await expect(grid.getByText(/^(Pass|Fail)$/).first()).toBeVisible()
+  await expect(grid.getByText(/^(Meets target|Misses target)$/).first()).toBeVisible()
   await expect(page.getByText('Estimates for decision support, not guaranteed returns.')).toBeVisible()
   await expect(page.getByRole('button', { name: /save|decide|snapshot/i })).toHaveCount(0)
 
   await page.getByTestId('sens-metric').selectOption('cap_rate')
   await page.getByRole('button', { name: 'Run sensitivity' }).click()
-  await expect(grid.getByText(/^(Pass|Fail)$/)).toHaveCount(0)
+  await expect(grid.getByText(/^(Meets target|Misses target)$/)).toHaveCount(0)
 })
 
 test('Sensitivity: axe scan with a grid on screen, and the grid scrolls inside its wrapper at 320px', async ({ page, request }) => {

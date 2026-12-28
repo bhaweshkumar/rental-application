@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
@@ -40,7 +42,8 @@ describe('SensitivityView', () => {
     const cells = w.findAll('[data-testid="sens-cell"]')
     expect(cells[0]!.text()).toContain('$100.00')
     expect(cells[0]!.text()).toContain('Base case')
-    expect(cells[0]!.text()).toContain('Fail')
+    expect(cells[0]!.text()).toContain('Misses target')
+    expect(cells[0]!.text()).not.toMatch(/\bFail\b/)
     expect(cells[0]!.classes()).toContain('heat-3')
     expect(cells[1]!.text()).toContain('Unknown (invalid input)')
     expect(w.get('[role="region"]').attributes('tabindex')).toBe('0')
@@ -56,6 +59,37 @@ describe('SensitivityView', () => {
     const first = w.findAll('[data-testid="sens-cell"]')[0]!
     expect(first.text()).toContain('100.00%')
     expect(first.text()).not.toMatch(/Pass|Fail|Criteria/)
+  })
+
+  it.each([['pass', 'Meets target'], ['fail', 'Misses target'], ['unknown', 'Criteria unknown'], ['not_applicable', 'Criteria not applicable']])(
+    '%s shows "%s" and never Pass or Fail as a tag (REQ-2303)',
+    async (state, words) => {
+      runMock.mockResolvedValue(twoWay('monthly_cash_flow', state))
+      const w = mountView()
+      await w.get('form').trigger('submit')
+      await flushPromises()
+      const text = w.findAll('[data-testid="sens-cell"]')[0]!.text()
+      expect(text).toContain(words)
+      expect(text).not.toMatch(/\b(Pass|Fail)\b/)
+    },
+  )
+
+  it('explains the heat color once in a legend above the grid (REQ-2303)', async () => {
+    runMock.mockResolvedValue(twoWay('monthly_cash_flow', 'pass'))
+    const w = mountView()
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    const legend = 'Color shows where a value ranks in this grid (green is highest), not whether it meets the target.'
+    expect(w.text().split(legend).length - 1).toBe(1)
+    expect(w.get('[data-testid="sens-legend"]').element.compareDocumentPosition(w.get('[role="region"]').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('sizes the three selects like other fields (REQ-2306)', () => {
+    const src = readFileSync(resolve(__dirname, '../SensitivityView.vue'), 'utf8')
+    const rule = src.match(/\.controls select\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toContain('min-height: var(--target-min)')
+    expect(rule).toContain('padding: var(--space-2)')
+    expect(rule).toContain('font: inherit')
   })
 
   it('has no Save, Decide or Snapshot action', async () => {

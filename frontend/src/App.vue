@@ -10,11 +10,13 @@ import { STRATEGY_LABELS } from '@/steps'
 import { useEvaluationStore } from '@/stores/evaluation'
 
 const DEAL_ROUTES = ['deal-step', 'deal-history', 'deal-snapshot', 'deal-activity']
+// Sensitivity and Comps need the deal name for the crumb but show no PageHeader.
+const LABEL_ROUTES = [...DEAL_ROUTES, 'deal-sensitivity', 'deal-comps']
 const route = useRoute()
 const evaluation = useEvaluationStore()
 const showHeader = computed(() => DEAL_ROUTES.includes(String(route.name)))
 // The store may still hold the previous deal while the next one loads.
-const routeId = computed(() => (showHeader.value ? String(route.params.id) : null))
+const routeId = computed(() => (LABEL_ROUTES.includes(String(route.name)) ? String(route.params.id) : null))
 useDealLabelFetch(routeId)
 const label = computed(() => (routeId.value ? dealLabel(routeId.value, evaluation) : null))
 </script>
