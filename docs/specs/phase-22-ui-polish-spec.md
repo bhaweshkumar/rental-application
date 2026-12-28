@@ -2,9 +2,9 @@
 
 ## Status
 
-Draft, awaiting review. It follows the owner's browser look of 2026-12-27; the owner approved this fix wave. It builds on the
+Approved by agent review under the owner's delegation of 2026-12-27 (the owner can overturn it); not yet implemented. It follows the owner's browser look of 2026-12-27; the owner approved this fix wave. It builds on the
 print report spec (`phase-14-print-report-view-spec.md`), the sensitivity grid spec (`phase-16-sensitivity-grid-spec.md`) and the
-narrow-screen spec (`phase-13-narrow-screen-target-size-spec.md`, which defines `--target-min`). No code starts until the owner approves this spec and its plan.
+narrow-screen spec (`phase-13-narrow-screen-target-size-spec.md`, which defines `--target-min`).
 This is a UI behavior change; it changes no route, API field or stored data.
 
 ## Problem and Goals
