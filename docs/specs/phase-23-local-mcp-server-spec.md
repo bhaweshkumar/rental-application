@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented, pending acceptance (e2e partly run: this item has no UI, so no e2e applies; the owner's manual client check remains). Approved by agent review under the owner's delegation of 2026-12-28 (the owner can overturn it). It follows the owner's held-item scoping answers of 2026-12-27 in `docs/plans/2026-12-25-platform-roadmap.md` ("Held-item scoping answers"): the official `mcp` Python SDK is approved for this item only, and the roadmap row is P-MCP0. It narrows the proposed, unreconciled platform spec `docs/specs/platform/mcp-connectors-spec.md` (section 9, "Local-First (stdio) Server") to what the current app supports. This is a behavior change (a new entry point and a new backend dependency). It changes no route, API field, stored data or migration, and it adds no UI. No code starts until the owner or the reviewer agent approves this spec and its plan.
+Implemented, pending acceptance (e2e partly run: this item has no UI, so no e2e applies; the owner's manual client check remains). Approved by agent review under the owner's delegation of 2026-12-28 (the owner can overturn it). It follows the owner's held-item scoping answers of 2026-12-27 in `docs/plans/2026-12-25-platform-roadmap.md` ("Held-item scoping answers"): the official `mcp` Python SDK is approved for this item only, and the roadmap row is P-MCP0. It narrows the proposed, unreconciled platform spec `docs/specs/platform/mcp-connectors-spec.md` (section 9, "Local-First (stdio) Server") to what the current app supports. This is a behavior change (a new entry point and a new backend dependency). It changes no route, API field, stored data or migration, and it adds no UI.
 
 ## Problem and Goals
 
