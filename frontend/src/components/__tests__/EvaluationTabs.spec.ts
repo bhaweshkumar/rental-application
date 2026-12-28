@@ -40,6 +40,16 @@ describe('EvaluationTabs registry (REQ-608)', () => {
     expect(links(render('steps'))[3]![2]).toBeUndefined()
   })
 
+  it('hides a tab whose strategies filter excludes the strategy (REQ-1704)', () => {
+    registerEvaluationTab({ key: 'flip', label: 'Flip', routeName: 'evaluation-flip', strategies: ['ltr'] })
+    const mountFor = (strategy?: string) => mount(EvaluationTabs, { props: { current: 'steps', id: 'e1', strategy }, global: { plugins: [router] } })
+    const names = (strategy?: string) => mountFor(strategy).findAll('a').map((a) => a.text())
+    expect(names('ltr')).toContain('Flip')
+    expect(names('flip')).toEqual(['Steps', 'History', 'Activity'])
+    expect(names('flip')).not.toContain('Flip')
+    expect(names('str')).toHaveLength(3)
+  })
+
   it('wraps instead of overflowing', () => {
     // jsdom has no layout: assert the rule that makes the bar wrap; the e2e a11y spec checks real overflow.
     expect(readFileSync(join(__dirname, '../EvaluationTabs.vue'), 'utf8')).toMatch(/\.tabs ul \{[^}]*flex-wrap: wrap/)

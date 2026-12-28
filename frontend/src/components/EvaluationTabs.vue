@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { EVALUATION_TABS } from '@/evaluationTabs'
+import { EVALUATION_TABS, type EvaluationTab } from '@/evaluationTabs'
 
-defineProps<{ current: string; id: string }>()
+const props = defineProps<{ current: string; id: string; strategy?: string }>()
+// A tab with a strategies filter hides for a known strategy outside it; an unknown strategy (view without the detail) keeps it.
+const visible = (tab: EvaluationTab) => !tab.strategies || !props.strategy || tab.strategies.includes(props.strategy)
 </script>
 
 <template>
   <nav aria-label="Evaluation sections" class="tabs">
     <ul>
-      <li v-for="tab in EVALUATION_TABS" :key="tab.key">
+      <li v-for="tab in EVALUATION_TABS.filter(visible)" :key="tab.key">
         <router-link :to="{ name: tab.routeName, params: { id, ...tab.params } }" :aria-current="current === tab.key ? 'page' : undefined">{{ tab.label }}</router-link>
       </li>
     </ul>

@@ -100,7 +100,7 @@ onBeforeRouteLeave(async () => {
   </div>
   <template v-else-if="allowed">
     <SaveStatus />
-    <EvaluationTabs current="steps" :id="id" />
+    <EvaluationTabs current="steps" :id="id" :strategy="store.strategy" />
     <StepNav :step="step" />
     <p v-if="store.archived" role="status" data-testid="archived-banner" class="archived-banner">
       <strong>This evaluation is archived and read-only.</strong>
