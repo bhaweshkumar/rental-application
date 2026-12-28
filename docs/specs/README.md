@@ -45,6 +45,7 @@
 - [Phase 16 Sensitivity grid](phase-16-sensitivity-grid-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 14 Print report view](phase-14-print-report-view-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 22 UI polish](phase-22-ui-polish-spec.md): implemented, pending acceptance (e2e partly run)
+- [Phase 25 Deals settings defaults](phase-25-deals-settings-defaults-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 8 Flip strategy](phase-8-flip-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
   (REQ-901 to REQ-912); spec 2 of 4 for Flip, Wholesale and STR; built on the Phase 6
   foundation and the Phase 7 `/app` route tree; not yet implemented.
