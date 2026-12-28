@@ -50,7 +50,7 @@ test('create, resume visibility, and duplicate independence', async ({ page }) =
   expect(copyHref).not.toContain(id)
 
   // Edit the copy through the API; the original must not change.
-  const copyId = copyHref!.split('/')[2]
+  const copyId = copyHref!.split('/')[3]
   const copy = await (await page.request.get(`/api/v1/evaluations/${copyId}`)).json()
   const put = await page.request.put(`/api/v1/evaluations/${copyId}`, {
     data: { expected_revision: copy.data.revision, inputs: { purchase_price: 123456 } },

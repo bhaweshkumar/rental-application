@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 // Written but NOT executed in the authoring session: the owner's servers occupy :8000 and :5173, and
 // Playwright reuses them. Run after stopping them: NODE_USE_SYSTEM_CA=1 npm run test:e2e
 const FILLED = {
-  property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995 },
+  property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995, market_phase: 'Expansion' },
   purchase_price: 200000,
   financing: { purchase_mode: 'financed', mode: 'LTV %', ltv_pct: 75, interest_rate_pct: 7.0, term_years: 30, closing_costs_pct: 3 },
   income: { monthly_rent: 2400, monthly_other_income: 50, vacancy_pct: 6 },

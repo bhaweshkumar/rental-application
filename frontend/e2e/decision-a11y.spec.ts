@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 
 // Slice 2 accessibility: axe on blocked/empty decision states, and keyboard-only save, decide, history, snapshot.
 const FILLED = {
-  property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995 },
+  property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995, market_phase: 'Expansion' },
   purchase_price: 200000,
   financing: { purchase_mode: 'financed', mode: 'LTV %', ltv_pct: 75, interest_rate_pct: 7.0, term_years: 30, closing_costs_pct: 3 },
   income: { monthly_rent: 2400, monthly_other_income: 50, vacancy_pct: 6 },

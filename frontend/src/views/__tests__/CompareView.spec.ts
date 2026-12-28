@@ -75,6 +75,7 @@ describe('CompareView', () => {
     vi.mocked(compareEvaluations).mockResolvedValue(
       result([row('a'), row('b', { rank: null, status: 'unknown', metrics: none, archived: true })], [{ id: 'zz', reason: 'not_found' }]),
     )
+    const warn = vi.spyOn(console, 'warn')
     const w = await render([item('a'), item('b')])
     await boxes(w)[0]!.setValue(true)
     await boxes(w)[1]!.setValue(true)
@@ -100,6 +101,8 @@ describe('CompareView', () => {
     expect(w.get('table').element.closest('.table-wrap')).not.toBeNull() // scrolls on its own at 320px
     expect(w.findAll('th').find((h) => h.text().includes('All-In Cost'))!.text()).toContain('(ranked by)')
     expect(listEvaluations).toHaveBeenCalledTimes(2) // active + archived GETs only
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes('Invalid prop'))).toEqual([]) // no Vue prop-type warnings (headerClass)
+    warn.mockRestore()
   })
 
   it('renders an explicit 0 metric as a value, not Unknown', async () => {

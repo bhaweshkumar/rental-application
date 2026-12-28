@@ -24,7 +24,7 @@ async function seed(page: Page) {
     data: {
       expected_revision: 1,
       inputs: {
-        property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995 },
+        property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995, market_phase: 'Expansion' },
         purchase_price: 200000,
         financing: { mode: 'LTV %', ltv_pct: 75, interest_rate_pct: 7.0, term_years: 30, closing_costs_pct: 3 },
         income: { monthly_rent: 2400, monthly_other_income: 50, vacancy_pct: 6 },
@@ -83,9 +83,9 @@ test('interaction: keystroke to status, blur to Saved', async ({ page }, info) =
     await page.evaluate(() => ((window as unknown as { __m: object }).__m = {}))
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type(String(2500 + i))
-    await expect(page.getByRole('status')).toContainText('Unsaved')
+    await expect(page.locator('.save-status')).toContainText('Unsaved')
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('status')).toContainText('Saved at')
+    await expect(page.locator('.save-status')).toContainText('Saved at')
     const m = await page.evaluate(() => (window as unknown as { __m: Record<string, number> }).__m)
     // First keystroke of the burst is Ctrl+A; the typed digit that flips status is the first one after it.
     keyToStatus.push(m.dirty! - m.key!)

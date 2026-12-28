@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 // Backend fixture: backend/tests/test_evaluations_api.py FILLED. Expected strings are hardcoded
 // from that math (loan 150,000 at 7% for 30 years; NOI 19,536) so Vue is never the oracle.
 const FILLED = {
-  property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995 },
+  property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995, market_phase: 'Expansion' },
   purchase_price: 200000,
   financing: { purchase_mode: 'financed', mode: 'LTV %', ltv_pct: 75, interest_rate_pct: 7.0, term_years: 30, closing_costs_pct: 3 },
   income: { monthly_rent: 2400, monthly_other_income: 50, vacancy_pct: 6 },
@@ -69,11 +69,11 @@ test('failed save keeps the user on the step with the edit, and recovers on Retr
   await page.getByRole('button', { name: /^6 Analysis/ }).click()
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
   await expect(page).toHaveURL(/\/income$/)
-  await expect(page.getByRole('status')).not.toContainText('Saved')
+  await expect(page.locator('.save-status')).not.toContainText('Saved')
   await expect(page.getByLabel('Monthly rent')).toHaveValue('3000')
   await page.unroute('**/api/v1/evaluations/*')
   await page.getByRole('button', { name: 'Retry' }).click()
-  await expect(page.getByRole('status')).toContainText('Saved')
+  await expect(page.locator('.save-status')).toContainText('Saved')
   await page.getByRole('button', { name: /^6 Analysis/ }).click()
   await expect(value(page, 'effective_gross_income')).toHaveText('$34,404.00')
 })

@@ -59,6 +59,7 @@ test('keyboard only: create, fill every step, reach Analysis, with visible focus
 
   await enter(page, label('Asset type'), 'Single')
   await enter(page, label('State'), 'Texas')
+  await enter(page, label('Market phase'), 'Expansion')
   await enter(page, label('Square feet'), '1500')
   await enter(page, label('Year built'), '1995')
   await enter(page, label('Purchase price'), '200000')
@@ -91,7 +92,13 @@ test('keyboard only: create, fill every step, reach Analysis, with visible focus
   await enter(page, label('Interest rate'), '7')
   await enter(page, label('Loan term'), '30')
   await enter(page, label('Closing costs'), '3')
-  await tabTo(page, next('Analysis'), 'Shift+Tab') // Next/Back precede the fields in DOM order
+  await tabTo(page, next('Value-add'), 'Shift+Tab') // Next/Back precede the fields in DOM order
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/value_add$/)
+
+  // Value-add is optional: skip it.
+  await expect(next('Analysis')).toBeVisible()
+  await tabTo(page, next('Analysis')) // no fields to enter, so Tab forward from the page top
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/analysis$/)
 

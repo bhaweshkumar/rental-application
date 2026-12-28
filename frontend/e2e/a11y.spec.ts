@@ -6,7 +6,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const STEPS = ['property', 'income', 'expenses', 'financing', 'value_add']
 
 const FILLED = {
-  property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995 },
+  property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995, market_phase: 'Expansion' },
   purchase_price: 200000,
   financing: { purchase_mode: 'financed', mode: 'LTV %', ltv_pct: 75, interest_rate_pct: 7.0, term_years: 30, closing_costs_pct: 3 },
   income: { monthly_rent: 2400, monthly_other_income: 50, vacancy_pct: 6 },
@@ -43,7 +43,8 @@ const STR_FILLED = {
 }
 
 async function scan(page: Page) {
-
+  // base.css gates color transitions on no-preference; axe samples mid-transition otherwise (flaky color-contrast).
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze()
   const summary = violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
   expect(summary).toEqual([])
@@ -173,7 +174,7 @@ test.describe('axe', () => {
     await scan(page) // failed-save state (the user stays on the step)
     await page.unroute('**/api/v1/evaluations/*')
     await page.getByRole('button', { name: 'Retry' }).click()
-    await expect(page.getByRole('status')).toContainText('Saved')
+    await expect(page.locator('.save-status')).toContainText('Saved')
     await page.getByRole('button', { name: /^6 Analysis/ }).click()
     await expect(page.getByTestId('value-dscr')).toHaveText('Not available yet')
     await scan(page)

@@ -5,7 +5,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 // owner's servers occupy :8000 and :5173, and Playwright reuses them. Run after stopping them:
 // NODE_USE_SYSTEM_CA=1 npm run test:e2e
 const BASE = {
-  property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995 },
+  property: { state: 'Texas', asset_type: 'Single-Family', sq_ft: 1500, year_built: 1995, market_phase: 'Expansion' },
   purchase_price: 200000,
   income: { monthly_rent: 2400, monthly_other_income: 50, vacancy_pct: 6 },
   expenses: {
@@ -28,7 +28,7 @@ async function put(request: APIRequestContext, id: string, inputs: object) {
   const res = await request.put(`/api/v1/evaluations/${id}`, { data: { expected_revision: revision, inputs } })
   expect(res.ok()).toBeTruthy()
 }
-const saved = (page: Page) => expect(page.getByRole('status').filter({ hasText: /^\s*Saved(\s+at\b.*)?\s*$/ })).toBeVisible()
+const saved = (page: Page) => expect(page.locator('.save-status').filter({ hasText: /^\s*Saved(\s+at\b.*)?\s*$/ })).toBeVisible()
 async function fill(page: Page, label: string, v: string) {
   const f = page.getByLabel(label, { exact: true })
   await f.fill(v)
