@@ -6,6 +6,7 @@ from typing import Optional
 from app.models.domain import DealProfile, VersionedAssessment
 from app.models.domain.serialization import deal_from_record as _deal_from_record
 from app.services.calc.flip_service import calculate_flip, flip_inputs_from_profile
+from app.services.calc.multifamily_service import calculate_multifamily, multifamily_inputs_from_profile
 from app.services.calc.str_service import calculate_str, str_inputs_from_profile
 from app.services.calc.wholesale_service import calculate_wholesale, wholesale_inputs_from_profile
 from app.services.calc.results_blocks import (
@@ -51,6 +52,8 @@ def build_snapshot_payload(
         return _wholesale_snapshot_payload(deal, origin, revision, engine_version, evaluation_inputs)
     if strategy == "str":
         return _str_snapshot_payload(deal, origin, revision, engine_version, evaluation_inputs)
+    if strategy == "multifamily":
+        return _multifamily_snapshot_payload(deal, origin, revision, engine_version, evaluation_inputs)
     working = copy.deepcopy(deal)
     refresh_deal_calculations(working)
     assessment = build_assessment(working)
@@ -166,6 +169,33 @@ def _str_snapshot_payload(deal: DealProfile, origin: str, revision: int, engine_
                 "missing_fields": block["missing_fields"], "criteria_results": block["criteria_results"],
             },
             "str": block,
+        },
+        "availability": {},
+        "warnings": block["warnings"],
+        "missing_fields": list(block["missing_fields"]),
+    }
+
+
+def _multifamily_snapshot_payload(deal: DealProfile, origin: str, revision: int, engine_version: str, evaluation_inputs: Optional[dict]) -> dict:
+    """Schema v2 payload for a Multifamily evaluation (REQ-1910): inputs, criteria, the Multifamily block and its own missing list."""
+    block = calculate_multifamily(multifamily_inputs_from_profile(deal), engine_version)
+    return {
+        "schema_version": SNAPSHOT_SCHEMA_VERSION,
+        "engine_version": engine_version,
+        "origin": origin,
+        "strategy": "multifamily",
+        "source_revision": revision,
+        "inputs": {"evaluation": evaluation_inputs},
+        "assumptions": {
+            "criteria": {name: c["value"] for name, c in block["criteria"].items()},
+            "purchase_mode": deal.other_details.get("wizard_purchase_mode"),
+        },
+        "results": {
+            "evaluation": {
+                "status": block["verdict"]["status"], "reasons": block["verdict"]["reasons"],
+                "missing_fields": block["missing_fields"], "criteria_results": block["criteria_results"],
+            },
+            "multifamily": block,
         },
         "availability": {},
         "warnings": block["warnings"],

@@ -9,6 +9,7 @@ from typing import Optional
 
 from app.models.domain.domain import DealProfile
 from app.services.calc.flip_service import calculate_flip, flip_inputs_from_profile
+from app.services.calc.multifamily_service import calculate_multifamily, multifamily_inputs_from_profile
 from app.services.calc.str_service import calculate_str, str_inputs_from_profile
 from app.services.calc.wholesale_service import calculate_wholesale, wholesale_inputs_from_profile
 from app.services.calc.market_service import apply_market_assumptions, set_vacancy_override
@@ -31,7 +32,7 @@ from app.services.calc.verdict_service import (
 from app.services import strategies
 from app.models.schemas.evaluations import (
     DepreciationInputs, EvaluationInputs, FlipCriteriaInputs, FlipInputs, ProfitFirstTaps, ProjectionInputs, RefinanceInputs, ValueAddInputs,
-    StrCriteriaInputs, StrInputs, WholesaleCriteriaInputs, WholesaleInputs,
+    MultifamilyCriteriaInputs, MultifamilyInputs, StrCriteriaInputs, StrInputs, WholesaleCriteriaInputs, WholesaleInputs,
 )
 
 class ProviderSourceMismatch(ValueError):
@@ -154,7 +155,7 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs, *, scoped_zero:
         else:
             p.other_details.pop("criteria", None)
 
-    for group in ("value_add", "flip", "flip_criteria", "wholesale", "wholesale_criteria", "str", "str_criteria", "projection", "refinance", "depreciation", "profit_first"):
+    for group in ("value_add", "flip", "flip_criteria", "wholesale", "wholesale_criteria", "str", "str_criteria", "multifamily", "multifamily_criteria", "projection", "refinance", "depreciation", "profit_first"):
         group_in = getattr(inputs, group)
         if group_in is None:
             continue
@@ -164,7 +165,8 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs, *, scoped_zero:
             if value is None:
                 stored.pop(name, None)
             else:
-                stored[name] = value
+                # `units` rows are models; store plain dicts, replacing the list whole
+                stored[name] = [r.model_dump() for r in value] if name == "units" else value
         if stored:
             p.other_details[group] = stored
         else:
@@ -308,6 +310,10 @@ def compute_str_results(profile: DealProfile) -> dict:
     return calculate_str(str_inputs_from_profile(profile), ENGINE_VERSION)
 
 
+def compute_multifamily_results(profile: DealProfile) -> dict:
+    return calculate_multifamily(multifamily_inputs_from_profile(profile), ENGINE_VERSION)
+
+
 def expense_view(profile: DealProfile) -> dict:
     mode, total = expense_entry(profile)
     return {"mode": mode, "total_amount": total, "totals": expense_totals(profile)}
@@ -375,7 +381,7 @@ def inputs_view(profile: DealProfile) -> dict:
             )
         } | expense_view(profile),
         "rent_ready_repairs": vi.rent_ready_repairs,
-    } | _saved_value_add(profile) | _saved_projection(profile) | _saved_group(profile, "refinance", RefinanceInputs) | _saved_group(profile, "depreciation", DepreciationInputs) | _saved_group(profile, "profit_first", ProfitFirstTaps) | _saved_group(profile, "flip", FlipInputs) | _saved_group(profile, "flip_criteria", FlipCriteriaInputs) | _saved_group(profile, "wholesale", WholesaleInputs) | _saved_group(profile, "wholesale_criteria", WholesaleCriteriaInputs) | _saved_group(profile, "str", StrInputs) | _saved_group(profile, "str_criteria", StrCriteriaInputs) | _saved_sources(profile)
+    } | _saved_value_add(profile) | _saved_projection(profile) | _saved_group(profile, "refinance", RefinanceInputs) | _saved_group(profile, "depreciation", DepreciationInputs) | _saved_group(profile, "profit_first", ProfitFirstTaps) | _saved_group(profile, "flip", FlipInputs) | _saved_group(profile, "flip_criteria", FlipCriteriaInputs) | _saved_group(profile, "wholesale", WholesaleInputs) | _saved_group(profile, "wholesale_criteria", WholesaleCriteriaInputs) | _saved_group(profile, "str", StrInputs) | _saved_group(profile, "str_criteria", StrCriteriaInputs) | _saved_group(profile, "multifamily", MultifamilyInputs) | _saved_group(profile, "multifamily_criteria", MultifamilyCriteriaInputs) | _saved_sources(profile)
 
 
 def _saved_sources(profile: DealProfile) -> dict:
@@ -411,7 +417,7 @@ def detail_inputs_view(profile: DealProfile) -> dict:
     view["value_add"] = {f: saved.get(f) for f in ValueAddInputs.model_fields}
     saved_p = profile.other_details.get("projection") or {}
     view["projection"] = {f: saved_p.get(f) for f in ProjectionInputs.model_fields}
-    for group, model in (("refinance", RefinanceInputs), ("depreciation", DepreciationInputs), ("profit_first", ProfitFirstTaps), ("flip", FlipInputs), ("flip_criteria", FlipCriteriaInputs), ("wholesale", WholesaleInputs), ("wholesale_criteria", WholesaleCriteriaInputs), ("str", StrInputs), ("str_criteria", StrCriteriaInputs)):
+    for group, model in (("refinance", RefinanceInputs), ("depreciation", DepreciationInputs), ("profit_first", ProfitFirstTaps), ("flip", FlipInputs), ("flip_criteria", FlipCriteriaInputs), ("wholesale", WholesaleInputs), ("wholesale_criteria", WholesaleCriteriaInputs), ("str", StrInputs), ("str_criteria", StrCriteriaInputs), ("multifamily", MultifamilyInputs), ("multifamily_criteria", MultifamilyCriteriaInputs)):
         saved_g = profile.other_details.get(group) or {}
         view[group] = {f: saved_g.get(f) for f in model.model_fields}
     view["provider_sources"] = live_provider_sources(profile)
