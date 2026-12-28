@@ -34,7 +34,7 @@ const { toast, dismiss, pause, resume, runUndo } = useUndoToast()
   gap: var(--space-4);
   max-width: calc(100vw - 2rem);
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--p-surface-800);
   color: var(--p-surface-0);
   box-shadow: var(--shadow-overlay);
@@ -42,7 +42,7 @@ const { toast, dismiss, pause, resume, runUndo } = useUndoToast()
 .undo-toast.failed { background: var(--status-danger-text); }
 .undo-toast button {
   min-width: 44px;
-  min-height: 44px;
+  min-height: max(44px, var(--control-height));
   padding: 0 var(--space-4);
   border: var(--border-width) solid var(--p-surface-0);
   border-radius: var(--radius);

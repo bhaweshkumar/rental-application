@@ -43,5 +43,6 @@ function onKey(e: KeyboardEvent) {
 
 <style scoped>
 .backdrop { position: fixed; inset: 0; background: var(--overlay-backdrop); display: flex; align-items: center; justify-content: center; z-index: 50; padding: var(--space-3); }
-.panel { background: var(--color-surface); color: var(--color-text); border-radius: 8px; padding: var(--space-4); max-width: 32rem; width: 100%; max-height: 90vh; overflow: auto; }
+.panel h2 { margin: 0 0 var(--space-4); font-size: var(--text-xl); }
+.panel { background: var(--color-surface); color: var(--color-text); border-radius: var(--radius-card); padding: var(--card-padding); box-shadow: var(--shadow-overlay); max-width: 32rem; width: 100%; max-height: 90vh; overflow: auto; }
 </style>
