@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by agent review under the owner's delegation of 2026-12-27 (the owner can overturn it); not yet implemented.
+implemented, pending acceptance (e2e partly run)
 This is a UI behavior change on `/app/deals`. It adds no route, API field, backend file, migration or dependency.
 It builds on the Deals filters (REQ-806, REQ-1302) and the PrimeVue tables spec (`phase-12-primevue-tables-spec.md`).
 Source of the idea: the roadmap "Additional features" list; ideas from two public repos were read for ideas only and
