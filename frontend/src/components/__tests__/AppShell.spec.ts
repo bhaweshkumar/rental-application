@@ -51,7 +51,7 @@ describe('AppShell navigation (REQ-803)', () => {
     expect(primary(await shell('/app')).text()).not.toContain('Pipeline')
     const w = await shell('/app/deals/compare')
     const sub = w.get('ul.sub')
-    expect(sub.findAll('a').map((a) => a.text())).toEqual(['Pipeline', 'New analysis', 'Compare', 'Import', 'Market Coming soon'])
+    expect(sub.findAll('a').map((a) => a.text())).toEqual(['Pipeline', 'New analysis', 'Compare', 'Import', 'Market'])
     expect(sub.findAll('[aria-current]').map((el) => el.text())).toEqual(['Compare'])
   })
 

@@ -11,6 +11,7 @@ from app.routers.v1.deal_settings import router as deal_settings_router
 from app.routers.v1.evaluations import router as evaluations_router
 from app.routers.v1.actuals import router as actuals_router
 from app.routers.v1.imports import router as imports_router
+from app.routers.v1.market import router as market_router
 from app.routers.v1.providers import router as providers_router
 from app.routers.v1.tasks import router as tasks_router
 from app.routers.v1.webhooks import router as webhooks_router
@@ -24,7 +25,11 @@ api_v1_router.include_router(evaluations_router)
 api_v1_router.include_router(actuals_router)
 api_v1_router.include_router(imports_router)
 api_v1_router.include_router(providers_router)
+<<<<<<< HEAD
 api_v1_router.include_router(tasks_router)
+=======
+api_v1_router.include_router(market_router)
+>>>>>>> agents/phase-27-market-data-adapters
 api_v1_router.include_router(webhooks_router)
 
 # Phase 3 will add: from app.routers.v1.deals import deals_router, etc.

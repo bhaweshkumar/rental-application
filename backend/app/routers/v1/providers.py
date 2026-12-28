@@ -9,6 +9,7 @@ from pydantic import BaseModel, field_validator
 from app.auth.dependencies import get_current_user
 from app.config import get_settings
 from app.routers.v1.deals import _envelope
+from app.services.providers.market_cache import market_cache
 from app.services.providers.base import ERROR_MESSAGES, ProviderError
 from app.services.providers.rentcast import RentCastProvider
 from app.services.providers.settings_store import KEY_RE, ProviderSettingsStore, StoreUnsafeError, config_dir
@@ -95,18 +96,22 @@ def get_state(store: ProviderSettingsStore = Depends(get_store)) -> dict:
 @router.put("/key")
 def put_key(body: KeyBody, store: ProviderSettingsStore = Depends(get_store)) -> dict:
     _write(store.save_key, body.api_key)
+    market_cache.clear()  # the account may differ (Phase 27)
     return _envelope(_state(store))
 
 
 @router.delete("/key")
 def delete_key(store: ProviderSettingsStore = Depends(get_store)) -> dict:
     store.delete_key()
+    market_cache.clear()
     return _envelope(_state(store))
 
 
 @router.put("/consent")
 def put_consent(body: ConsentBody, store: ProviderSettingsStore = Depends(get_store)) -> dict:
     _write(store.set_consent, body.allowed)
+    if not body.allowed:
+        market_cache.clear()
     return _envelope(_state(store))
 
 

@@ -221,6 +221,29 @@ export const removeProviderKey = () => request<ProviderState>('DELETE', `${RC}/k
 export const setProviderConsent = (allowed: boolean) => request<ProviderState>('PUT', `${RC}/consent`, { allowed })
 export const testProvider = () => request<{ ok: boolean; code: string | null }>('POST', `${RC}/test`)
 export const lookupProvider = (address: string) => request<LookupResult>('POST', `${RC}/lookup`, { address })
+// Phase 27: read-only market figures; the server labels every figure (kind, unit, period, source, as_of).
+export interface MarketFigure {
+  key: string
+  label: string
+  value: number | null
+  unit: 'usd' | 'usd_per_month' | 'sqft' | 'count' | 'year'
+  period: 'monthly' | 'annual' | 'point_in_time' | null
+  range_low: number | null
+  range_high: number | null
+  as_of: string
+  source: string
+  kind: 'provider_estimate' | 'provider_record'
+}
+export interface MarketResult {
+  address_used: string
+  cached: boolean
+  stale_reason: 'network' | 'timeout' | null
+  as_of: string | null
+  source: string
+  figures: MarketFigure[]
+  sections: { name: 'property' | 'rent' | 'value'; status: 'available' | 'unavailable'; code: string | null }[]
+}
+export const lookupMarket = (address: string, refresh = false) => request<MarketResult>('POST', '/market/lookup', { address, refresh })
 export const createEvaluation = (body: EvaluationCreate) => request<EvaluationDetail>('POST', '/evaluations', body)
 export interface StrategyInfo { name: string; label: string; enabled: boolean }
 export const listStrategies = () => request<StrategyInfo[]>('GET', '/evaluations/strategies')

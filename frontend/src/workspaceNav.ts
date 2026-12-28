@@ -34,7 +34,7 @@ export const NAV: readonly NavEntry[] = [
       { id: 'deals-new', label: 'New analysis', path: '/app/deals/new', status: 'live', routes: ['deal-new'] },
       { id: 'deals-compare', label: 'Compare', path: '/app/deals/compare', status: 'live', routes: ['deals-compare'] },
       { id: 'deals-import', label: 'Import', path: '/app/deals/import', status: 'live', routes: ['deals-import'] },
-      { id: 'deals-market', label: 'Market', path: '/app/market', status: 'planned', routes: ['module-deals-market'] },
+      { id: 'deals-market', label: 'Market', path: '/app/market', status: 'live', routes: ['module-deals-market'] },
     ],
   },
   { id: 'portfolio', label: 'Portfolio', path: '/app/portfolio', status: 'planned', icon: 'portfolio', routes: ['module-portfolio'] },
