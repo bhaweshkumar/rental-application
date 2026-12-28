@@ -173,7 +173,7 @@ async function run() {
                 <strong v-if="row.archived"> (Archived)</strong>
               </template>
             </Column>
-            <Column v-for="m in COMPARE_METRICS" :key="m" :field="m" sortable :header-class="{ chosen: m === result.metric }" :body-class="{ num: true, chosen: m === result.metric }">
+            <Column v-for="m in COMPARE_METRICS" :key="m" :field="m" sortable :header-class="m === result.metric ? 'chosen' : undefined" :body-class="m === result.metric ? 'num chosen' : 'num'">
               <template #header>
                 {{ LABELS[m] }}<span v-if="m === result.metric" class="sr-only"> (ranked by)</span>
               </template>
