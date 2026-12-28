@@ -35,7 +35,7 @@
 - [Phase 11 Short-term rental strategy](phase-11-str-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
   (REQ-1201 to REQ-1211); spec 4 of 4 for Flip, Wholesale and STR.
 - [Phase 12 PrimeVue tables](phase-12-primevue-tables-spec.md): implemented, pending acceptance (e2e not run)
-- [Phase 13 Narrow-screen and target-size fixes](phase-13-narrow-screen-target-size-spec.md): approved 2026-12-27, not yet implemented (REQ-1401 to REQ-1405)
+- [Phase 13 Narrow-screen and target-size fixes](phase-13-narrow-screen-target-size-spec.md): approved 2026-12-27, implemented, pending acceptance (e2e partly run) (REQ-1401 to REQ-1405)
 - [Phase 8 Flip strategy](phase-8-flip-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
   (REQ-901 to REQ-912); spec 2 of 4 for Flip, Wholesale and STR; built on the Phase 6
   foundation and the Phase 7 `/app` route tree; not yet implemented.

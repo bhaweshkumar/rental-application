@@ -30,7 +30,7 @@
 - [Phase 9 Wholesale Strategy](2026-12-27-phase-9-wholesale-strategy.md): implemented, pending acceptance (e2e not run) (6 tasks, REQ-1001 to REQ-1011)
 - [Phase 11 Short-Term Rental Strategy](2026-12-27-phase-11-str-strategy.md): implemented, pending acceptance (e2e not run) (6 tasks, REQ-1201 to REQ-1211)
 - [Phase 12 PrimeVue Tables](2026-12-27-phase-12-primevue-tables.md): implemented, pending acceptance (e2e not run) (6 tasks, REQ-1301 to REQ-1307)
-- [Phase 13 Narrow-Screen and Target-Size](2026-12-27-phase-13-narrow-screen-target-size.md): approved 2026-12-27, not yet implemented (4 tasks, REQ-1401 to REQ-1405)
+- [Phase 13 Narrow-Screen and Target-Size](2026-12-27-phase-13-narrow-screen-target-size.md): approved 2026-12-27, implemented, pending acceptance (e2e partly run) (4 tasks, REQ-1401 to REQ-1405)
 - [Phase 8 Flip Strategy](2026-12-27-phase-8-flip-strategy.md): implemented, pending acceptance (e2e not run) (6 tasks, REQ-901 to REQ-912)
   2026-12-27, implemented, pending acceptance (e2e not run); plan for the Phase 7 workspace shell and route re-home spec.
 - [Phase 5 Lead Notifications](2026-12-25-phase-5-lead-notifications.md):
