@@ -40,6 +40,7 @@
 - [Phase 21 CSV import dry-run](phase-21-csv-import-dry-run-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 20 Saved views on Deals](phase-20-saved-views-deals-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 15 Quick mode verdict](phase-15-quick-mode-verdict-spec.md): implemented, pending acceptance (e2e partly run)
+- [Phase 18 Multifamily unit mix](phase-18-multifamily-unit-mix-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 17 Manual comps and ARV range](phase-17-manual-comps-arv-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 16 Sensitivity grid](phase-16-sensitivity-grid-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 8 Flip strategy](phase-8-flip-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
