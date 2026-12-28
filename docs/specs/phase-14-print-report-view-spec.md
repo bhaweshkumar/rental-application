@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft, revised after review (blocking issues 1 to 6 resolved), awaiting re-review.
+Approved by agent review under the owner's delegation of 2026-12-27 (the owner can overturn it); not yet implemented.
 
 It implements roadmap decision C16 (PDF export uses a print-optimized report view and the browser's Save as PDF; no
 server renderer) and respects C18 (share links are parked), both in `docs/plans/2026-12-25-platform-roadmap.md`.
