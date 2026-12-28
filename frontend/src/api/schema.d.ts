@@ -677,6 +677,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/{evaluation_id}/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Scenarios */
+        get: operations["list_scenarios_api_v1_evaluations__evaluation_id__scenarios_get"];
+        put?: never;
+        /** Create Scenario */
+        post: operations["create_scenario_api_v1_evaluations__evaluation_id__scenarios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/{evaluation_id}/scenarios/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare Scenarios
+         * @description Read-only: writes nothing to the evaluation, snapshots, decisions or activity feed.
+         */
+        post: operations["compare_scenarios_api_v1_evaluations__evaluation_id__scenarios_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/{evaluation_id}/scenarios/{scenario_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Scenario */
+        delete: operations["delete_scenario_api_v1_evaluations__evaluation_id__scenarios__scenario_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Scenario */
+        patch: operations["patch_scenario_api_v1_evaluations__evaluation_id__scenarios__scenario_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/evaluations/{evaluation_id}/sensitivity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sensitivity
+         * @description Read-only one-way or two-way sensitivity grid (Phase 16). Writes nothing; archived is readable (D10).
+         */
+        post: operations["sensitivity_api_v1_evaluations__evaluation_id__sensitivity_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/{evaluation_id}/status": {
         parameters: {
             query?: never;
@@ -943,9 +1019,9 @@ export interface components {
             };
             /**
              * Schema Version
-             * @constant
+             * @enum {integer}
              */
-            schema_version: 1;
+            schema_version: 1 | 2;
             /** Warnings */
             warnings: unknown[];
         } & {
@@ -1375,16 +1451,26 @@ export interface components {
         };
         /** FinancingInputs */
         FinancingInputs: {
+            /** Capex Reserve Pct */
+            capex_reserve_pct?: number | null;
             /** Closing Costs Pct */
             closing_costs_pct?: number | null;
             /** Down Payment */
             down_payment?: number | null;
+            /** Heloc Amount */
+            heloc_amount?: number | null;
+            /** Heloc Rate Pct */
+            heloc_rate_pct?: number | null;
             /** Interest Rate Pct */
             interest_rate_pct?: number | null;
             /** Ltv Pct */
             ltv_pct?: number | null;
             /** Mode */
             mode?: ("LTV %" | "Down Payment $") | null;
+            /** Pmi Rate Pct */
+            pmi_rate_pct?: number | null;
+            /** Points Pct */
+            points_pct?: number | null;
             /** Purchase Mode */
             purchase_mode?: ("cash" | "financed") | null;
             /** Term Years */
@@ -1568,7 +1654,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "ltr" | "flip" | "wholesale" | "str";
+            strategy: "ltr" | "flip" | "wholesale" | "str" | "multifamily";
             /** Term Years */
             term_years?: number | null;
             /** Use Suggestions */
@@ -1677,6 +1763,23 @@ export interface components {
              * Format: uuid4
              */
             operation_id: string;
+        };
+        /** SensitivityAxis */
+        SensitivityAxis: {
+            /**
+             * Input
+             * @enum {string}
+             */
+            input: "purchase_price" | "monthly_rent" | "interest_rate_pct" | "vacancy_pct";
+            /** Steps */
+            steps?: number[] | null;
+        };
+        /** SensitivityRequest */
+        SensitivityRequest: {
+            /** Axes */
+            axes: components["schemas"]["SensitivityAxis"][];
+            /** Metric */
+            metric?: ("monthly_cash_flow" | "dscr" | "cap_rate") | null;
         };
         /**
          * StrCriteriaInputs
@@ -3307,6 +3410,222 @@ export interface operations {
             };
         };
     };
+    list_scenarios_api_v1_evaluations__evaluation_id__scenarios_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_scenario_api_v1_evaluations__evaluation_id__scenarios_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_scenarios_api_v1_evaluations__evaluation_id__scenarios_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_scenario_api_v1_evaluations__evaluation_id__scenarios__scenario_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+                scenario_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_scenario_api_v1_evaluations__evaluation_id__scenarios__scenario_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+                scenario_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sensitivity_api_v1_evaluations__evaluation_id__sensitivity_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SensitivityRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_evaluation_status_api_v1_evaluations__evaluation_id__status_patch: {
         parameters: {
             query?: never;
@@ -3414,7 +3733,9 @@ export interface operations {
     };
     import_property_csv_api_v1_imports_property_csv_post: {
         parameters: {
-            query?: never;
+            query?: {
+                dry_run?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;

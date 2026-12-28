@@ -8,6 +8,7 @@ from dataclasses import fields
 from typing import Optional
 
 from app.models.domain.domain import DealProfile
+from app.services.calc.extras_service import calculate_extras, check_combined_ltv
 from app.services.calc.flip_service import calculate_flip, flip_inputs_from_profile
 from app.services.calc.multifamily_service import calculate_multifamily, multifamily_inputs_from_profile
 from app.services.calc.str_service import calculate_str, str_inputs_from_profile
@@ -35,6 +36,10 @@ from app.models.schemas.evaluations import (
     MultifamilyCriteriaInputs, MultifamilyInputs, StrCriteriaInputs, StrInputs, WholesaleCriteriaInputs, WholesaleInputs,
 )
 
+_VERDICT_EXTRAS = ("pmi_rate_pct", "capex_reserve_pct")
+_EXTRAS_INPUTS = ("pmi_rate_pct", "points_pct", "heloc_amount", "heloc_rate_pct", "capex_reserve_pct")
+
+
 class ProviderSourceMismatch(ValueError):
     """A provenance entry whose value is not the stored field value (REQ-522); args[0] is the key."""
 
@@ -56,7 +61,7 @@ def live_provider_sources(profile: DealProfile) -> dict:
     return {k: e for k, e in stored.items() if k in _SOURCE_FIELDS and _SOURCE_FIELDS[k](profile) == e.get("value")}
 
 
-ENGINE_VERSION = "2026.12.11"
+ENGINE_VERSION = "2026.12.12"
 # API step name -> verdict_service step name
 _MISSING_STEPS = {"property": "property", "income": "rent", "financing": "financing", "expenses": "expenses"}
 
@@ -120,7 +125,10 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs, *, scoped_zero:
             p.other_details["wizard_financing_mode"] = fg.mode
         if fg.purchase_mode is not None:
             p.other_details["wizard_purchase_mode"] = fg.purchase_mode
-        _set(cap, fg.model_copy(update={"mode": None, "purchase_mode": None}))
+        _set(cap, fg.model_copy(update={"mode": None, "purchase_mode": None, **{f: None for f in _EXTRAS_INPUTS}}))
+        for name in _EXTRAS_INPUTS:  # explicit null clears; 0 is kept
+            if name in fg.model_fields_set:
+                setattr(vi if name in _VERDICT_EXTRAS else cap, name, getattr(fg, name))
         if fg.closing_costs_pct is not None:
             cap.closing_costs_explicit = True
         if fg.interest_rate_pct is not None:
@@ -215,7 +223,19 @@ def apply_inputs(profile: DealProfile, inputs: EvaluationInputs, *, scoped_zero:
     else:
         p.other_details.pop("provider_sources")
     refresh_deal_calculations(p)
+    if p.capital_markets_details.heloc_amount:  # combined LTV above 100 is rejected, naming heloc_amount
+        check_combined_ltv(_extras_for(p))
     return p
+
+
+def _extras_for(p: DealProfile) -> dict:
+    cap, vi = p.capital_markets_details, p.verdict_inputs
+    return calculate_extras(
+        purchase_price=p.acquisition_details.purchase_price, loan_amount=cap.loan_amount,
+        cash_purchase=p.other_details.get("wizard_purchase_mode") == "cash", pmi_rate_pct=vi.pmi_rate_pct,
+        points_pct=cap.points_pct, heloc_amount=cap.heloc_amount, heloc_rate_pct=cap.heloc_rate_pct,
+        capex_reserve_pct=vi.capex_reserve_pct, annual_egi=None, annual_debt_service=None,
+    )
 
 
 def _missing(profile: DealProfile) -> dict[str, list[str]]:
@@ -247,7 +267,9 @@ def compute_results(profile: DealProfile, strategy: str = "ltr") -> dict:
     return strategies.get(strategy).compute_results(profile)
 
 
-def compute_ltr_results(profile: DealProfile) -> dict:
+def compute_ltr_results(profile: DealProfile, always_extras: bool = False) -> dict:
+    """always_extras=True (scenario compare) emits the Phase 28 keys for every profile; otherwise only when an
+    extra is set or a field is missing, so profiles without extras keep their pre-Phase-28 shape."""
     p = copy.deepcopy(profile)
     refresh_deal_calculations(p)
     vo, cap = p.verdict_outputs, p.capital_markets_details
@@ -256,6 +278,8 @@ def compute_ltr_results(profile: DealProfile) -> dict:
     missing = evaluation.missing_fields
     assessment = build_assessment(p)
     chosen = user_criteria(p)
+    extras = evaluation.extras or {}
+    show_extras = always_extras or extras.get("active") or bool(extras.get("missing_fields"))
     return {
         "engine_version": ENGINE_VERSION,
         "complete": not missing,
@@ -277,7 +301,9 @@ def compute_ltr_results(profile: DealProfile) -> dict:
                          if getattr(evaluation, metric).state == "available" else None)
                 for output, metric in _OUTPUT_METRICS.items()
             },
+            **(extras.get("values", {}) if show_extras else {}),
         },
+        **({"extras_state": extras["states"], "extras_missing_fields": extras["missing_fields"]} if show_extras else {}),
         "output_states": {
             output: getattr(evaluation, metric).state for output, metric in _OUTPUT_METRICS.items()
         },
@@ -343,10 +369,15 @@ def editable_view(profile: DealProfile) -> dict:
             "ltv_pct", "down_payment", "closing_costs_pct", "interest_rate_pct",
             "term_years", "closing_costs_explicit", "interest_rate_explicit",
             "term_years_explicit",
-        )},
+        )} | _extras_inputs(profile),
         # Provenance is a note about a value, not an input: it never bumps the revision (ADR-3).
         "other": {k: v for k, v in profile.other_details.items() if k not in ("evaluation", "provider_sources", "lead")},
     }
+
+
+def _extras_inputs(profile: DealProfile) -> dict:
+    return {n: getattr(profile.verdict_inputs if n in _VERDICT_EXTRAS else profile.capital_markets_details, n)
+            for n in _EXTRAS_INPUTS}
 
 
 def inputs_view(profile: DealProfile) -> dict:
@@ -368,7 +399,7 @@ def inputs_view(profile: DealProfile) -> dict:
             "ltv_pct": cap.ltv_pct, "down_payment": cap.down_payment,
             "interest_rate_pct": cap.interest_rate_pct, "term_years": cap.term_years,
             "closing_costs_pct": cap.closing_costs_pct,
-        },
+        } | {k: v for k, v in _extras_inputs(profile).items() if v is not None},  # set extras only: old shapes stay
         "income": {
             "monthly_rent": vi.monthly_rent, "monthly_other_income": vi.monthly_other_income,
             "vacancy_pct": vi.vacancy_pct, "vacancy_is_override": prop.vacancy_is_override,
@@ -420,6 +451,7 @@ def detail_inputs_view(profile: DealProfile) -> dict:
     for group, model in (("refinance", RefinanceInputs), ("depreciation", DepreciationInputs), ("profit_first", ProfitFirstTaps), ("flip", FlipInputs), ("flip_criteria", FlipCriteriaInputs), ("wholesale", WholesaleInputs), ("wholesale_criteria", WholesaleCriteriaInputs), ("str", StrInputs), ("str_criteria", StrCriteriaInputs), ("multifamily", MultifamilyInputs), ("multifamily_criteria", MultifamilyCriteriaInputs)):
         saved_g = profile.other_details.get(group) or {}
         view[group] = {f: saved_g.get(f) for f in model.model_fields}
+    view["financing"].update(_extras_inputs(profile))  # null means not set; 0 is a real value
     view["provider_sources"] = live_provider_sources(profile)
     view["comps_accepted"] = (profile.other_details.get("comps") or {}).get("accepted") or None
     cap = profile.capital_markets_details

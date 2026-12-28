@@ -52,6 +52,7 @@ from app.services.calc.comparison_service import (
     rank_metric_values,
 )
 from app.services.calc import sensitivity_service
+from app.services.calc.extras_service import CombinedLtvError
 from app.services.calc.analysis_history import build_snapshot_payload
 from app.services.calc import comps_service
 from app.services.calc.verdict_service import get_warnings
@@ -466,6 +467,8 @@ def update_evaluation(
     before = svc.editable_view(deal_from_record(deal.deal_data))
     try:
         profile = svc.apply_inputs(deal_from_record(deal.deal_data), request.inputs)
+    except CombinedLtvError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail={"code": "invalid_request", "field": str(exc), "message": "First-lien loan plus HELOC cannot exceed the purchase price."})
     except svc.ProviderSourceMismatch as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail={"code": "PROVIDER_SOURCE_MISMATCH", "field": str(exc), "message": "The applied provider value no longer matches the field."})
     _check_flip_loan(profile, request, new_strategy or deal.strategy)

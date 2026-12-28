@@ -13,6 +13,7 @@ from app.models.domain import (
     VersionedAssessment,
     VersionedEvaluation,
 )
+from app.services.calc.extras_service import calculate_extras
 from app.services.calc.financing_service import (
     calculate_loan_details,
     calculate_monthly_payment,
@@ -274,8 +275,30 @@ def evaluate_assessment(assessment: VersionedAssessment) -> VersionedEvaluation:
         annual_gross_rent = (monthly_rent + assessment.monthly_other_income) * 12
         egi_value = annual_gross_rent * (1 - vacancy_pct / 100.0)
 
+    extras = calculate_extras(
+        purchase_price=purchase_price,
+        loan_amount=loan_amount,
+        cash_purchase=assessment.purchase_mode == "cash",
+        pmi_rate_pct=assessment.pmi_rate_pct,
+        points_pct=assessment.points_pct,
+        heloc_amount=assessment.heloc_amount,
+        heloc_rate_pct=assessment.heloc_rate_pct,
+        capex_reserve_pct=assessment.capex_reserve_pct,
+        annual_egi=egi_value,
+        annual_debt_service=annual_debt_service,
+    )
+    ev = extras["values"]
+    heloc_unknown = extras["states"]["heloc_monthly_interest"] == "unknown"
+    # An unset PMI rate leaves today's results unchanged; a HELOC without a rate is unknown, never 0.
+    pmi_monthly = ev["pmi_monthly"] or 0.0
+    capex_annual = (ev["capex_reserve_monthly"] or 0.0) * 12
+    if heloc_unknown:
+        annual_debt_service = None
+    elif annual_debt_service is not None:
+        annual_debt_service += 12 * pmi_monthly + 12 * ev["heloc_monthly_interest"]
+
     if egi_value is not None and annual_expenses is not None:
-        noi_value = egi_value - annual_expenses
+        noi_value = egi_value - annual_expenses - capex_annual
 
     if noi_value is not None and annual_debt_service is not None:
         monthly_cash_flow_value = (noi_value - annual_debt_service) / 12
@@ -292,7 +315,10 @@ def evaluate_assessment(assessment: VersionedAssessment) -> VersionedEvaluation:
         and assessment.rent_ready_repairs is not None
         and down_payment is not None
     ):
-        total_cash_value = down_payment + assessment.closing_costs + assessment.rent_ready_repairs
+        total_cash_value = (
+            down_payment + assessment.closing_costs + assessment.rent_ready_repairs
+            + ev["points_cost"] - (assessment.heloc_amount or 0.0)
+        )
 
     if (
         noi_value is not None
@@ -303,6 +329,11 @@ def evaluate_assessment(assessment: VersionedAssessment) -> VersionedEvaluation:
         cash_on_cash_value = (
             (noi_value - annual_debt_service) / total_cash_value * 100.0
         )
+
+    if extras["active"]:  # money to cents once, at the end (ratios stay unrounded)
+        rnd = lambda v: None if v is None else round(v, 2)
+        noi_value, monthly_cash_flow_value, total_cash_value = rnd(noi_value), rnd(monthly_cash_flow_value), rnd(total_cash_value)
+        extras["values"] = {k: rnd(v) for k, v in extras["values"].items()}
 
     unavailable = lambda reason: EvaluationValue(
         state="unavailable",
@@ -388,6 +419,7 @@ def evaluate_assessment(assessment: VersionedAssessment) -> VersionedEvaluation:
         missing_fields=missing,
         status=status,
         reasons=reasons,
+        extras=extras,
     )
 
 
@@ -598,6 +630,11 @@ def build_assessment(deal: DealProfile) -> VersionedAssessment:
         term_years=capital.term_years if capital.term_years_explicit else None,
         closing_costs=capital.closing_costs if capital.closing_costs_explicit else None,
         rent_ready_repairs=inputs.rent_ready_repairs,
+        pmi_rate_pct=inputs.pmi_rate_pct,
+        points_pct=capital.points_pct,
+        heloc_amount=capital.heloc_amount,
+        heloc_rate_pct=capital.heloc_rate_pct,
+        capex_reserve_pct=inputs.capex_reserve_pct,
     )
 
 

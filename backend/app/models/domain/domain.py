@@ -75,6 +75,10 @@ class CapitalMarketsDetails:
     closing_costs_explicit: bool = False
     interest_rate_explicit: bool = False
     term_years_explicit: bool = False
+    # Phase 28 financing extras: None means not set, an explicit 0 is a real value.
+    points_pct: Optional[float] = None
+    heloc_amount: Optional[float] = None
+    heloc_rate_pct: Optional[float] = None
 
 
 @dataclass
@@ -110,6 +114,8 @@ class VerdictInputs:
     monthly_other_income: float = 0.0
     vacancy_pct: float = 5.0
     rent_ready_repairs: Optional[float] = None
+    pmi_rate_pct: Optional[float] = None  # Phase 28 extras; None means not set
+    capex_reserve_pct: Optional[float] = None
 
 
 @dataclass
@@ -154,6 +160,11 @@ class VersionedAssessment:
     rent_ready_repairs: Optional[float] = None
     monthly_cash_flow_target: float = 300.0
     dscr_target: float = 1.20
+    pmi_rate_pct: Optional[float] = None  # Phase 28 extras; None means not set
+    points_pct: Optional[float] = None
+    heloc_amount: Optional[float] = None
+    heloc_rate_pct: Optional[float] = None
+    capex_reserve_pct: Optional[float] = None
 
 
 @dataclass
@@ -168,6 +179,7 @@ class VersionedEvaluation:
     missing_fields: List[str] = field(default_factory=list)
     status: str = "investigate"
     reasons: List[str] = field(default_factory=list)
+    extras: Optional[dict] = None  # calculate_extras result (Phase 28)
 
 
 @dataclass

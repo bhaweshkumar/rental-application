@@ -164,7 +164,7 @@ export const MULTIFAMILY_CRITERIA_FIELDS: FieldDef[] = [
 const proj = (key: string, label: string, suggested: number, f: Partial<FieldDef> = {}): FieldDef =>
   ({ ...pct('projection', key, label), suggested, clearable: true, ...f })
 export const PROJECTION_FIELDS: FieldDef[] = [
-  proj('holding_period_years', 'Holding period', 5, { unit: 'years', min: 1, max: () => 10, integer: true }),
+  proj('holding_period_years', 'Holding period', 5, { unit: 'years', min: 1, max: () => 30, integer: true }),
   proj('rent_growth_pct', 'Annual rent growth', 3),
   proj('expense_growth_pct', 'Annual expense growth', 2),
   proj('discount_rate_pct', 'Discount rate', 5),

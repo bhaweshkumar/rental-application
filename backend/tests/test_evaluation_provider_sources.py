@@ -186,7 +186,7 @@ def test_stale_drop_in_stored_data_and_versions(client, h):
     assert snap["payload"]["schema_version"] == 2
     assert snap["payload"]["inputs"]["evaluation"]["provider_sources"]
     from app.services.evaluation_service import ENGINE_VERSION
-    assert ENGINE_VERSION == "2026.12.11"
+    assert ENGINE_VERSION == "2026.12.12"
     _put(client, h, eid, rev, {"income": {"monthly_rent": 2450}})
     with Session(engine) as s:
         deal = s.get(Deal, eid)

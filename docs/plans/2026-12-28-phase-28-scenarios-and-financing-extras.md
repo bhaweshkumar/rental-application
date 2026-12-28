@@ -15,7 +15,7 @@ scenario store with a side-by-side compare and a Scenarios tab. Profiles with no
 - First-lien LTV for the PMI gate is `loan_amount / purchase_price * 100` (equals `ltv_pct` in LTV mode and is exact in Down Payment mode). An `ltv_pct` override also switches the copy to `LTV %` mode so the refresh does not overwrite it.
 - Extras live in `verdict_inputs` (`pmi_rate_pct`, `capex_reserve_pct`) and `capital_markets_details` (`points_pct`, `heloc_amount`, `heloc_rate_pct`); old stored rows read as `None` through dataclass defaults.
 - A `None` PMI rate with first-lien LTV above 80 reports `pmi_monthly` null, state `unknown` and the missing field, but does not null the existing outputs (an unset extra leaves today's results unchanged, spec D11 and the golden criterion). A HELOC with `heloc_amount` above 0 and no rate nulls cash flow, DSCR, cash-on-cash and `annual_debt_service_incl_extras`.
-- When any extra is set, changed outputs are rounded to cents (DSCR to 2 decimals) once at the end; status and criteria use the unrounded values. With all extras unset nothing is rounded (identical to today).
+- When any extra is set, money outputs (NOI, cash flow, total cash required, the new outputs) are rounded to cents once at the end; ratios (DSCR, cap rate, cash-on-cash) stay unrounded so criteria checks are unaffected. With all extras unset nothing is rounded (identical to today).
 - The new numeric outputs sit in `results.outputs`; `extras_state` and `extras_missing_fields` are siblings of `outputs` in `results`.
 - Over-100 combined LTV: 422 naming `heloc_amount` on save (`apply_inputs`), `invalid_override` in scenarios.
 
