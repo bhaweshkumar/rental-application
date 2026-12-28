@@ -156,7 +156,7 @@ describe('EvaluationStepView', () => {
 
   it('expenses lists every Appendix A line with period in help text', async () => {
     const { w } = await mountAt('/app/deals/e1/expenses')
-    expect(w.findAll('input:not([type=radio])')).toHaveLength(7)
+    expect(w.findAll('fieldset.steps input:not([type=radio])')).toHaveLength(7)
     expect(w.get('#f-expenses-annual_insurance-help').text()).toContain('per year')
     expect(w.get('#f-expenses-monthly_hoa-help').text()).toContain('per month')
   })
