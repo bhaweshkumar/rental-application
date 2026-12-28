@@ -60,7 +60,7 @@ Goals:
 | D7 | Inbox shows lead notifications as one summary row (unread count and link to `LEADS_PATH`, `/app/deals?leads=new`), not per-lead rows. | List each lead. | Reuses the existing count; never returns contact data (REQ-541). |
 | D8 | Task delete is a hard delete. | Soft delete. | Single user, no audit need; tasks are not activity events. [Assumption.] |
 | D9 | Migration id is the next free id after `0002` at merge time (expected `0003`). | n/a | Single Alembic head rule. [Assumption: no other migration merges first.] Merge-order rule: held-item specs (p23 to p29) may also add migrations; migrations merge strictly one at a time in the order the orchestrator merges the branches; each later builder rebases, renumbers and re-points `down_revision` to the current head before merge. |
-| D11 | Soft-deleted deals (`Deal.status == 'deleted'`, `backend/app/models/db/deal.py`) are treated as absent. Their task rows are kept untouched (no cascade), excluded from the Inbox and summary, and every task endpoint for them returns 404 (create, list, PATCH, complete, reopen, snooze, unsnooze, delete). | Hard-delete tasks on soft delete; keep them reachable. | Soft delete is the deal's "gone" state; hiding tasks without destroying them keeps any future undelete lossless. [Evidence: `deleted` sentinel in `DealStatus`.] |
+| D11 | Soft-deleted deals (`Deal.status == 'deleted'`, `backend/app/models/db/deal.py`) are treated as absent. Their task rows are kept untouched (no cascade), excluded from the Inbox and its counts, and every task endpoint for them returns 404 (create, list, PATCH, complete, reopen, snooze, unsnooze, delete). | Hard-delete tasks on soft delete; keep them reachable. | Soft delete is the deal's "gone" state; hiding tasks without destroying them keeps any future undelete lossless. [Evidence: `deleted` sentinel in `DealStatus`.] |
 | D12 | The existing route name `module-inbox` is kept, now bound to `InboxView` (no rename). | Rename to `inbox`. | Zero change to `workspaceNav.ts` `routes` and to the router test row. |
 | D13 | Task PATCH has no `expected_revision`: single user, last write wins. Other C5 conventions apply: snake_case fields, `ResponseEnvelope`. | Add `expected_revision`. | Tasks are not revisioned records; no concurrent editors. [Assumption.] |
 | D14 | Instants are stored as naive UTC `DATETIME` (as other columns use `datetime.utcnow`), compared to a naive-UTC `now`, and serialized with a `Z` suffix; request instants are accepted only with a `Z` or offset and converted to naive UTC before storage. | Timezone-aware columns. | SQLite has no tz type; matches existing models. |
@@ -158,7 +158,7 @@ Goals:
 
 ## Non-Functional Requirements
 
-- **NFR-2701** Inbox and summary use the indexes below and issue a fixed number of queries
+- **NFR-2701** The Inbox endpoint uses the indexes below and issue a fixed number of queries
   regardless of task count. *Accept:* a test seeds 1,000 tasks and asserts the query count does not
   grow with task count. [Assumption: one-owner scale.]
 - **NFR-2702** No scheduler, thread, push or network call and no new dependency is added; all state
