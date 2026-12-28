@@ -65,6 +65,46 @@ describe('ReportView content (REQ-1503)', () => {
     expect(w.get('[data-testid="report-disclaimer"]').text()).toContain('not legal, tax, or investment advice')
   })
 
+  it('prints each verdict reason once when both sources hold the same sentences (REQ-2301)', async () => {
+    const both = ['Monthly cash flow meets the $300 target.', 'DSCR meets the 1.20 target.']
+    const p = ltr()
+    p.results.evaluation.reasons = both
+    p.results.evaluation.criteria_results = both.map((reason) => ({ reason }))
+    setup(p)
+    const w = await mountView()
+    for (const r of both) expect(w.text().split(r).length - 1).toBe(1)
+    expect(w.find('[data-testid="report-criteria"]').exists()).toBe(false)
+  })
+
+  it('keeps distinct reasons from both sources and renders no empty list (REQ-2301)', async () => {
+    setup(ltr())
+    let w = await mountView()
+    expect(w.get('[data-testid="report-reasons"]').findAll('li').map((l) => l.text())).toEqual(['Cash flow is thin.', 'DSCR meets the 1.20 target.'])
+    const p = ltr()
+    p.results.evaluation.reasons = []
+    p.results.evaluation.criteria_results = []
+    setup(p)
+    w = await mountView()
+    expect(w.find('[data-testid="report-reasons"]').exists()).toBe(false)
+  })
+
+  it('shows money in Key figures and money targets with $ and two decimals (REQ-2302)', async () => {
+    const p = ltr()
+    p.results.evaluation.metrics.noi = metric(19536)
+    p.results.evaluation.metrics.effective_gross_income = metric(30000)
+    p.results.evaluation.metrics.monthly_cash_flow = metric(630.05)
+    p.assumptions = { criteria: { monthly_cash_flow_target: 300, dscr_target: 1.2 } } as never
+    setup(p)
+    const w = await mountView()
+    const rows = w.get('[data-testid="report-kpis"]').findAll('tbody tr').map((r) => r.findAll('th,td').map((c) => c.text()))
+    for (const label of ['Net operating income (per year)', 'Effective gross income (per year)', 'Monthly cash flow (per month)']) {
+      expect(rows.find((r) => r[0] === label)![1]).toMatch(/^-?\$[\d,]+\.\d{2}$/)
+    }
+    const a = w.get('[data-testid="report-assumptions"]').text()
+    expect(a).toContain('Target: Monthly cash flow target$300.00')
+    expect(a).toContain('Target: Dscr target1.2')
+  })
+
   it.each([
     ['flip', { flip: { net_profit: 40000, roi_pct: 12.5, annualized_roi_pct: null, max_allowable_offer: 0, total_cash_needed: 1, costs: { all_in: 2 }, hold_months: 6 } }, 'Net profit$40,000.00', 'ROI12.50%'],
     ['wholesale', { wholesale: { net_wholesale_profit: 9000, fee_achievable: true } }, 'Net wholesale profit$9,000.00', 'Fee achievableYes'],

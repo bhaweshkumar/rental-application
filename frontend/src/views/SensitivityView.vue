@@ -30,7 +30,7 @@ const REASONS: Record<string, string> = {
   not_applicable: 'not applicable',
   incomplete: 'incomplete',
 }
-const MARKERS: Record<string, string> = { pass: 'Pass', fail: 'Fail', unknown: 'Criteria unknown', not_applicable: 'Criteria not applicable' }
+const MARKERS: Record<string, string> = { pass: 'Meets target', fail: 'Misses target', unknown: 'Criteria unknown', not_applicable: 'Criteria not applicable' }
 
 const first = ref<SensitivityInput>('purchase_price')
 const second = ref<SensitivityInput | ''>('monthly_rent')
@@ -115,6 +115,7 @@ const heat = (c: SensitivityCell | undefined) => (c && c.rank !== null ? `heat-$
       Row steps flex {{ result.axes[0]!.label }}<template v-if="result.mode === 'two_way'">; column steps flex {{ result.axes[1]!.label }}</template>.
       The cell marked "Base case" uses your saved inputs (engine {{ result.base.engine_version }}).
     </p>
+    <p data-testid="sens-legend">Color shows where a value ranks in this grid (green is highest), not whether it meets the target.</p>
     <div class="grid-scroll">
       <!-- PrimeVue's table container is what scrolls, so it is the focusable, named region. -->
       <DataTable :value="rows" :pt="{ table: { 'aria-label': 'Sensitivity grid' }, tableContainer: { tabindex: 0, role: 'region', 'aria-label': 'Sensitivity grid scroll area' } }">
@@ -137,6 +138,7 @@ const heat = (c: SensitivityCell | undefined) => (c && c.rank !== null ? `heat-$
 <style scoped>
 .controls { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; margin-bottom: var(--space-4); }
 .controls label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); }
+.controls select { font: inherit; padding: var(--space-2); min-width: 0; min-height: var(--target-min); }
 .grid-scroll { max-width: 100%; }
 .cell { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); border-radius: var(--radius); color: var(--color-text); }
 .tag { font-size: var(--text-xs); font-weight: 600; }

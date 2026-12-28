@@ -44,9 +44,12 @@ withDefaults(
   margin: var(--space-1) 0;
   font-size: var(--text-xl);
   font-weight: 700;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-x: auto;
 }
 .kpi-value.unknown {
+  white-space: normal;
+  overflow-wrap: anywhere;
   color: var(--color-text-muted);
   font-weight: 400;
   font-size: var(--text-md);

@@ -93,6 +93,7 @@ describe('AppShell breadcrumbs (REQ-805)', () => {
     ['/app/deals/new', ['Home', 'Deals', 'New analysis']],
     ['/app/deals/import', ['Home', 'Deals', 'Import']],
     ['/app/settings/integrations', ['Home', 'Settings']],
+    ['/app/deals/quick', ['Home', 'Deals', 'Quick verdict']],
   ])('%s', async (path, expected) => {
     expect(crumbText(await shell(path))).toEqual(expected)
   })
@@ -102,6 +103,8 @@ describe('AppShell breadcrumbs (REQ-805)', () => {
     ['/app/deals/e1/history', 'History'],
     ['/app/deals/e1/history/analysis/r1', 'Saved record'],
     ['/app/deals/e1/activity', 'Activity'],
+    ['/app/deals/e1/sensitivity', 'Sensitivity'],
+    ['/app/deals/e1/comps', 'Comps and ARV'],
   ])('deal route %s ends with %s and names the deal', async (path, last) => {
     const w = await shell(path, {}, 0, { id: 'e1', name: 'Maple St duplex' })
     expect(crumbText(w)).toEqual(['Home', 'Deals', 'Maple St duplex', last])

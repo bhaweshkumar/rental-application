@@ -59,6 +59,8 @@ const summary = computed(() => [
   { label: 'Purchase price', value: formatKpi(readPath(payload.value, 'inputs.evaluation.purchase_price'), 'money') },
 ])
 const kpis = computed(() => kpiRows(strategy.value, results.value))
+// Criteria that hold dollars; the other targets keep their plain value (Phase 22 D2).
+const MONEY_TARGETS = new Set(['monthly_cash_flow_target', 'min_net_profit'])
 const humanize = (k: string) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 const assumptions = computed(() => {
   const a = (payload.value?.assumptions ?? {}) as Record<string, unknown>
@@ -66,12 +68,16 @@ const assumptions = computed(() => {
   const criteria = Object.entries((a.criteria ?? {}) as Record<string, unknown>)
   return [
     ...flat.map(([k, v]) => ({ label: humanize(k), value: typeof v === 'boolean' ? (v ? 'Yes' : 'No') : v === null ? NOT_PROVIDED : String(v) })),
-    ...criteria.map(([k, v]) => ({ label: `Target: ${humanize(k)}`, value: v === null || v === undefined ? NOT_PROVIDED : String(v) })),
+    ...criteria.map(([k, v]) => ({ label: `Target: ${humanize(k)}`, value: MONEY_TARGETS.has(k) ? formatKpi(v, 'money') : v === null || v === undefined ? NOT_PROVIDED : String(v) })),
   ]
 })
 const missing = computed(() => ((payload.value?.missing_fields ?? []) as string[]))
 const warnings = computed(() => ((payload.value?.warnings ?? []) as { code: string; message: string }[]))
-const criteriaReasons = computed(() => (Array.isArray(evaluation.value.criteria_results) ? evaluation.value.criteria_results.map((c) => c.reason).filter(Boolean) : []))
+// The backend sends the same sentences in reasons and in criteria_results; print each distinct text once (Phase 22 D1).
+const reasons = computed(() => {
+  const fromCriteria = Array.isArray(evaluation.value.criteria_results) ? evaluation.value.criteria_results.map((c) => c.reason) : []
+  return [...new Set([...(evaluation.value.reasons ?? []), ...fromCriteria].filter((r): r is string => !!r))]
+})
 const asOf = computed(() => formatTimestamp(analysis.value?.created_at))
 const kindLabel = computed(() => (snapshotId.value ? 'Saved snapshot' : 'Latest analysis'))
 const print = () => window.print()
@@ -113,11 +119,8 @@ const print = () => window.print()
           <h2 id="r-decision">Strategy and verdict</h2>
           <p data-testid="report-strategy">Strategy: {{ STRATEGY_LABELS[strategy] ?? strategy }}</p>
           <p data-testid="report-verdict">Verdict: {{ assessmentLabel(evaluation.status) }}</p>
-          <ul v-if="evaluation.reasons?.length" data-testid="report-reasons">
-            <li v-for="r in evaluation.reasons" :key="r">{{ r }}</li>
-          </ul>
-          <ul v-if="criteriaReasons.length" data-testid="report-criteria">
-            <li v-for="r in criteriaReasons" :key="r">{{ r }}</li>
+          <ul v-if="reasons.length" data-testid="report-reasons">
+            <li v-for="r in reasons" :key="r">{{ r }}</li>
           </ul>
         </section>
 
