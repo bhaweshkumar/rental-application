@@ -94,7 +94,7 @@ Goals:
   - `baseline = 0` or `null` gives `variance_pct = null` with no exception; `actual = null` gives `variance = null` and `variance_pct = null`, never a variance against 0.
   - `actual = 0` against a non-zero baseline gives `variance = -baseline` and `variance_pct = -100.00`.
   - `favorable` is true for income above and expense below baseline, false for the reverse, `null` at zero variance or unknown.
-  - Totals follow D9: a month with rent and taxes only has `total_income.complete = false`, and its `noi` is `null` when no expense contributes... Rule restated for testing: a total is `null` if no contributing line is recorded, else the sum of recorded lines with `complete` false unless all contributing lines are recorded.
+  - Totals follow D9: a total is `null` if no contributing line is recorded; otherwise it is the sum of the recorded lines, with `complete` false unless every contributing line is recorded. A month with rent and taxes only has `total_income.complete = false` and `total_expenses.complete = false`.
   - Year to date: three recorded months give summed lines and `months_recorded = 3`; a month with a `null` line contributes nothing to that line's sum, and that line's YTD baseline sums only the months where the actual is recorded (like-for-like, tested).
   - The module imports neither FastAPI nor SQLModel.
 
