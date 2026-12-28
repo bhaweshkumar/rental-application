@@ -17,10 +17,12 @@ TODAY = date(2026, 12, 28)
 
 @pytest.fixture(autouse=True)
 def _clean(engine, monkeypatch):
-    with Session(engine) as s:
-        for t in reversed(SQLModel.metadata.sorted_tables):
-            s.exec(t.delete())
-        s.commit()
+    def wipe():
+        with Session(engine) as s:
+            for t in reversed(SQLModel.metadata.sorted_tables):
+                s.exec(t.delete())
+            s.commit()
+    wipe()
     monkeypatch.setattr(tasks_mod, "_now", lambda: NOW)
     monkeypatch.setenv("DEPLOYMENT_MODE", "local")
     monkeypatch.setenv("LOCAL_AUTH_DISABLED", "true")
@@ -28,6 +30,7 @@ def _clean(engine, monkeypatch):
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+    wipe()  # leave no local user behind for tests that assert reads do not create one
 
 
 @pytest.fixture(name="deal")
