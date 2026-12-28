@@ -361,3 +361,14 @@ const WH = '/webhooks/lead-intake'
 export const getWebhookState = () => request<WebhookState>('GET', WH)
 export const generateWebhookSecret = () => request<WebhookState & { secret: string }>('POST', `${WH}/secret`)
 export const deleteWebhookSecret = () => request<WebhookState>('DELETE', `${WH}/secret`)
+
+// Phase 25: owner default criteria. null = unset (the built-in applies); 0 is a value.
+export interface CriteriaDefaults {
+  monthly_cash_flow_target: number | null
+  dscr_target: number | null
+  built_in: { monthly_cash_flow_target: number; dscr_target: number }
+  updated_at: string | null
+}
+export const getCriteriaDefaults = () => request<CriteriaDefaults>('GET', '/deal-settings/criteria')
+export const putCriteriaDefaults = (body: { monthly_cash_flow_target: number | null; dscr_target: number | null }) =>
+  request<CriteriaDefaults>('PUT', '/deal-settings/criteria', body)

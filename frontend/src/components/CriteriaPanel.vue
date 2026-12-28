@@ -6,10 +6,10 @@ import { parseNumber } from '@/stepFields'
 import { useEvaluationStore } from '@/stores/evaluation'
 
 type Key = 'monthly_cash_flow' | 'dscr'
-interface Def { key: Key; field: 'monthly_cash_flow_target' | 'dscr_target'; label: string; suggested: number; max: number; fmt: (n: number) => string }
+interface Def { key: Key; field: 'monthly_cash_flow_target' | 'dscr_target'; label: string; max: number; fmt: (n: number) => string }
 const DEFS: Def[] = [
-  { key: 'monthly_cash_flow', field: 'monthly_cash_flow_target', label: 'Monthly cash flow target (US dollars per month)', suggested: 300, max: 1e12, fmt: (n) => formatCurrency(n) ?? '' },
-  { key: 'dscr', field: 'dscr_target', label: 'DSCR target (ratio)', suggested: 1.2, max: 100, fmt: (n) => formatRatio(n) ?? '' },
+  { key: 'monthly_cash_flow', field: 'monthly_cash_flow_target', label: 'Monthly cash flow target (US dollars per month)', max: 1e12, fmt: (n) => formatCurrency(n) ?? '' },
+  { key: 'dscr', field: 'dscr_target', label: 'DSCR target (ratio)', max: 100, fmt: (n) => formatRatio(n) ?? '' },
 ]
 const STATUS: Record<string, { icon: string; text: string }> = {
   met: { icon: '✓', text: 'Met' },
@@ -20,9 +20,15 @@ const STATUS: Record<string, { icon: string; text: string }> = {
 
 interface Result { criterion: string; status: string; reason: string }
 const store = useEvaluationStore()
-const criteria = computed(() => (store.results.criteria ?? {}) as Record<string, number | boolean>)
+const criteria = computed(() => (store.results.criteria ?? {}) as Record<string, number | boolean | string>)
 const results = computed(() => (store.results.criteria_results ?? []) as Result[])
 const isDefault = (d: Def) => criteria.value[`${d.field}_is_default`] !== false
+// REQ-2606: the suggestion is the server-resolved value; no number is hard-coded here (ADR-6).
+const hasValue = (d: Def) => typeof criteria.value[d.field] === 'number'
+const shown = (d: Def) => Number(criteria.value[d.field])
+const sourceOf = (d: Def): 'default' | 'built_in' | 'deal' =>
+  criteria.value[`${d.field}_source`] === 'default' ? 'default' : isDefault(d) ? 'built_in' : 'deal'
+const hint = (d: Def) => `${sourceOf(d) === 'default' ? 'Your default' : 'Built-in'}: ${d.fmt(shown(d))}`
 const stored = (d: Def) => (isDefault(d) ? '' : String(criteria.value[d.field] ?? ''))
 
 const text = ref<Record<Key, string>>({ monthly_cash_flow: '', dscr: '' })
@@ -48,9 +54,10 @@ function onInput(d: Def, v: string) {
 }
 const onBlur = () => { if (store.status === 'dirty') void store.flush() }
 function useSuggested(d: Def) {
-  text.value[d.key] = String(d.suggested)
+  const n = shown(d)
+  text.value[d.key] = String(n)
   errors.value[d.key] = ''
-  commit(d, d.suggested)
+  commit(d, n)
   void store.flush()
 }
 function reset(d: Def) {
@@ -76,7 +83,7 @@ const statusOf = (d: Def) => STATUS[resultFor(d)?.status ?? ''] ?? { icon: '', t
             :value="text[d.key]"
             inputmode="decimal"
             autocomplete="off"
-            :placeholder="isDefault(d) ? String(d.suggested) : undefined"
+            :placeholder="isDefault(d) && hasValue(d) ? String(shown(d)) : undefined"
             :aria-describedby="`crit-${d.key}-help`"
             :aria-invalid="errors[d.key] ? 'true' : undefined"
             @input="(e) => onInput(d, (e.target as HTMLInputElement).value)"
@@ -84,12 +91,14 @@ const statusOf = (d: Def) => STATUS[resultFor(d)?.status ?? ''] ?? { icon: '', t
           />
           <small :id="`crit-${d.key}-help`" class="field-help">
             <template v-if="isDefault(d)">
-              Suggested default: {{ d.fmt(d.suggested) }} (not yet confirmed; in use until you set a value).
-              <button type="button" :data-testid="`use-suggested-${d.key}`" @click="useSuggested(d)">Use suggested value</button>
+              <template v-if="hasValue(d)">
+                <span :data-testid="`source-${d.key}`">{{ hint(d) }}</span> (in use until you set a value).
+                <button type="button" :data-testid="`use-suggested-${d.key}`" @click="useSuggested(d)">Use this value</button>
+              </template>
             </template>
             <template v-else>
               Your value: {{ d.fmt(Number(criteria[d.field])) }}.
-              <button type="button" :data-testid="`reset-${d.key}`" @click="reset(d)">Reset to default ({{ d.fmt(d.suggested) }})</button>
+              <button type="button" :data-testid="`reset-${d.key}`" @click="reset(d)">Reset to default</button>
             </template>
           </small>
           <small v-if="errors[d.key]" class="field-error">{{ errors[d.key] }}</small>

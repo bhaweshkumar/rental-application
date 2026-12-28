@@ -314,7 +314,7 @@ async function setArchived(id: string, name: string, value: boolean) {
         @click="markAllSeen"
       />
     </p>
-    <p><RouterLink to="/app/deals/compare">Compare evaluations</RouterLink> | <RouterLink to="/app/deals/import">Import from CRM</RouterLink></p>
+    <p><RouterLink to="/app/deals/compare">Compare evaluations</RouterLink> | <RouterLink to="/app/deals/import">Import from CRM</RouterLink> | <RouterLink to="/app/deals/settings">Deal settings</RouterLink></p>
     <Message v-if="storageFailed" severity="warn" data-testid="storage-warning">Saving views and stars is unavailable in this browser. Your changes last for this visit only.</Message>
     <Message v-if="viewNotice" severity="warn" data-testid="view-notice">{{ viewNotice }}</Message>
     <p>
