@@ -19,6 +19,7 @@ def test_default_criteria_match_existing_verdicts(client, h):
     assert res["criteria"] == {
         "monthly_cash_flow_target": 300.0, "dscr_target": 1.2,
         "monthly_cash_flow_target_is_default": True, "dscr_target_is_default": True,
+        "monthly_cash_flow_target_source": "built_in", "dscr_target_source": "built_in",  # additive, REQ-2606
     }
     # classify_verdict defaults are unchanged for other callers
     assert classify_verdict(300, 1.2) == classify_verdict(300, 1.2, monthly_cash_flow_target=300.0, dscr_target=1.20)

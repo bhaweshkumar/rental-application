@@ -54,6 +54,7 @@ from app.services.calc.comparison_service import (
 from app.services.calc import sensitivity_service
 from app.services.calc.analysis_history import build_snapshot_payload
 from app.services.calc import comps_service
+from app.services.criteria_defaults_service import default_sources, resolve_criteria_defaults
 from app.services.calc.verdict_service import get_warnings
 
 router = APIRouter(prefix="/evaluations", tags=["evaluations"])
@@ -93,7 +94,18 @@ def _pipeline_status(deal: Deal) -> str:
     return value if value in PIPELINE_STATUSES else "analysis"
 
 
-def _detail(deal: Deal) -> dict:
+def _defaults(db: Session, current_user) -> dict:
+    """Owner default targets for one request (REQ-2601). A lookup failure raises; it never falls back to built-ins."""
+    owner_id = _deal_owner_id(db, current_user, create=False)
+    cf, dscr = resolve_criteria_defaults(db, owner_id)
+    return {"default_monthly_cash_flow_target": cf, "default_dscr_target": dscr}
+
+
+def _sources(db: Session, current_user) -> tuple[str, str]:
+    return default_sources(db, _deal_owner_id(db, current_user, create=False))
+
+
+def _detail(deal: Deal, db: Session, current_user) -> dict:
     profile = deal_from_record(deal.deal_data)
     meta = _meta(deal)
     return {
@@ -105,7 +117,9 @@ def _detail(deal: Deal) -> dict:
         "archived": bool(deal.archived),
         "status": _pipeline_status(deal),
         "inputs": svc.detail_inputs_view(profile) | ({"lead": lead} if (lead := profile.other_details.get("lead")) else {}),
-        "results": svc.compute_results(profile, deal.strategy),
+        "results": svc.compute_results(
+            profile, deal.strategy, **_defaults(db, current_user), default_sources=_sources(db, current_user),
+        ),
     }
 
 
@@ -160,12 +174,13 @@ def create_evaluation(
     _require_enabled(strategy)
     owner_id = _deal_owner_id(db, current_user)
     profile = svc.build_new_profile(request.name, request.address)
-    return _envelope(_detail(_create_deal(db, owner_id, profile, strategy)))
+    return _envelope(_detail(_create_deal(db, owner_id, profile, strategy), db, current_user))
 
 
 @router.post("/quick-analyze")
 def quick_analyze(
     request: QuickRequest,
+    db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
     """Stateless Quick verdict (REQ-1603): reads nothing, stores nothing, writes no activity."""
@@ -176,7 +191,7 @@ def quick_analyze(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"code": "strategy_not_available", "strategy": request.strategy},
         )
-    return _envelope(compute_quick_results(request))
+    return _envelope(compute_quick_results(request, **_defaults(db, current_user), default_sources=_sources(db, current_user)))
 
 
 @router.get("")
@@ -256,6 +271,7 @@ def compare_evaluations(
     if not 2 <= len(unique) <= 6:
         raise HTTPException(status_code=422, detail="Select 2 to 6 distinct evaluations")
     owner_id = _deal_owner_id(db, current_user, create=False)
+    defaults = _defaults(db, current_user)
     loaded, excluded = [], []
     for eid in unique:
         try:
@@ -268,7 +284,7 @@ def compare_evaluations(
             excluded.append({"id": deal.id, "reason": "unsupported_strategy"})
             continue
         try:
-            results = svc.compute_results(deal_from_record(deal.deal_data), deal.strategy)
+            results = svc.compute_results(deal_from_record(deal.deal_data), deal.strategy, **defaults)
             complete, metrics = results["complete"], _compare_metrics(results)
         except Exception:  # REQ-013: unreadable saved data is an Unknown row, never a 500
             complete, metrics = False, dict.fromkeys(METRIC_LABELS)
@@ -337,7 +353,7 @@ def get_evaluation(
     current_user: User | LocalPrincipal = Depends(get_current_user),
 ) -> dict:
     deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user, create=False))
-    return _envelope(_detail(deal))
+    return _envelope(_detail(deal, db, current_user))
 
 
 def _set_archived(db: Session, evaluation_id: str, current_user, value: bool) -> dict:
@@ -345,7 +361,7 @@ def _set_archived(db: Session, evaluation_id: str, current_user, value: bool) ->
     # Idempotent; archiving never touches revision, snapshots, or decisions.
     if bool(deal.archived) != value:
         deal = deal_repo.update(db, db_obj=deal, updates={"archived": value})
-    return _envelope(_detail(deal))
+    return _envelope(_detail(deal, db, current_user))
 
 
 @router.post("/{evaluation_id}/archive")
@@ -390,7 +406,7 @@ def set_evaluation_status(
     except ValueError:
         db.rollback()
         raise _not_found()
-    return _envelope(_detail(updated))
+    return _envelope(_detail(updated, db, current_user))
 
 
 @router.post("/{evaluation_id}/lead/seen")
@@ -499,7 +515,7 @@ def update_evaluation(
         )
     except ValueError:
         raise _not_found()
-    return _envelope(_detail(updated))
+    return _envelope(_detail(updated, db, current_user))
 
 
 @router.post("/{evaluation_id}/duplicate")
@@ -518,7 +534,7 @@ def duplicate_evaluation(
         comps.pop("accepted", None)
         for item in comps.get("items", []):
             item["id"] = str(uuid.uuid4())
-    return _envelope(_detail(_create_deal(db, owner_id, profile, deal.strategy)))
+    return _envelope(_detail(_create_deal(db, owner_id, profile, deal.strategy), db, current_user))
 
 
 def _comps_block(profile) -> dict:
@@ -618,10 +634,12 @@ def accept_comps(
         **suggestion, "accepted_at": datetime.now(timezone.utc).isoformat(),
     }
     updated = _save_comps_block(db, deal, owner_id, profile, bump=svc.editable_view(profile) != before)
-    return _envelope(_detail(updated))
+    return _envelope(_detail(updated, db, current_user))
 
 
-def _snapshot_builder(origin: str, revision: int, decision_type: str | None = None, acknowledged=None):
+def _snapshot_builder(
+    origin: str, revision: int, decision_type: str | None = None, acknowledged=None, defaults: dict | None = None,
+):
     """Builds the server payload from stored deal_data; runs after the revision CAS (ADR-7)."""
 
     def build(deal_row: Deal) -> dict:
@@ -635,6 +653,7 @@ def _snapshot_builder(origin: str, revision: int, decision_type: str | None = No
             evaluation_inputs=svc.inputs_view(profile),
             strategy=deal_row.strategy,
             comps=_comps_snapshot(profile),
+            **(defaults or {}),
         )
         if decision_type is not None:
             missing = strategy.missing_fields(profile)
@@ -690,7 +709,7 @@ def save_analysis(
             user_id=owner_id,
             expected_revision=request.expected_revision,
             operation_id=str(request.operation_id),
-            build_payload=_snapshot_builder("save", request.expected_revision),
+            build_payload=_snapshot_builder("save", request.expected_revision, defaults=_defaults(db, current_user)),
         )
         db.commit()
     except RevisionConflictError as exc:
@@ -716,7 +735,7 @@ def decision_readiness(
 ) -> dict:
     deal, _ = _load(db, evaluation_id, _deal_owner_id(db, current_user, create=False))
     profile = deal_from_record(deal.deal_data)
-    results = svc.compute_results(profile, deal.strategy)
+    results = svc.compute_results(profile, deal.strategy, **_defaults(db, current_user))
     missing = results["missing_fields"]
     latest = db.exec(
         select(DealVerdict)
@@ -767,6 +786,7 @@ def record_decision(
             acknowledged_warnings=acknowledged,
             build_payload=_snapshot_builder(
                 "decision", request.expected_revision, request.decision_type, acknowledged,
+                defaults=_defaults(db, current_user),
             ),
         )
         db.commit()
@@ -941,6 +961,7 @@ def sensitivity(
     try:
         data = sensitivity_service.run(
             deal_from_record(deal.deal_data), deal.strategy, [a.model_dump() for a in body.axes], body.metric,
+            **_defaults(db, current_user),
         )
     except sensitivity_service.NotSupported:
         raise HTTPException(status_code=409, detail={

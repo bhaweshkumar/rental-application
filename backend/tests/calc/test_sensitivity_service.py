@@ -101,8 +101,8 @@ def test_incomplete_cell_is_null_only_for_that_cell(monkeypatch):
     real = entry.compute_results
     calls = {"n": 0}
 
-    def flaky(profile):
-        res = real(profile)
+    def flaky(profile, **kw):
+        res = real(profile, **kw)
         calls["n"] += 1
         if calls["n"] == 3:
             res = {**res, "complete": False}

@@ -4,6 +4,7 @@ Authoritative domain models for the rental underwriting platform.
 All application code should import from this module (or from app.models.domain).
 Do NOT import from src.logic.models, src.shared.models, or the root models.py.
 """
+from app.constants.criteria_defaults import BUILT_IN_DSCR_TARGET, BUILT_IN_MONTHLY_CASH_FLOW_TARGET
 import uuid
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional
@@ -152,8 +153,8 @@ class VersionedAssessment:
     term_years: Optional[int] = None
     closing_costs: Optional[float] = None
     rent_ready_repairs: Optional[float] = None
-    monthly_cash_flow_target: float = 300.0
-    dscr_target: float = 1.20
+    monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET
+    dscr_target: float = BUILT_IN_DSCR_TARGET
 
 
 @dataclass

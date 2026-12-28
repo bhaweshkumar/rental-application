@@ -6,6 +6,8 @@ import copy
 from bisect import bisect_left
 from typing import Optional
 
+from app.constants.criteria_defaults import BUILT_IN_DSCR_TARGET, BUILT_IN_MONTHLY_CASH_FLOW_TARGET
+
 METRICS = ("monthly_cash_flow", "dscr", "cap_rate")
 MAX_STEPS = 9
 # input -> (unit, default steps, label)
@@ -75,7 +77,7 @@ def _ranks(values: list) -> list:
     return [None if v is None else min(4, bisect_left(live, v) * 5 // len(live)) for v in values]
 
 
-def _flex_run(profile, flexes, loan, compute):
+def _flex_run(profile, flexes, loan, compute, defaults=None):
     """Flex a deep copy and run the engine once. Returns (flexed_value, reason, engine result or None)."""
     p = copy.deepcopy(profile)
     reason = None
@@ -88,7 +90,7 @@ def _flex_run(profile, flexes, loan, compute):
             _write(p, name, value)
     if reason:
         return None, reason, None
-    res = compute(p)
+    res = compute(p, **(defaults or {}))
     return _read(p, flexes[0][0]), (None if res["complete"] else "incomplete"), res
 
 
@@ -107,7 +109,8 @@ def _metric_cell(flexed, reason, res, metric) -> dict:
     return out
 
 
-def run(profile, strategy: str, axes: list[dict], metric: Optional[str], check_base: bool = True) -> dict:
+def run(profile, strategy: str, axes: list[dict], metric: Optional[str], check_base: bool = True,
+        *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET) -> dict:
     """axes: [{input, steps?}] (1 = one-way, 2 = two-way). metric is used by two-way only."""
     from app.services import strategies  # lazy: strategies imports the engine lazily too
 
@@ -128,7 +131,8 @@ def run(profile, strategy: str, axes: list[dict], metric: Optional[str], check_b
         raise ValueError("metric required for two-way")
 
     compute = strategies.get(strategy).compute_results
-    base = compute(profile)
+    defaults = {"default_monthly_cash_flow_target": default_monthly_cash_flow_target, "default_dscr_target": default_dscr_target}
+    base = compute(profile, **defaults)
     if check_base and not base["complete"]:
         raise IncompleteBase(list(base["missing_fields"]))
     loan = (base["financing"]["loan_amount"] or 0) > 0 if "financing" in base else True
@@ -136,7 +140,7 @@ def run(profile, strategy: str, axes: list[dict], metric: Optional[str], check_b
     if len(spec) == 1:
         name, unit, _, steps = spec[0]
         for i, s in enumerate(steps):
-            run_ = _flex_run(profile, [(name, unit, s)], loan, compute)
+            run_ = _flex_run(profile, [(name, unit, s)], loan, compute, defaults)
             for j, m in enumerate(METRICS):
                 cells.append({"row_index": i, "col_index": j, "step_label": _label(unit, s),
                               **_metric_cell(*run_, m), "is_base": s == 0})
@@ -149,7 +153,7 @@ def run(profile, strategy: str, axes: list[dict], metric: Optional[str], check_b
         (n1, u1, _, s1), (n2, u2, _, s2) = spec
         for i, a in enumerate(s1):
             for j, b in enumerate(s2):
-                run_ = _flex_run(profile, [(n1, u1, a), (n2, u2, b)], loan, compute)
+                run_ = _flex_run(profile, [(n1, u1, a), (n2, u2, b)], loan, compute, defaults)
                 cells.append({"row_index": i, "col_index": j, "step_label": f"{_label(u1, a)} / {_label(u2, b)}",
                               **_metric_cell(*run_, metric), "is_base": a == 0 and b == 0})
         for c, r in zip(cells, _ranks([c["value"] for c in cells])):

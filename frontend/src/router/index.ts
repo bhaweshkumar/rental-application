@@ -19,6 +19,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/app/deals/quick', name: 'deal-quick', component: () => import('@/views/QuickView.vue'), meta: { section: 'deals', title: 'Quick verdict' } },
   { path: '/app/deals/compare', name: 'deals-compare', component: () => import('@/views/CompareView.vue'), meta: { section: 'deals', title: 'Compare' } },
   { path: '/app/deals/import', name: 'deals-import', component: () => import('@/views/ImportView.vue'), meta: { section: 'deals', title: 'Import' } },
+  { path: '/app/deals/settings', name: 'deal-settings', component: () => import('@/views/DealSettingsView.vue'), meta: { section: 'deals', title: 'Deal settings' } }, // before /app/deals/:id/... (D9)
   { path: '/app/deals/:id/history', name: 'deal-history', component: () => import('@/views/HistoryView.vue'), meta: { section: 'deals', title: 'History' } },
   {
     path: '/app/deals/:id/history/:kind/:recordId',

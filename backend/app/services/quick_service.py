@@ -6,6 +6,7 @@ builders (build_new_profile, apply_inputs, compute_ltr_results) are called uncha
 import copy
 from dataclasses import replace
 
+from app.constants.criteria_defaults import BUILT_IN_DSCR_TARGET, BUILT_IN_MONTHLY_CASH_FLOW_TARGET
 from app.models.domain.domain import DealProfile
 from app.models.schemas.evaluations import EvaluationInputs
 from app.models.schemas.quick import QuickRequest
@@ -70,7 +71,11 @@ def build_quick_profile(req: QuickRequest) -> DealProfile:
     return p
 
 
-def compute_quick_results(req: QuickRequest) -> dict:
+def compute_quick_results(
+    req: QuickRequest,
+    *, default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET, default_dscr_target: float = BUILT_IN_DSCR_TARGET,
+    default_sources: tuple[str, str] = ("built_in", "built_in"),
+) -> dict:
     p = copy.deepcopy(build_quick_profile(req))
     blank_vacancy = p.verdict_inputs.vacancy_pct is None
     if blank_vacancy:
@@ -79,7 +84,7 @@ def compute_quick_results(req: QuickRequest) -> dict:
     if blank_vacancy:
         p.verdict_inputs.vacancy_pct = None
     vo, cap = p.verdict_outputs, p.capital_markets_details
-    assessment = build_assessment(p)
+    assessment = build_assessment(p, default_monthly_cash_flow_target=default_monthly_cash_flow_target, default_dscr_target=default_dscr_target)
     evaluation = evaluate_assessment(assessment)
     names = [*evaluation.missing_fields,
              *(n for step in ("rent", "expenses", "financing") for n in get_missing_fields_for_step(step, p))]
@@ -102,6 +107,8 @@ def compute_quick_results(req: QuickRequest) -> dict:
             "dscr_target": assessment.dscr_target,
             "monthly_cash_flow_target_is_default": True,
             "dscr_target_is_default": True,
+            "monthly_cash_flow_target_source": default_sources[0],
+            "dscr_target_source": default_sources[1],
         },
         "criteria_results": evaluate_criteria(assessment, evaluation),
         "verdict": {"status": evaluation.status, "reasons": list(evaluation.reasons)},

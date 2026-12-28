@@ -79,6 +79,9 @@ def test_matches_wizard_profile():
         "expenses": {"mode": "monthly_total", "total_amount": 900}}))
     wr = svc.compute_ltr_results(w)
     for k in ("outputs", "output_states", "criteria", "criteria_results", "financing", "verdict"):
+        if k == "criteria":  # `*_source` is added by compute_results, not compute_ltr_results (REQ-2606)
+            assert q[k] == wr[k] | {"monthly_cash_flow_target_source": "built_in", "dscr_target_source": "built_in"}
+            continue
         assert q[k] == wr[k], k
 
 

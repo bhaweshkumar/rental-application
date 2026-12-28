@@ -18,6 +18,7 @@ describe('workspace routes (REQ-801)', () => {
     ['/app/deals/new', 'deal-new'],
     ['/app/deals/compare', 'deals-compare'],
     ['/app/deals/import', 'deals-import'],
+    ['/app/deals/settings', 'deal-settings'],
     ['/app/deals/d1/history', 'deal-history'],
     ['/app/deals/d1/history/analysis/r1', 'deal-snapshot'],
     ['/app/deals/d1/activity', 'deal-activity'],

@@ -8,12 +8,11 @@ import copy
 from dataclasses import dataclass, field
 from typing import Optional
 
+from app.constants.criteria_defaults import BUILT_IN_DSCR_TARGET, BUILT_IN_MONTHLY_CASH_FLOW_TARGET
 from app.models.domain.domain import DealProfile
 from app.services.calc.profit_first_service import round_to_cents
 from app.services.calc.verdict_service import get_missing_fields_for_step, refresh_deal_calculations
 
-DEFAULT_MONTHLY_CASH_FLOW_TARGET = 300.0
-DEFAULT_DSCR_TARGET = 1.20
 MONTH_DAYS = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)  # D4: non-leap year, 365 nights
 YEAR_NIGHTS = 365
 
@@ -168,13 +167,17 @@ def _times(a: Optional[float], b: Optional[float], div: float = 1.0) -> Optional
     return None if a is None or b is None else a * b / div
 
 
-def calculate_str(i: StrInputs, engine_version: str) -> dict:
+def calculate_str(i: StrInputs, engine_version: str,
+    *,
+    default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET,
+    default_dscr_target: float = BUILT_IN_DSCR_TARGET,
+) -> dict:
     """The STR results block. Formulas: spec "Financial Constraints"."""
     missing = missing_fields(i)
     price, stay = _price(i), _stay(i)
     cash = i.purchase_mode == "cash"
-    target = DEFAULT_MONTHLY_CASH_FLOW_TARGET if i.monthly_cash_flow_target is None else i.monthly_cash_flow_target
-    dscr_target = DEFAULT_DSCR_TARGET if i.dscr_target is None else i.dscr_target
+    target = default_monthly_cash_flow_target if i.monthly_cash_flow_target is None else i.monthly_cash_flow_target
+    dscr_target = default_dscr_target if i.dscr_target is None else i.dscr_target
 
     months = _month_values(i)
     nights = None if months is None else sum(d * o / 100 for _, o, d in months)

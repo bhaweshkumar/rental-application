@@ -21,7 +21,10 @@ def test_all_five_strategies_enabled():
 
 def test_ltr_dispatch_equals_direct_functions():
     p = _profile(200000)
-    assert svc.compute_results(p) == svc.compute_results(p, "ltr") == strategies.get("ltr").compute_results(p)
+    direct = strategies.get("ltr").compute_results(p)
+    assert svc.compute_results(p) == svc.compute_results(p, "ltr")
+    # the dispatcher adds only the additive `*_source` keys (REQ-2606)
+    assert {k: v for k, v in svc.compute_results(p)["criteria"].items() if not k.endswith("_source")} == direct["criteria"]
     assert svc.is_complete(p) is False
 
 
