@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft, awaiting review. It builds on the Phase 5 enrichment spec (`phase-5-enrichment-arv-spec.md`, which
+Draft, revised after review (money boundary, snapshot, accept and duplicate rules, shared files); awaiting re-review. It builds on the Phase 5 enrichment spec (`phase-5-enrichment-arv-spec.md`, which
 treats provider comparables as reference only), the Phase 8 Flip spec and the Phase 9 Wholesale spec (both
 read the shared `value_add.arv`). Platform sources: `docs/specs/platform/goals-and-build-spec.md` (M25.1
 `comps_service`, M25.4) and `docs/specs/platform/ux-routes-flows-spec.md` section 5.7 (Comps & ARV, route
@@ -35,7 +35,13 @@ Goals:
 - Two endpoints under `/api/v1/evaluations/{id}/comps`, using `ResponseEnvelope`.
 - A comps screen at `/app/deals/:id/comps`, reached from the "Rehab and ARV" step and the Flip and Wholesale
   steps by a link.
-- The accept-ARV step, its provenance label and its history entry.
+- The accept-ARV step and its provenance label. Accept writes no activity event and no history row of its own
+  (D14); the evidence reaches history through the next saved snapshot (D11).
+- Shared-file changes, all small: `backend/app/models/schemas/evaluations.py` (new comps request and response
+  models, D15), `backend/app/services/evaluation_service.py` (`detail_inputs_view` exposes the accepted
+  block, D15), `backend/app/routers/v1/evaluations.py` (two routes; duplicate drops `accepted`, D17),
+  `backend/app/services/calc/analysis_history.py` (snapshot carries comps, D14), `frontend/src/stepFields.ts`
+  and `frontend/src/steps.ts` (ARV link and label, D18), `docs/specs/README.md` (index row for this spec).
 
 ### Out of scope
 
@@ -70,10 +76,15 @@ Goals:
 | D6 | ARV suggestion = median of adjusted prices of included comps. Low and high = 25th and 75th percentile by linear interpolation between closest ranks (the common "type 7" method). Needs at least 3 included comps, otherwise suggestion, low, high and confidence are all null ("Unknown", never 0). | Platform rule M25.4 and UX 5.7 name median and 25th to 75th. Fewer than 3 points make a percentile meaningless. |
 | D7 | Confidence: `high` when at least 5 included comps and spread (high minus low) / suggestion is 0.10 or less; `medium` when at least 3 and spread is 0.20 or less; else `low`. [Assumption] | Simple, explainable thresholds. They are my estimate, not market-validated; they are constants shown in the UI help text so the owner can tune them. |
 | D8 | The ARV is on adjusted sale price, not on price per square foot times the subject's size. Price per square foot is shown for information and sanity checking. | Avoids needing the subject's confirmed sq ft (it may be Unknown) and a second rounding path. |
-| D9 | Accepting writes `value_add.arv` via the same input path as a typed ARV (`apply_inputs`), and records `comps.accepted = {arv, low, high, confidence, comp_count, accepted_at}`. Editing ARV by hand afterwards removes the label (as Phase 5 D-3). Accept is a distinct request from saving comps. | P3: never auto-applied. Reusing the existing path keeps Flip and Wholesale results unchanged in logic. |
+| D9 | Accepting writes `value_add.arv` through `svc.apply_inputs(profile, EvaluationInputs(value_add=ValueAddInputs(arv=<server value>)), scoped_zero=True)`, the same call `PUT /evaluations/{id}` makes for a typed ARV (`routers/v1/evaluations.py` `update_evaluation`), and records `comps.accepted = {arv, low, high, confidence, comp_count, accepted_at}`. `accepted` is kept in storage and never deleted by an ARV edit; it is only hidden from the label while ARV differs from `accepted.arv` (D16). Accept is a distinct request from saving comps. | P3: never auto-applied. Reusing the existing path keeps Flip and Wholesale results, revision, status and completeness identical to a typed ARV. `scoped_zero=True` is the default and sends only `value_add.arv`, so the REQ-011 zero-fill touches no other field. |
 | D10 | Saving comps replaces the whole list (`PUT`). Comps do not affect completeness, verdict or `missing_fields`. [Assumption] | ARV stays the required field; comps are evidence for it. Making comps required would change the decision gate, which is out of scope. |
 | D11 | A saved analysis snapshot includes the comps block that was current, so history shows the evidence behind an accepted ARV. | Snapshots already copy inputs; this keeps the decision record whole. |
-| D12 | Money uses `Decimal` rounded half up to cents in the backend; percentile and median are computed on `Decimal`. The frontend only formats values returned by the API. | ADR-6 and the AGENTS.md rule on explicit units. |
+| D12 | Inside `comps_service.py` only, money math uses `Decimal`, built from stored floats with `Decimal(str(x))`, rounded half up to cents (`ROUND_HALF_UP`); percentile and median run on `Decimal`. At the module boundary every money output is converted once with `float(<cents Decimal>)`. That float, with at most 2 decimal places, is what is stored in `value_add.arv` and `comps.accepted` and serialized as the existing `Money` type (`float`, `schemas/evaluations.py:17`). No string money type is added. The frontend only formats values returned by the API. | Reconciles with roadmap decision C4 and Slice 1 ADR-5: floats stay the stored and serialized money type and the engine is unchanged; `Decimal` is confined to this new pure module (as `profit_first_service` already does) to avoid binary-float drift in sums, medians and percentiles. This does not reopen the deferred Decimal-everywhere question. [Assumption: a cents-rounded float round-trips exactly through JSON for values below `Money`'s 1e12 cap, since 1e12 with 2 decimals is under the 2^53 limit.] |
+| D14 | Accept creates no activity event and no history row. `set_status_with_activity` only records pipeline status changes (its event holds `new_status`), and accept changes no status, so no event is written. Accept is an ordinary revision-bumping write (ADR-3) through `update_assessment_with_revision`, exactly like a typed ARV. The evidence reaches history through snapshots: `build_snapshot_payload` gains an optional `comps` argument (the `other_details["comps"]` block plus computed result), supplied by `_snapshot_builder` in `routers/v1/evaluations.py`, written under a new additive key `"comps"` in the payload; payloads without it read as "no comps". `SNAPSHOT_SCHEMA_VERSION` stays 2 (additive key, as `strategy` was). `/history` and the snapshot view only render the key. | Keeps the activity model status-only and the snapshot deterministic (ADR-6 of Slice 2). |
+| D15 | Evaluation view schema: `detail_inputs_view` adds `view["comps_accepted"] = comps.accepted or None` (the stored block, no computed fields) so REQ-1805 can render the label with no extra call. `EvaluationInputs` gets no comps field, so a typed or CSV payload cannot write comps. New models in `schemas/evaluations.py`: `CompAdjustment{label: str 1..80, amount: signed float, nonzero, abs <= 1e12}`, `CompItem{id: str|None (server fills), address, sale_price: Money > 0, sq_ft: int > 0, sold_date: date, distance_miles: float >= 0|None, condition: Literal[...]|None, adjustments: list[CompAdjustment] max 8, notes: str|None max 500}`, `CompsPut{items: list[CompItem] max 12}` with `extra="forbid"`, and `CompsResult` (REQ-1801 outputs, money as `Money`-typed floats, nullable). | Names the schema change a builder needs. |
+| D16 | The label rule is computed from stored data on every read: `accepted` is shown only when `value_add.arv == accepted.arv` (exact float equality on cents-rounded values). Hand-editing ARV hides the label but keeps `accepted`; typing the exact accepted value back shows it again, which is correct because the number then equals the accepted suggestion. A new accept overwrites `accepted`. Duplicate drops it (D17). | One rule, consistent across D9, REQ-1803 and REQ-1805; no extra write on every ARV edit. |
+| D17 | Duplicate (`duplicate_evaluation`, `routers/v1/evaluations.py`) deep-copies `other_details`, so comps `items` copy with fresh item ids; `duplicate_evaluation` also does `profile.other_details["comps"].pop("accepted", None)` when comps exist. The copied `value_add.arv` number stays, with no label (D16 hides it because `accepted` is absent). CSV and webhook imports build profiles through `apply_inputs(..., scoped_zero=False)` and never write `other_details["comps"]`. | Duplicate is a new analysis; the number is kept as the investor's starting value, unlabeled. |
+| D18 | `provider_sources["arv"]` (`_SOURCE_FIELDS`, `evaluation_service.py:42`) is already dropped on save when the stored ARV differs from the provider value (`live_provider_sources`, REQ-523). Accept goes through `apply_inputs`, so a RentCast ARV label disappears when the accepted value differs; if the accepted value equals the provider value the provider label correctly remains, and the comps label also shows. The accept route sends no `provider_sources`. Frontend: `stepFields.ts` ARV field (line 86) gets an `arvCompsLink` hook rendering "Estimate ARV from comps" and the label from `comps_accepted`; `steps.ts` Flip and Wholesale steps reuse that ARV field. | Closes the stale-provenance risk without new code. |
 | D13 | The comps route is registered before `/app/deals/:id/:step` so `comps` is not read as a step name. | `router/index.ts` line 29 is a catch-all step route. |
 
 ## Functional Requirements
@@ -106,6 +117,12 @@ Goals:
   - PUT then GET returns the same items; an archived evaluation rejects PUT the same way other writes do.
   - PUT does not change `value_add.arv`, `missing_fields`, verdict or completeness.
   - Unknown evaluation id returns 404 in the standard envelope.
+  - OpenAPI: both routes declare `response_model=ResponseEnvelope[CompsResponse]` where
+    `CompsResponse{items: list[CompItem with id], result: CompsResult, accepted: CompsAccepted | None}`;
+    PUT takes `CompsPut` (D15). `CompsAccepted{arv, low, high: Money, confidence, comp_count: int,
+    accepted_at: datetime}`. A test checks the routes appear in `/openapi.json`.
+  - Duplicate: duplicating an evaluation with comps and an accepted block returns a copy with the same items
+    (new ids), no `accepted`, and `value_add.arv` unchanged; a CSV import evaluation has no `comps` key (D17).
 
 ### REQ-1803: Accept as ARV
 
@@ -115,10 +132,21 @@ Goals:
   - With 3 or more included comps the call sets `value_add.arv` to the suggestion and returns the updated
     evaluation view; Flip and Wholesale results then use it.
   - With fewer than 3 included comps it returns 422 and changes nothing.
-  - The client cannot send an ARV value; a body with one is ignored or rejected (test asserts it is not used).
+  - The accept body is empty. A request body with any field (for example `{"arv": 1}`) returns 422 (model with
+    `extra="forbid"`) and changes nothing; a test asserts `value_add.arv` is not the client value.
+  - Accept sends `scoped_zero=True` and only `value_add.arv`; revision increments by 1, `status`, `missing_fields`
+    and completeness change exactly as for a typed ARV `PUT` with the same value (tested by comparing both paths).
+  - The call returns `ResponseEnvelope[EvaluationDetail]`, the same body as `GET /evaluations/{id}`, with
+    `inputs.value_add.arv` and `inputs.comps_accepted` set. An archived evaluation returns the standard
+    archived error; unknown id returns 404; both change nothing.
+  - Accept writes no activity event (D14); a test asserts the activity list is unchanged.
+  - If the accepted value differs from `provider_sources["arv"].value`, that entry is absent from the response (D18).
   - After accepting, editing a comp does not change ARV; the screen shows "Suggestion changed since you
     accepted" with both numbers, and ARV changes only on a new accept.
-  - Typing a different ARV in the step removes the `accepted` label and keeps the comps.
+  - Typing a different ARV in the step hides the label (`comps_accepted` still stored, D16) and keeps the
+    comps; typing the accepted value back shows the label again.
+  - The ARV written is `float` rounded half up to cents from `Decimal` math (D12); a test asserts a half-cent
+    median (for example 405,000.005 from odd inputs) stores 405,000.01.
 
 ### REQ-1804: Comps screen
 
@@ -144,16 +172,22 @@ Goals:
 - Acceptance criteria:
   - The link goes to the comps route of the same evaluation.
   - The label appears only while ARV equals `accepted.arv`; it disappears after a manual edit.
-  - Saved analysis snapshots and the snapshot view show the comps block and label (D11); an old snapshot
-    without comps opens with unchanged verdict and completeness.
+  - Saved analysis snapshots carry a `comps` key (items, computed result, `accepted`) built by
+    `build_snapshot_payload` (D14), and the snapshot view shows the comps block and the label as it was at
+    save time; an old snapshot without the key opens with unchanged verdict and completeness. The `/history`
+    list needs no change. A test saves a snapshot after accept and asserts the key.
+  - `stepFields.ts` and `steps.ts` show the link and label on the three steps from `inputs.comps_accepted` and
+    the current ARV, with no frontend arithmetic (D18).
 
 ## Non-Functional Requirements
 
 ### NFR-1801: Calc purity and money rules
 
-- Behavior: `comps_service.py` imports no FastAPI, SQLModel or UI code and uses `Decimal`.
+- Behavior: `comps_service.py` imports no FastAPI, SQLModel or UI code and uses `Decimal` internally with the
+  float boundary of D12.
 - Acceptance criteria: an import test passes; a test shows the calc output is identical across repeated
-  calls and shuffled order; no float arithmetic on money (checked by test on values such as 0.1 plus 0.2).
+  calls and shuffled order; no float arithmetic on money inside the module (checked by test on values such as 0.1 plus 0.2, which sums to
+  0.30 exactly) and outputs are floats with at most 2 decimals.
 
 ### NFR-1802: No new dependency, migration or table
 
@@ -163,8 +197,8 @@ Goals:
 
 ### NFR-1803: Non-regression
 
-- Behavior: evaluations without comps behave exactly as before, including old snapshots and CSV and webhook
-  imports.
+- Behavior: evaluations without comps behave exactly as before, including old snapshots. CSV and webhook imports
+  never write `other_details["comps"]` (D17) and their stored data is byte-identical.
 - Acceptance criteria: the existing backend and frontend unit suites pass with only new tests added; the
   token-use test passes with no new baseline entry.
 
@@ -182,7 +216,7 @@ Goals:
   except in `accepted` and snapshots.
 - Errors: 422 field-level for validation; 404 unknown evaluation; 409 not used. Failed requests change nothing
   (validate whole payload before saving).
-- Duplicate evaluation copies comps and drops `accepted` [Assumption: a duplicate is a new analysis and
+- Duplicate evaluation copies comps and drops `accepted` (D17) [Assumption: a duplicate is a new analysis and
   should be accepted again].
 - Privacy: comps hold public sale facts the investor typed; no tenant or personal data (hard rule).
 
