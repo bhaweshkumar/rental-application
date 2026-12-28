@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by agent review under the owner's delegation of 2026-12-27 (the owner can overturn it); not yet implemented.
+implemented, pending acceptance (e2e partly run)
 
 This is a bug fix of behavior already specified in `docs/specs/2026-12-22-vue-redesign-slice-2-spec.md`
 (server-built snapshots use `schema_version: 2`; readers branch on version; v1 rows stay valid; no
