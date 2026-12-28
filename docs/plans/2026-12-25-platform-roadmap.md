@@ -167,7 +167,13 @@ All answered on 2026-12-25 (see the decisions table). Remaining open items befor
   - **Reach:** only the failing spots. The strategy picker becomes styled cards with gaps, and the Deals "Resume" links get the 24px minimum. No global rule for all links and buttons.
   - **Done means:** the three strategy-picker axe tests and the nine 320px tests pass in the isolated e2e run with no new failures, plus unit tests for the picker.
   - No new dependency, no new route, no backend change.
-- Status: foundation (spec 1, Phase 6), Flip (spec 2, Phase 8), Wholesale (spec 3, Phase 9), the workspace shell (Phase 7), the UI polish (Phase 10), STR (spec 4, Phase 11) and the PrimeVue tables (Phase 12) are merged, pending owner acceptance. Phase 13 (narrow-screen and target-size fixes) is specified and planned (approved 2026-12-27). Next step: build Phase 13.
+- Held-item scoping answers from the owner on 2026-12-27. Context: Phases 13 to 22 are merged to local and remote `main`. The orchestrated discovery dropped seven items because each needs a dependency, a migration or a scope decision.
+  - **Items to specify (all seven):** local MCP server (read and analyze, stdio), estimated vs actual monthly actuals, Deals settings (default criteria), tasks and inbox, market page with `MarketDataProvider` adapters, scenarios and financing extras, and attachments with an inspection checklist.
+  - **Migrations (overrides the "no migrations" rule used for Phases 13 to 22):** allowed on worker branches with guardrails. Workers test a migration only against a throwaway SQLite database. Migrations merge one at a time so Alembic keeps a single head. Agents never run Alembic against the owner's real database; the owner applies each migration.
+  - **MCP SDK (decision on C7, no pre-approved dependencies):** use the official `mcp` Python SDK (MIT). This is the first new backend dependency since C7; the spec records the version pin, the license check and the install cost. Hand-written JSON-RPC was the alternative.
+  - **Approval and git:** unchanged from the earlier delegation. A reviewer agent approves each spec and its build; items merge into local `main` one at a time after the full checks; the owner decides when to push.
+  - Items stay local-first and single-user. Each spec labels its own `[Assumption]` defaults (for example market provider limits and attachment size limits) for the owner to overturn.
+- Status: foundation (spec 1, Phase 6), Flip (spec 2, Phase 8), Wholesale (spec 3, Phase 9), the workspace shell (Phase 7), the UI polish (Phase 10), STR (spec 4, Phase 11), the PrimeVue tables (Phase 12), the narrow-screen fixes (Phase 13) and Phases 14 to 22 are merged and pushed, pending owner acceptance. The seven held items are scoped. Next step: draft their specs.
 
 ### Task 5: P-D3 Market data and wholesale (placeholder)
 
