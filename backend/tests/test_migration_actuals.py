@@ -21,13 +21,13 @@ def test_upgrade_downgrade_upgrade_and_single_head(tmp_path, monkeypatch):
     path = tmp_path / "actuals.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
     config = _config(path)
-    assert ScriptDirectory.from_config(config).get_heads() == ["0004"]
+    assert ScriptDirectory.from_config(config).get_heads() == ["0003_deal_tasks"]
     engine = create_engine(f"sqlite:///{path}")
     command.upgrade(config, "0002")
     assert not set(NEW) & set(inspect(engine).get_table_names())
     command.upgrade(config, "head")
     assert set(NEW) <= set(inspect(engine).get_table_names())
-    command.downgrade(config, "-1")
+    command.downgrade(config, "0003")
     assert not set(NEW) & set(inspect(engine).get_table_names())
     command.upgrade(config, "head")
     assert set(NEW) <= set(inspect(engine).get_table_names())
