@@ -49,14 +49,13 @@ export const RentalPreset = definePreset(Aura, {
   },
   components: {
     datatable: {
-      header: { cell: { padding: 'var(--space-2) var(--space-3)', gap: 'var(--space-1)', hoverBackground: 'var(--color-hover)', selectedBackground: 'var(--color-hover)' } },
+      headerCell: { padding: 'var(--space-2) var(--space-3)', gap: 'var(--space-1)', background: 'var(--p-surface-50)', hoverBackground: 'var(--color-hover)', color: 'var(--color-text)', hoverColor: 'var(--color-text)', borderColor: 'var(--p-surface-200)' },
       bodyCell: { padding: 'var(--space-1) var(--space-3)' },
       sortIcon: { size: 'var(--text-sm)' },
       colorScheme: {
         light: {
           root: { borderColor: 'var(--p-surface-200)' },
           row: { hoverBackground: 'var(--color-hover)', hoverColor: 'var(--color-text)' },
-          header: { cell: { background: 'var(--p-surface-50)', color: 'var(--color-text)', borderColor: 'var(--p-surface-200)' } },
         },
       },
       // Row height token, type scale, and the double focus ring on sortable headers and rows.
