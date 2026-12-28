@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by agent review under the owner's delegation of 2026-12-27 (the owner can overturn it); not yet implemented.
+Implemented, pending acceptance (e2e partly run). Approved by agent review under the owner's delegation of 2026-12-27 (the owner can overturn it).
 
 This is a behavior change (new
 read-only endpoint and a new evaluation tab), so it needs this spec. It adds no migration, no stored data and no dependency.
