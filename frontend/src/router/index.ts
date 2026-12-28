@@ -39,12 +39,14 @@ export const routes: RouteRecordRaw[] = [
   // Phase 14 (REQ-1501): Reports is live; the picker and the per-deal report.
   { path: '/app/reports', name: 'reports', component: () => import('@/views/ReportsView.vue'), meta: { section: 'reports', title: 'Reports' } },
   { path: '/app/reports/:dealId', name: 'report', component: () => import('@/views/ReportView.vue'), meta: { section: 'reports', title: 'Report' } },
+  // Phase 27 (REQ-2806): Market is live; the route name stays module-deals-market.
+  { path: '/app/market', name: 'module-deals-market', component: () => import('@/views/MarketView.vue'), meta: { section: 'deals', title: 'Market' } },
   // REQ-809: planned modules open one shared placeholder until their own spec ships.
   ...PLANNED_ENTRIES.map((e) => ({
     path: e.path,
     name: `module-${e.id}`,
     component: () => import('@/views/ModulePlaceholderView.vue'),
-    meta: { title: e.label, ...(e.id === 'deals-market' ? { section: 'deals' as const } : {}) },
+    meta: { title: e.label },
   })),
   ...legacyRedirectRoutes,
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue'), meta: { title: 'Not found' } },
