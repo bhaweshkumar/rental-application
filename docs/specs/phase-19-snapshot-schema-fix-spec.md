@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft, awaiting review.
+Draft, revised after review, awaiting re-review.
 
 This is a bug fix of behavior already specified in `docs/specs/2026-12-22-vue-redesign-slice-2-spec.md`
 (server-built snapshots use `schema_version: 2`; readers branch on version; v1 rows stay valid; no
@@ -14,18 +14,27 @@ owner approves this spec and its plan.
 The Slice 2 spec says server-built snapshots are `schema_version: 2`. The code is out of step
 [Evidence: grep of `backend/app` on 2026-12-27]:
 
-- `analysis_history.py:26` sets `SNAPSHOT_SCHEMA_VERSION = 2`, and `build_snapshot_payload` and the
-  flip, wholesale and STR builders write it.
-- `deal_repo.py:69` (`_validate_snapshot_payload`, called from `_save_analysis_snapshot`) rejects
-  any `schema_version` other than 1 with "Unsupported analysis snapshot schema version".
-- `schemas/deals.py:12` types `AnalysisSnapshotPayload.schema_version` as `Literal[1]`, so the
-  client-supplied path (`AnalysisCreate`) also rejects 2.
-- `analysis_history.py:238` (`restore_snapshot`) accepts only 1. That one is intentional: v2 has
-  no `inputs.profile` (Slice 2 spec, snapshot decision).
+- `services/calc/analysis_history.py:26` sets `SNAPSHOT_SCHEMA_VERSION = 2`; the server-built
+  builders write it.
+- Server-built saves do NOT hit the bug. They go through `save_analysis_server_built`
+  (`deal_repo.py:860`) from the evaluation routes, which never call `_validate_snapshot_payload`.
+  That is why existing API tests that save v2 (`test_evaluation_decisions_api.py:78`,
+  `test_evaluation_strategy_api.py:146`, `test_evaluation_str_api.py:74`) pass.
+- `_validate_snapshot_payload` (`deal_repo.py:57`) is called only at `deal_repo.py:191`, inside
+  `_save_analysis_snapshot`, reached via `save_analysis_snapshot`. Its callers are the
+  client-supplied-payload routes in `routers/v1/deals.py`: `POST /api/v1/deals/with-analysis`
+  (line 227), `POST /api/v1/deals/{deal_id}/revision-analysis` (line 334) and the deprecated
+  `POST /api/v1/deals/{deal_id}/analyses` (line 673).
+- Those routes take `AnalysisCreate` / `AnalysisSnapshotPayload`
+  (`models/schemas/deals.py:12`, `schema_version: Literal[1]`), so a client-supplied v2 payload
+  gets Pydantic 422; the repo check `!= 1` (`deal_repo.py:69`) is a second, deeper rejection of 2.
+- `restore_snapshot` (`services/calc/analysis_history.py:234`) accepts only 1. Intentional: v2
+  has no `inputs.profile` (Slice 2 spec, snapshot decision). It is not called by any route
+  (Slice 2 spec line 577); only tests call it.
 
-[Assumption] The save endpoints in `routers/v1/evaluations.py` (lines near 485, 547, 622) reach
-`_validate_snapshot_payload`, so saving a v2 snapshot fails today. Tests may mask this by using
-v1 fixtures. Task 1 of the plan proves or disproves this with a failing test before any fix.
+So the defect is: the client-supplied save path and the repo validator reject the current
+version 2 while the server-built path writes it. The three client routes cannot store a v2
+snapshot, and the repo would reject one even if the schema allowed it.
 
 Goals:
 
@@ -47,13 +56,14 @@ Goals:
 - A v3 payload, any payload shape change, or upgrading stored v1 rows (no migration, owner rule).
 - Changing `make_snapshot` (legacy v1 writer kept for restore fixtures) or the legacy reader.
 - Enabling restore for v2 (needs a product decision; v2 has no stored profile).
-- Frontend changes. `frontend/src/api/schema.d.ts` is generated; regenerate only if the repo's
-  existing generation step is part of the plan, and only for the `schema_version` type.
+- Frontend changes, including regenerating `frontend/src/api/schema.d.ts` (see Risks, Decided).
 
 ## Users and Scenarios
 
-- **Owner saving an analysis:** presses Save on the Analysis step; the server builds a v2
-  snapshot and the save succeeds, with one Activity event.
+- **Client-supplied v2 payload (API caller, wizard create or revision):** posts a v2 snapshot
+  to `with-analysis`, `revision-analysis` or `{deal_id}/analyses`; today it gets 422, after the
+  fix it is stored. The Owner's normal Save on the Analysis step uses the server-built path and
+  is already working; it must not regress.
 - **Owner opening old history:** v1 rows open in the legacy reader and "Restore as draft" still
   works for them.
 - **Owner opening a v2 row and trying to restore:** gets the existing "lacks a complete editable
@@ -75,10 +85,13 @@ Goals:
 ### REQ-2001: Repository accepts v1 and v2
 
 - Behavior: `_validate_snapshot_payload` accepts `schema_version` 1 and 2 and rejects every other
-  value, including `True`, `"2"`, `0`, `3` and missing.
+  value, including `True`, `"2"`, `0`, `3` and missing. The repository rejects with
+  `ValueError("Unsupported analysis snapshot schema version")`; on the deprecated
+  `POST /api/v1/deals/{deal_id}/analyses` route an uncaught-by-schema `ValueError` maps to
+  404 today (`deals.py:687`) and stays unchanged.
 - Acceptance criteria:
-  - A test saving a server-built v2 payload (from `build_snapshot_payload`) through the
-    repository succeeds; it fails on current `main` before the fix.
+  - A repository-level test calls `save_analysis_snapshot` with a v2 payload (from
+    `build_snapshot_payload`) and succeeds; it fails on current `main` before the fix.
   - A test saving a v1 payload still succeeds.
   - Tests for 0, 3, `"2"` and missing each raise `ValueError` "Unsupported analysis snapshot
     schema version".
@@ -86,10 +99,13 @@ Goals:
 
 ### REQ-2002: Request schema accepts v1 and v2
 
-- Behavior: `AnalysisSnapshotPayload` accepts 1 and 2; other values give HTTP 422 in the
-  standard `ResponseEnvelope` error shape.
-- Acceptance criteria: an API test posting each of 1 and 2 to the save route gets success; 3
-  gets 422.
+- Behavior: `AnalysisSnapshotPayload` accepts 1 and 2. Any other value is rejected by Pydantic
+  with HTTP 422 before the repository runs, so a repo `ValueError` for a bad version is not
+  reachable through these routes after the fix.
+- Acceptance criteria: API tests post a payload to `POST /api/v1/deals/{deal_id}/analyses` with
+  `schema_version` 1 and 2 and get 200 with the snapshot in the envelope; 3 and `"2"` get 422.
+  The failing-first test is the 2 case on this route (422 on `main` today). A second test posts
+  v2 to `POST /api/v1/deals/with-analysis` and gets 200.
 
 ### REQ-2003: One definition of supported versions
 
@@ -103,8 +119,10 @@ Goals:
 - Behavior: v1 restore works as today; a v2 restore request returns the existing
   "This historical analysis lacks a complete editable draft." error; reading v1 and v2 rows
   through history and snapshot views is unchanged.
-- Acceptance criteria: existing restore and history tests pass unmodified; one new test covers
-  v2 restore returning the error.
+- Acceptance criteria: existing restore and history tests pass unmodified; one new test calls
+  `restore_snapshot` directly (`services/calc/analysis_history.py:234`, the only entry point; no
+  route calls it) in `backend/tests/calc/test_analysis_history.py` with a v2 payload and asserts
+  `ValueError("This historical analysis lacks a complete editable draft.")`.
 
 ## Non-Functional Requirements
 
@@ -112,7 +130,9 @@ Goals:
 
 - Behavior: no Alembic revision, new package, new route, or payload field.
 - Acceptance criteria: `backend/alembic/`, `package.json` and `requirements*.txt` are
-  unchanged; Alembic head stays `0001_initial_schema`.
+  unchanged; no new file appears in
+  `backend/alembic/versions/` (it holds `0001_initial_schema.py` and `0002_deal_strategy.py`), so
+  the Alembic head stays `0002` (`down_revision` chain 0001 -> 0002; confirm with `alembic heads`).
 
 ### NFR-2002: Non-regression
 
@@ -122,8 +142,10 @@ Goals:
 
 ## Errors, Data, and State
 
-- Unsupported version: repo raises `ValueError`; API maps it as today (422 or 409 per existing
-  handling; the plan confirms the mapping and does not change it).
+- Unsupported version, request layer: Pydantic 422 on all three client routes.
+- Unsupported version, repository (direct callers, tests): `ValueError`. Via the deprecated
+  `{deal_id}/analyses` route a repo `ValueError` is mapped to 404 (`deals.py:687`); this mapping is
+  not changed. `with-analysis` and `revision-analysis` have no `ValueError` handler; not changed.
 - Stored data: rows are append-only and immutable; v1 and v2 rows coexist.
 - Retried saves with the same `operation_id` and content still return the existing row.
 
@@ -142,11 +164,12 @@ Goals:
 
 ## Risks and Open Questions
 
-- [Assumption] Saves of v2 are broken in production code paths; if the failing test passes on
-  `main`, the bug is elsewhere (for example the router bypasses the repo). The plan stops and
-  reports instead of changing code.
+- Resolved: the failing path is the client-supplied save (see Problem). If the failing-first
+  test unexpectedly passes on `main`, the plan stops and reports instead of changing code.
 - Open: should v2 restore be built later from `inputs.evaluation`? Deferred; separate spec.
-- Open: `frontend/src/api/schema.d.ts` still says `schema_version: 1`; regenerate or hand-skip
-  depends on the repo's generation step (confidence Medium).
+- Decided: `frontend/src/api/schema.d.ts` is out of scope for this backend fix. Reason: the
+  frontend never sends a client-built snapshot (it uses server-built saves), so the stale type
+  has no runtime effect. The existing command `cd frontend && npm run gen:api` can refresh it in a
+  later frontend change; it is not run here.
 - Risk: widening the set lets a client post a v2 payload with a v1 shape. Mitigation: shape
   checks stay as today; per-version shape validation is out of scope and noted for a later phase.
