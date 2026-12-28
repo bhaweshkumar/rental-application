@@ -62,6 +62,8 @@ test('save analysis, record pursue, then an edit marks history outdated and the 
 })
 
 test('decision, history, and activity pages have no axe violations', async ({ page, request }) => {
+  // Reduced motion: a button enabling after an async load fades its color, and axe samples mid-fade.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const id = await seed(request, true)
   for (const path of [`/app/deals/${id}/decision`, `/app/deals/${id}/history`, `/app/deals/${id}/activity`]) {
     await page.goto(path)
