@@ -24,12 +24,13 @@ Goals:
 - Bounded in-process TTL cache (D4); explicit refresh.
 - `/app/market` page: address form, figures with labels, states for no key, no consent, offline, error, stale.
 - Nav status of `deals-market` from `planned` to `live`.
+- Permitted minimal change to Phase 5 (`backend/app/routers/v1/providers.py`): the `DELETE /key` and `PUT /consent` handlers (only when consent becomes false) and the `PUT /key` handler (a replaced key invalidates cached figures from the old key; decision: clear, since the account may differ) call one `market_cache.clear()` hook after their existing success path. No other edit to those routes.
 
 ### Out of scope
 
 - Other providers, market-trend or neighborhood series, saved searches, background or scheduled refresh, bulk lookup.
 - Any database table, migration or stored provider data; any change to calc, evaluations, snapshots or `ENGINE_VERSION`.
-- Changing Phase 5 routes (`/providers/rentcast/*`), which keep working unchanged.
+- Changing Phase 5 routes (`/providers/rentcast/*`) beyond the one permitted hook below; their responses and tests stay unchanged.
 - Hosted-mode support (every route returns 403 `PROVIDER_LOCAL_ONLY`).
 
 ## Users and Scenarios
@@ -38,7 +39,7 @@ Goals:
 - **Owner, key but no consent:** sees the consent notice and a link to Settings; no request is made.
 - **Owner looks up an address:** sees rent estimate, value estimate and property facts, each with "RentCast, as of <date>" and the provider range where given.
 - **Owner offline:** sees a fixed `network` message; if a cached result exists for the address it is shown, marked "Cached, as of <date>".
-- **Owner compares to inputs:** a figure may offer "Apply to a deal" only through the existing Phase 5 path; Market itself never writes.
+- **Owner compares to inputs:** reads the figures beside their own deal inputs elsewhere. This phase adds no apply control on Market; the only path into a deal stays the existing Phase 5 action in the Analysis step.
 
 ## Assumptions and Decisions
 
@@ -68,12 +69,13 @@ Choice: A. The only benefit of B and C is surviving a restart; a single-user loc
 ### REQ-2801: MarketDataProvider interface and figures
 
 - Behavior: `market_figures(address)` returns `MarketSnapshot(address_used, figures, retrieved_at, source)` or raises `ProviderError` (existing codes, existing fixed messages). Figures: rent estimate (`usd_per_month`, `monthly`, with range), value estimate (`usd`, `point_in_time`, with range), plus provider records: bedrooms, bathrooms, square feet, year built, lot size, latest annual property tax (`usd`, `annual`, with its tax year in `label`).
-- Acceptance criteria: each figure has all D2 fields; a missing provider field yields `value: null`, never 0; a fixture with rent present and value missing returns the rent and a null value figure; no figure lacks `as_of` or `source`; the Protocol has no RentCast import outside the adapter.
+- `as_of` derivation: the adapter stamps each section (property record, rent estimate, value estimate) with the `retrieved_at` of the request that produced it; each figure's `as_of` is its section's `retrieved_at`. `MarketSnapshot.retrieved_at` and the response top-level `as_of` are the oldest `as_of` among available figures (the conservative freshness), so a partly cached result never looks fresher than its oldest part. A response with no available figure has `as_of: null`.
+- Acceptance criteria: each figure has all D2 fields; figures from sections fetched at different times carry different `as_of`; top-level `as_of` equals the minimum figure `as_of`; a missing provider field yields `value: null`, never 0; a fixture with rent present and value missing returns the rent and a null value figure; no figure lacks `as_of` or `source`; the Protocol has no RentCast import outside the adapter.
 
 ### REQ-2802: Lookup endpoint and gating
 
-- Behavior: `POST /api/v1/market/lookup` body `{address, refresh?}`; address rules as Phase 5 REQ-518 (5 to 300 characters trimmed, no control characters). Order: hosted-mode 403 `PROVIDER_LOCAL_ONLY`, authentication, 409 `PROVIDER_NOT_CONFIGURED`, 409 `PROVIDER_CONSENT_REQUIRED`, local limit (D6), cache, provider.
-- Acceptance criteria: each gate returns its status and code and makes no provider call (fake client asserts zero calls); response carries `cached` (boolean), `as_of`, and the figures; hosted mode never reaches provider code.
+- Behavior: `POST /api/v1/market/lookup` body `{address, refresh?}`; address rules as Phase 5 REQ-518 (5 to 300 characters trimmed, no control characters). Order: hosted-mode 403 `PROVIDER_LOCAL_ONLY`, authentication, 409 `PROVIDER_NOT_CONFIGURED`, 409 `PROVIDER_CONSENT_REQUIRED`, cache, local limit (D6), provider. A cache hit never consults or increments the limit.
+- Acceptance criteria: each gate returns its status and code and makes no provider call (fake client asserts zero calls); response carries `cached` (boolean), `as_of`, and the figures; hosted mode never reaches provider code. A warm cache hit succeeds with the counter at 20 and leaves the counter unchanged. The 21st uncached lookup in a rolling hour returns 429 `MARKET_LOCAL_LIMIT` with zero provider calls. The counter counts one per lookup that reaches the provider stage: refresh lookups count; partial and fully failed lookups count (they spent provider requests); gate rejections (403, 409, 400) and cache hits do not. A 429 `MARKET_LOCAL_LIMIT` response does not count.
 
 ### REQ-2803: Partial results and errors
 
@@ -83,12 +85,17 @@ Choice: A. The only benefit of B and C is surviving a restart; a single-user loc
 ### REQ-2804: Cache behavior
 
 - Behavior: per D4 and D5. A cached hit makes zero provider calls and returns the original `as_of` with `cached: true`. `refresh: true` bypasses the cache and replaces it on success. Entries older than 24 hours are not served. Deleting the key or turning consent off clears the cache.
-- Acceptance criteria: second identical lookup makes no provider call; address differing only in case or spacing hits the same entry; 51st distinct address evicts the oldest; an injected clock past 24 hours forces a provider call; removing the key empties the cache; no cache file or table exists (test lists the config directory and the schema).
+- Acceptance criteria: second identical lookup makes no provider call; address differing only in case or spacing hits the same entry; 51st distinct address evicts the oldest; an injected clock past 24 hours forces a provider call; removing the key, replacing the key, or turning consent off empties the cache; Phase 5 provider route responses and existing tests are otherwise unchanged; no cache file or table exists (test lists the config directory and the schema).
 
 ### REQ-2805: Offline and error serving
 
-- Behavior: when the provider call fails with `network` or `timeout` and an unexpired cached entry exists, the response returns the cached figures with `cached: true` and `stale_reason: "network"`; the UI labels it "Cached, as of <date>; RentCast could not be reached". With no cache it returns the fixed error.
-- Acceptance criteria: fake network failure with a warm cache returns figures and `stale_reason`; with a cold cache returns the `network` message; an expired entry is never served as stale.
+- Behavior: when the provider call fails with `network` or `timeout` and an unexpired cached entry exists, the response returns the cached figures with `cached: true` and `stale_reason` equal to the failing code (`"network"` or `"timeout"`); `stale_reason` is null otherwise. The UI labels both "Cached, as of <date>; RentCast could not be reached" (timeout text: "did not answer in time"). With no cache it returns the fixed error for that code. Partial cache plus failure: sections present and unexpired in the cache are served from cache (`cached: true`, original `as_of`); sections not cached show `unavailable` with the failure code in `sections`; if no section is cached the fixed error is returned. Other codes (`auth`, `forbidden_or_billing`, `rate_limited`, `not_found`) never serve stale and return their error; cached sections are kept.
+- Acceptance criteria: fake network failure and fake timeout failure each with a warm cache return figures and `stale_reason` `network` and `timeout` respectively; partial cache (rent cached, value not) plus failure returns rent from cache and value unavailable with the code; `auth` failure with a warm cache returns the error, not stale figures; with a cold cache returns the `network` message; an expired entry is never served as stale.
+
+### REQ-2808: Concurrency
+
+- Behavior: [Assumption] the app runs one uvicorn worker, so process memory is shared by all requests. The cache and the hourly counter sit behind one `threading.Lock` (sync routes run in a thread pool). Identical concurrent lookups (same normalized address, no warm cache) are serialized per address so the second waits and then hits the cache: one provider request set, not two. The lock is not held across unrelated addresses' provider calls beyond what the per-address serialization needs. With more than one worker the cache and limit are per worker; that is accepted and documented.
+- Acceptance criteria: test runs N concurrent identical lookups against a fake client and asserts one provider request set and N identical responses; concurrent distinct lookups never exceed the 50-entry bound or the counter limit; counter increments are not lost under concurrency.
 
 ### REQ-2806: Market page
 
@@ -121,7 +128,7 @@ Choice: A. The only benefit of B and C is surviving a restart; a single-user loc
 
 - Response shape: `{address_used, cached, stale_reason, as_of, source, figures: [MarketFigure], sections: [{name, status: available|unavailable, code}]}`. Codes are the REQ-516 set plus `MARKET_LOCAL_LIMIT` (429).
 - Data: no tables, columns, constraints, indexes or downgrade. Alembic head is unchanged (`0002_deal_strategy`). Builders must not add a migration for this phase; if a persistent cache is wanted later it needs a new spec naming the schema.
-- State: process memory only (cache, hourly counter); both reset on restart.
+- State: process memory only (cache, hourly counter, locks); all reset on restart.
 
 ## Financial Constraints
 
@@ -146,4 +153,4 @@ Backend (fixtures only, fake clock, fake client factory): adapter mapping incl. 
 | Cache lost on restart surprises owner | Documented in the page note; one refetch |
 
 **Confidence:** High on interface, gating and cache choice; Medium on provider pricing, limits and terms (all [Assumption]).
-**Open questions:** whether the 20-per-hour guard (D6) is wanted at all; whether to show a valuation date if RentCast provides one.
+**Open questions:** none blocking for the six review items; whether the 20-per-hour guard (D6) is wanted at all; whether to show a valuation date if RentCast provides one.
