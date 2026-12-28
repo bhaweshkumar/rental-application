@@ -246,3 +246,35 @@ def test_mid_create_failure_leaves_no_partial_row_and_others_import(client, h, i
     assert "SECRETCELL" not in r.text and "B St" not in str(d["failed"])
     names = [e["address"] for e in client.get(EVAL, headers=h).json()["data"]["items"]]
     assert sorted(names) == ["1 A St", "3 C St"]
+
+
+DRY_FILE = "address,price,rent\n1 A St,100000,1000\n2 B St,xx,yy\n1 a st,1,1\n,5,5\n3 C St,200000,2000\n"
+
+
+def test_dry_run_matches_real_import_and_writes_nothing(client, h, imports):
+    pre = client.get(EVAL, headers=h).json()["data"]
+    r = client.post(URL + "?dry_run=true", headers=h, files={"file": ("p.csv", DRY_FILE.encode(), "text/csv")})
+    assert r.status_code == 200, r.text
+    dry = r.json()["data"]
+    assert dry["dry_run"] is True
+    assert all("id" not in i for i in dry["imported"])
+    assert client.get(EVAL, headers=h).json()["data"] == pre
+    assert not imports.exists() or not list(imports.iterdir())
+    real = _post(client, h, DRY_FILE).json()["data"]
+    assert "dry_run" not in real
+    strip = lambda d: {k: [{a: b for a, b in e.items() if a != "id"} for e in d[k]] for k in ("imported", "skipped", "failed")}  # noqa: E731
+    assert strip(dry) == strip(real)
+    assert dry["failed"][0]["error"] == "invalid fields: monthly_rent, purchase_price"
+
+
+@pytest.mark.parametrize("flag,code", [("false", 200), ("maybe", 422)])
+def test_dry_run_flag_parsing(client, h, imports, flag, code):
+    r = client.post(f"{URL}?dry_run={flag}", headers=h, files={"file": ("p.csv", b"address\n1 A St\n", "text/csv")})
+    assert r.status_code == code
+    if code == 200:
+        assert "id" in r.json()["data"]["imported"][0]
+
+
+def test_dry_run_keeps_whole_file_rejections(client, h, imports):
+    r = client.post(URL + "?dry_run=true", headers=h, files={"file": ("p.csv", b"nothing,here\n1,2\n", "text/csv")})
+    assert r.status_code == 422

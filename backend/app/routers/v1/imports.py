@@ -62,6 +62,7 @@ async def import_crm_deals(
 @router.post("/property-csv")
 async def import_property_csv(
     file: UploadFile,
+    dry_run: bool = False,
     db: Session = Depends(get_db),
     current_user: User | LocalPrincipal = Depends(get_current_user),
     imports_dir: str = Depends(get_imports_dir),
@@ -69,7 +70,8 @@ async def import_property_csv(
     raw = await file.read(svc.MAX_IMPORT_BYTES + 1)
     if len(raw) > svc.MAX_IMPORT_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Import file exceeds the 5 MB limit")
-    svc.preserve_source(imports_dir, raw, prefix="property-csv-import", extension="csv")
+    if not dry_run:  # a preview writes nothing, including the source file (D2)
+        svc.preserve_source(imports_dir, raw, prefix="property-csv-import", extension="csv")
     try:
         parsed = csv_svc.parse_property_csv(raw)
     except csv_svc.CsvFileError as exc:
@@ -80,4 +82,7 @@ async def import_property_csv(
     for d in deal_repo.list_by_user_id(db, user_id=owner_id, limit=10000):
         if _meta(d) is not None and d.address:
             existing.setdefault(svc.normalize_address(d.address), d.id)
-    return _envelope(csv_svc.import_csv_rows(parsed, existing, _row_creator(db, owner_id)))
+    result = csv_svc.import_csv_rows(parsed, existing, (lambda profile: None) if dry_run else _row_creator(db, owner_id))
+    if dry_run:
+        result["dry_run"] = True
+    return _envelope(result)
