@@ -39,6 +39,7 @@
 - [Phase 19 Snapshot schema fix](phase-19-snapshot-schema-fix-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 21 CSV import dry-run](phase-21-csv-import-dry-run-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 20 Saved views on Deals](phase-20-saved-views-deals-spec.md): implemented, pending acceptance (e2e partly run)
+- [Phase 15 Quick mode verdict](phase-15-quick-mode-verdict-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 8 Flip strategy](phase-8-flip-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
   (REQ-901 to REQ-912); spec 2 of 4 for Flip, Wholesale and STR; built on the Phase 6
   foundation and the Phase 7 `/app` route tree; not yet implemented.
