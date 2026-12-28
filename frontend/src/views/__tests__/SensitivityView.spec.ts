@@ -20,7 +20,7 @@ const twoWay = (metric: 'monthly_cash_flow' | 'cap_rate', pass: string): Sensiti
   mode: 'two_way',
   metric,
   metrics: ['monthly_cash_flow', 'dscr', 'cap_rate'],
-  base: { engine_version: '2026.12.10', values: { monthly_cash_flow: 1, dscr: 1, cap_rate: 1 } },
+  base: { engine_version: '2026.12.11', values: { monthly_cash_flow: 1, dscr: 1, cap_rate: 1 } },
   axes: [
     { input: 'purchase_price', label: 'Purchase price', unit: 'percent', steps: [{ step: 0, label: '0%' }, { step: 5, label: '+5%' }] },
     { input: 'monthly_rent', label: 'Monthly rent', unit: 'percent', steps: [{ step: 0, label: '0%' }] },

@@ -21,7 +21,7 @@ const readinessMock = vi.mocked(getDecisionReadiness)
 
 // Server results for the spec worked example (captured from backend/tests/test_evaluation_multifamily_api.py).
 const WORKED = {
-  engine_version: '2026.12.10', complete: true, missing_fields: [], missing_fields_by_step: { property: [], financing: [], multifamily: [] },
+  engine_version: '2026.12.11', complete: true, missing_fields: [], missing_fields_by_step: { property: [], financing: [], multifamily: [] },
   criteria: { monthly_cash_flow_target: { value: 300, is_default: true }, dscr_target: { value: 1.2, is_default: true } },
   criteria_results: [
     { criterion: 'monthly_cash_flow_target', target: 300, status: 'pass', reason: 'Monthly cash flow meets the $300 target.' },

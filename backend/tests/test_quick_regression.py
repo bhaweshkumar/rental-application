@@ -14,7 +14,7 @@ _COMPLETE_INPUTS = {
     "rent_ready_repairs": 1500,
 }
 
-COMPLETE_EXPECTED = {'engine_version': '2026.12.10',
+COMPLETE_EXPECTED = {'engine_version': '2026.12.11',
  'complete': True,
  'missing_fields': [],
  'missing_fields_by_step': {'property': [], 'income': [], 'expenses': [], 'financing': []},
@@ -187,7 +187,7 @@ COMPLETE_EXPECTED = {'engine_version': '2026.12.10',
                'monthly_payment': 997.9537427687735,
                'annual_debt_service': 11975.444913225281}}
 
-EMPTY_EXPECTED = {'engine_version': '2026.12.10',
+EMPTY_EXPECTED = {'engine_version': '2026.12.11',
  'complete': False,
  'missing_fields': ['address',
                     'state',

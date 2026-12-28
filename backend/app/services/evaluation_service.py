@@ -56,7 +56,7 @@ def live_provider_sources(profile: DealProfile) -> dict:
     return {k: e for k, e in stored.items() if k in _SOURCE_FIELDS and _SOURCE_FIELDS[k](profile) == e.get("value")}
 
 
-ENGINE_VERSION = "2026.12.10"
+ENGINE_VERSION = "2026.12.11"
 # API step name -> verdict_service step name
 _MISSING_STEPS = {"property": "property", "income": "rent", "financing": "financing", "expenses": "expenses"}
 
