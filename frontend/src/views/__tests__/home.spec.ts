@@ -107,7 +107,7 @@ describe('DealsView', () => {
     await wrapper.get('button[aria-label="Duplicate N-1"]').trigger('click')
     await flushPromises()
     expect(duplicateEvaluation).toHaveBeenCalledWith('1')
-    expect(wrapper.findAll('li')).toHaveLength(2)
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2)
   })
 
   it('shows duplicate failure', async () => {

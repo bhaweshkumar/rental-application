@@ -44,7 +44,7 @@ describe('DealsView archive', () => {
     await w.get('[data-testid="archive-a"]').trigger('click')
     await flushPromises()
     expect(archiveEvaluation).toHaveBeenCalledWith('a')
-    expect(w.findAll('li').map((l) => l.text())).toEqual([expect.stringContaining('N-b')])
+    expect(w.findAll('tbody tr').map((l) => l.text())).toEqual([expect.stringContaining('N-b')])
     expect(w.get('[data-testid="archive-announcement"]').text()).toBe('N-a archived.')
   })
 

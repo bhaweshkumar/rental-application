@@ -2,6 +2,9 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
+import Column from 'primevue/column'
+import DataTable from 'primevue/datatable'
+import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 
 import { ApiError, PIPELINE_STATUSES, type EvaluationSummary, type PipelineStatus } from '@/api/client'
@@ -10,6 +13,7 @@ import { statusLabel } from '@/format'
 import { STRATEGY_LABELS } from '@/steps'
 import { useEvaluationsStore } from '@/stores/evaluations'
 import { useLeadNotificationsStore } from '@/stores/leadNotifications'
+import { matchesText } from '@/tableUtils'
 
 const store = useEvaluationsStore()
 const toast = useUndoToast()
@@ -45,10 +49,23 @@ async function duplicate(id: string) {
 }
 
 const statusOf = (i: EvaluationSummary): PipelineStatus => i.status ?? 'analysis'
+// REQ-1302: search and Strategy filter apply across all sections and combine with the New filter.
+const search = ref('')
+const strategyFilter = ref('')
+const strategyOf = (i: EvaluationSummary) => i.strategy ?? 'ltr'
+const strategyLabel = (i: EvaluationSummary) => STRATEGY_LABELS[strategyOf(i)] ?? strategyOf(i)
 const sections = computed(() =>
   PIPELINE_STATUSES.map((status) => ({
     status,
-    items: store.items.filter((i) => statusOf(i) === status && (!newOnly.value || i.lead_unread)),
+    items: store.items
+      .filter(
+        (i) =>
+          statusOf(i) === status &&
+          (!newOnly.value || i.lead_unread) &&
+          (!strategyFilter.value || strategyOf(i) === strategyFilter.value) &&
+          matchesText(search.value, i.name, i.address),
+      )
+      .map((i) => ({ ...i, strategyLabel: strategyLabel(i) })),
   })),
 )
 
@@ -181,53 +198,83 @@ async function setArchived(id: string, name: string, value: boolean) {
     <p v-if="store.items.length === 0 && store.archived">No archived evaluations.</p>
     <p v-else-if="store.items.length === 0">No evaluations yet. <RouterLink to="/app/deals/new">Evaluate a property</RouterLink>.</p>
     <template v-else>
+      <p class="table-filters">
+        <label>
+          Search evaluations
+          <InputText v-model="search" size="small" type="search" data-testid="deals-search" placeholder="Name or address" />
+        </label>
+        <label>
+          Strategy
+          <select v-model="strategyFilter" data-testid="deals-strategy-filter">
+            <option value="">All strategies</option>
+            <option v-for="(label, key) in STRATEGY_LABELS" :key="key" :value="key">{{ label }}</option>
+          </select>
+        </label>
+      </p>
       <section v-for="sec in sections" :key="sec.status" :data-testid="`section-${sec.status}`">
         <h3 class="section-heading">{{ statusLabel(sec.status) }} ({{ sec.items.length }})</h3>
         <p v-if="sec.items.length === 0 && newOnly">No new leads in {{ statusLabel(sec.status) }}.</p>
         <p v-else-if="sec.items.length === 0">No evaluations in {{ statusLabel(sec.status) }}.</p>
-        <ul v-else class="dense-list">
-      <li v-for="item in sec.items" :key="item.id">
-        <strong>{{ item.name }}</strong>
-        <span v-if="item.lead_received_at" class="lead-tag" data-testid="lead-tag"> [Lead]</span>
-        <strong v-if="item.lead_unread" class="new-marker" data-testid="new-marker"> New</strong>
-        <span v-if="item.address" class="address">{{ item.address }}</span>
-        <span class="chip chip-info" data-testid="strategy-label">{{ STRATEGY_LABELS[item.strategy ?? 'ltr'] ?? item.strategy }}</span>
-        <template v-if="store.archived"><strong class="chip chip-neutral">Archived</strong></template><span class="chip" :class="item.complete ? 'chip-success' : 'chip-warning'">{{ item.complete ? 'Complete' : 'Incomplete' }}</span>
-        <span v-if="store.archived">Status: {{ statusLabel(statusOf(item)) }}</span>
-        <label v-else>
-          Status
-          <select
-            :data-testid="`status-${item.id}`"
-            :aria-label="`Status of ${item.name}`"
-            :value="statusOf(item)"
-            :disabled="busyId === item.id"
-            @change="changeStatus(item, $event)"
-          >
-            <option v-for="st in PIPELINE_STATUSES" :key="st" :value="st">{{ statusLabel(st) }}</option>
-          </select>
-        </label>
-        <RouterLink v-if="!store.archived" :to="`/app/deals/${item.id}/${item.current_step}`" :aria-label="`Resume ${item.name}`">Resume</RouterLink>
-        <RouterLink v-else :to="`/app/deals/${item.id}/history`" :aria-label="`View history of ${item.name}`">View history (read-only)</RouterLink>
-        <Button
-          label="Duplicate"
-          size="small"
-          severity="secondary"
-          :aria-label="`Duplicate ${item.name}`"
-          :loading="busyId === item.id"
-          :disabled="busyId !== null"
-          @click="duplicate(item.id)"
-        />
-        <Button
-          :label="store.archived ? 'Unarchive' : 'Archive'"
-          size="small"
-          severity="secondary"
-          :data-testid="`${store.archived ? 'unarchive' : 'archive'}-${item.id}`"
-          :aria-label="`${store.archived ? 'Unarchive' : 'Archive'} ${item.name}`"
-          :disabled="busyId !== null"
-          @click="setArchived(item.id, item.name, !store.archived)"
-        />
-      </li>
-        </ul>
+        <DataTable v-else :value="sec.items" data-key="id" :pt="{ table: { 'aria-label': `${statusLabel(sec.status)} evaluations` } }">
+          <Column field="name" header="Evaluation" sortable>
+            <template #body="{ data: item }">
+              <strong>{{ item.name }}</strong>
+              <span v-if="item.lead_received_at" class="lead-tag" data-testid="lead-tag"> [Lead]</span>
+              <strong v-if="item.lead_unread" class="new-marker" data-testid="new-marker"> New</strong>
+              <span v-if="item.address" class="address">{{ item.address }}</span>
+            </template>
+          </Column>
+          <Column field="strategyLabel" header="Strategy" sortable>
+            <template #body="{ data: item }">
+              <span class="chip chip-info" data-testid="strategy-label">{{ item.strategyLabel }}</span>
+            </template>
+          </Column>
+          <Column header="State">
+            <template #body="{ data: item }">
+              <strong v-if="store.archived" class="chip chip-neutral">Archived</strong>
+              <span class="chip" :class="item.complete ? 'chip-success' : 'chip-warning'">{{ item.complete ? 'Complete' : 'Incomplete' }}</span>
+            </template>
+          </Column>
+          <Column header="Status">
+            <template #body="{ data: item }">
+              <span v-if="store.archived">Status: {{ statusLabel(statusOf(item)) }}</span>
+              <select
+                v-else
+                :data-testid="`status-${item.id}`"
+                :aria-label="`Status of ${item.name}`"
+                :value="statusOf(item)"
+                :disabled="busyId === item.id"
+                @change="changeStatus(item, $event)"
+              >
+                <option v-for="st in PIPELINE_STATUSES" :key="st" :value="st">{{ statusLabel(st) }}</option>
+              </select>
+            </template>
+          </Column>
+          <Column header="Actions">
+            <template #body="{ data: item }">
+              <RouterLink v-if="!store.archived" :to="`/app/deals/${item.id}/${item.current_step}`" :aria-label="`Resume ${item.name}`">Resume</RouterLink>
+              <RouterLink v-else :to="`/app/deals/${item.id}/history`" :aria-label="`View history of ${item.name}`">View history (read-only)</RouterLink>
+              <Button
+                label="Duplicate"
+                size="small"
+                severity="secondary"
+                :aria-label="`Duplicate ${item.name}`"
+                :loading="busyId === item.id"
+                :disabled="busyId !== null"
+                @click="duplicate(item.id)"
+              />
+              <Button
+                :label="store.archived ? 'Unarchive' : 'Archive'"
+                size="small"
+                severity="secondary"
+                :data-testid="`${store.archived ? 'unarchive' : 'archive'}-${item.id}`"
+                :aria-label="`${store.archived ? 'Unarchive' : 'Archive'} ${item.name}`"
+                :disabled="busyId !== null"
+                @click="setArchived(item.id, item.name, !store.archived)"
+              />
+            </template>
+          </Column>
+        </DataTable>
       </section>
     </template>
   </template>
@@ -235,13 +282,15 @@ async function setArchived(id: string, name: string, value: boolean) {
 
 <style scoped>
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.dense-list .address {
+.address {
+  display: block;
   color: var(--color-text-muted);
 }
-.dense-list label {
+.table-filters label {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  margin-right: var(--space-4);
 }
 .section-heading {
   position: sticky;
