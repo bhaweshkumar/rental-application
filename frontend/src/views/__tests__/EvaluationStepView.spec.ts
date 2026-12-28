@@ -36,7 +36,7 @@ const detail = (over: Partial<EvaluationDetail> = {}): EvaluationDetail => ({
 async function mountAt(path: string) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/app/deals/:id/:step', name: 'deal-step', component: View }, { path: '/app/deals/:id/history', name: 'deal-history', component: { template: '<div />' } }, { path: '/app/deals/:id/activity', name: 'deal-activity', component: { template: '<div />' } }, { path: '/app/deals/:id/history/:kind/:recordId', name: 'deal-snapshot', component: { template: '<div />' } }, ],
+    routes: [{ path: '/app/deals/:id/:step', name: 'deal-step', component: View }, { path: '/app/deals/:id/history', name: 'deal-history', component: { template: '<div />' } }, { path: '/app/deals/:id/activity', name: 'deal-activity', component: { template: '<div />' } }, { path: '/app/deals/:id/actuals', name: 'deal-actuals', component: { template: '<div />' } }, { path: '/app/deals/:id/history/:kind/:recordId', name: 'deal-snapshot', component: { template: '<div />' } }, ],
   })
   await router.push(path)
   const w = mount({ template: '<RouterView />' }, { global: { plugins: [router, PrimeVue] }, attachTo: document.body })

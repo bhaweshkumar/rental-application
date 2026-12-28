@@ -10,6 +10,8 @@ from .refresh_token import RefreshToken
 from .wizard_create_operation import WizardCreateOperation
 from .user_criteria_defaults import UserCriteriaDefaults
 
+from .deal_actuals import DealActuals, DealActualMonth
+
 __all__ = [
     "User",
     "AuthProvider",
@@ -24,4 +26,7 @@ __all__ = [
     "RefreshToken",
     "WizardCreateOperation",
     "UserCriteriaDefaults",
+
+    "DealActuals",
+    "DealActualMonth",
 ]

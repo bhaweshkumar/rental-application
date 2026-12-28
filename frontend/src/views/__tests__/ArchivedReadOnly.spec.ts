@@ -30,6 +30,7 @@ async function mountAt(path: string) {
       { path: '/app/deals/:id/:step', name: 'deal-step', component: View },
       { path: '/app/deals/:id/history', name: 'deal-history', component: Stub },
       { path: '/app/deals/:id/activity', name: 'deal-activity', component: Stub },
+      { path: '/app/deals/:id/actuals', name: 'deal-actuals', component: Stub },
       { path: '/app/deals/:id/history/:kind/:recordId', name: 'deal-snapshot', component: Stub },
       { path: '/app/deals', component: Stub },
     ],

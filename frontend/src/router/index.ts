@@ -27,6 +27,7 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/SnapshotView.vue'),
     meta: { section: 'deals', title: 'Saved record' },
   },
+  { path: '/app/deals/:id/actuals', name: 'deal-actuals', component: () => import('@/views/ActualsView.vue'), meta: { section: 'deals', title: 'Actuals' } },
   { path: '/app/deals/:id/activity', name: 'deal-activity', component: () => import('@/views/ActivityView.vue'), meta: { section: 'deals', title: 'Activity' } },
   { path: '/app/deals/:id/comps', name: 'deal-comps', component: () => import('@/views/CompsView.vue'), meta: { section: 'deals', title: 'Comps and ARV' } }, // before the step catch-all (D13)
   { path: '/app/deals/:id/sensitivity', name: 'deal-sensitivity', component: () => import('@/views/SensitivityView.vue'), meta: { section: 'deals', title: 'Sensitivity' } },
