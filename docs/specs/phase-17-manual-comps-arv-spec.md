@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by agent review under the owner's delegation of 2026-12-27 (the owner can overturn it); not yet implemented. It builds on the Phase 5 enrichment spec (`phase-5-enrichment-arv-spec.md`, which
+Approved by agent review under the owner's delegation of 2026-12-27 (the owner can overturn it); implemented, pending acceptance (e2e partly run). It builds on the Phase 5 enrichment spec (`phase-5-enrichment-arv-spec.md`, which
 treats provider comparables as reference only), the Phase 8 Flip spec and the Phase 9 Wholesale spec (both
 read the shared `value_add.arv`). Platform sources: `docs/specs/platform/goals-and-build-spec.md` (M25.1
 `comps_service`, M25.4) and `docs/specs/platform/ux-routes-flows-spec.md` section 5.7 (Comps & ARV, route
