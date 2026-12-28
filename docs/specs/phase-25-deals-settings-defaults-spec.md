@@ -9,9 +9,9 @@ It builds on the multi-strategy specs (STR, multifamily) and the Analysis criter
 ## Problem and Goals
 
 Every deal that sets no target of its own is judged against built-in numbers: monthly cash flow target $300 and DSCR target 1.20 [Evidence: code read].
-The constants live in four places:
+The constants live in five places:
 
-- `InvestmentCriteria`-style defaults on `VersionedAssessment` (`domain.py` lines 155-156), used by `build_assessment` (`verdict_service.py` line 575) for LTR.
+- `VersionedAssessment` field defaults (`domain.py` lines 155-156), used by `build_assessment` (`verdict_service.py` line 575) for LTR; `evaluate_deal_assessment` (line 604) and the `verdict_service.py` function at line 140 (parameter defaults `300.0` and `1.20`) repeat them.
 - `DEFAULT_MONTHLY_CASH_FLOW_TARGET` / `DEFAULT_DSCR_TARGET` in `str_service.py` (lines 15-16) and `multifamily_service.py` (lines 16-17).
 - The "suggested" values 300 and 1.2 in `CriteriaPanel.vue` (lines 11-12), shown as hints.
 - `quick_service.py` (lines 103-104), which always reports `*_is_default: True`.
@@ -31,6 +31,7 @@ So per-strategy defaults are out of scope (D3); the flip and wholesale criteria 
 - Frontend: route `/app/deals/settings` (name `deal-settings`), a form with two fields, a reset-to-built-in action, and a link from the Deals list.
 - `CriteriaPanel.vue` shows the owner's default as the suggestion and labels where the value comes from.
 - One Alembic migration (`0003`, next after `0002`) creating the table.
+- One new constants module, `backend/app/constants/criteria_defaults.py`, holding the built-ins once (REQ-2601), and an additive `*_source` field in the evaluation `criteria` object (REQ-2606).
 
 ### Out of scope
 
@@ -58,9 +59,9 @@ So per-strategy defaults are out of scope (D3); the flip and wholesale criteria 
 | D2 | One row per `user_id` (unique), even though the app is single-user | Global singleton row without `user_id` | `deals`, `reports` and `activity_events` are already user-scoped; the same ownership check applies and nothing breaks if a second login is ever added. | [Assumption] The app stays single-user; the column costs nothing. |
 | D3 | One shared pair of defaults for all strategies | Per-strategy columns | Code does not distinguish strategies: all use 300 and 1.20. Splitting now invents a need. | Decision (evidence: code read) |
 | D4 | Flip and wholesale criteria are not covered | Add `mao_pct`, `min_net_profit`, `min_roi_pct`, `investor_target_pct` now | The task names only criteria that exist as shared defaults; the others have different units and meanings. Adding later is one nullable column each. | [Assumption] The owner wants only cash flow and DSCR now; confirm in review. |
-| D5 | Defaults are resolved at evaluation time and the resolved value is written into the result `criteria` object and snapshot payload. Deal profiles do NOT store the resolved default | Copy defaults into each new deal at creation | Copying freezes the default per deal and makes "unset" indistinguishable from "explicit". Resolving live keeps the existing "absent key means default" rule (`user_criteria` docstring) and the `*_is_default` flag. | [Assumption] The snapshot payload already stores `criteria` with the resolved targets (it stores the evaluation payload, `analysis_snapshot.py` line 64); the plan verifies this against a real snapshot before any code. |
+| D5 | Defaults are resolved at evaluation time and the resolved value is written into the result `criteria` object and snapshot payload. Deal profiles do NOT store the resolved default | Copy defaults into each new deal at creation | Copying freezes the default per deal and makes "unset" indistinguishable from "explicit". Resolving live keeps the existing "absent key means default" rule (`user_criteria` docstring) and the `*_is_default` flag. | [Evidence: code read] Verified, no assumption. `build_snapshot_payload` (`backend/app/services/calc/analysis_history.py`) writes `assumptions.criteria` with the resolved values: LTR from `assessment.monthly_cash_flow_target` and `assessment.dscr_target` (lines 91-94); STR and multifamily from `block["criteria"][name]["value"]` (lines 187 and 210). Snapshots already hold the resolved target, so no payload change is needed. The payload has no `*_is_default` or source key and stays that way (REQ-2605 byte-identity). |
 | D6 | A deal's current (unsaved or latest) evaluation uses the new default immediately; only snapshots and recorded verdicts stay frozen | Keep old default on existing deals until re-saved | Matches how defaults already behave: an unset target is "follow the default". The Analysis panel shows the source, so the change is visible. | [Assumption] The owner accepts that an unset deal's live verdict can change when defaults change. Flagged as risk R1. |
-| D7 | Validation reuses `CriteriaInputs`: cash flow `Money` type, DSCR `0 <= x <= 100`, no NaN or inf | New limits | One rule set for defaults and per-deal values. | Decision (evidence: `evaluations.py` lines 109-113) |
+| D7 | Validation reuses `CriteriaInputs`: cash flow `Money` type (`ge=0`, `le=1e12`, so negative is rejected), DSCR `0 <= x <= 100`, no NaN or inf | New limits | One rule set for defaults and per-deal values. | Decision (evidence: `backend/app/models/schemas/evaluations.py` lines 17 and 109-113) |
 | D8 | `PUT` replaces the whole row. A field sent as `null` means unset (built-in applies); 0 is a value | PATCH per field | Two fields; replacement is simpler to test. Mirrors `CriteriaInputs` ("null reverts to the default"). | Decision |
 | D9 | Route lives under Deals (`/app/deals/settings`) and must be registered before `/app/deals/:id/:step` and any `/app/deals/:id` route | Reuse `/app/settings/integrations` | Owner asked for this path. Order matters: `settings` would otherwise match as a deal id. | Decision (evidence: `router/index.ts`) |
 | D10 | Migration revision `0003`, `down_revision = '0002'` | Autogenerate | Hand-written like `0001` and `0002`; single head. | Decision |
@@ -71,14 +72,45 @@ So per-strategy defaults are out of scope (D3); the flip and wholesale criteria 
 
 For LTR, STR, multifamily and Quick verdict, the target used is: the deal's explicit value; else the owner's stored default; else the built-in (300.0, 1.20).
 
+The deal's explicit value is read from three storage locations, one per strategy [Evidence: code read]:
+
+| Strategy | Per-deal storage | Read by |
+|----------|------------------|---------|
+| LTR (and Quick, which builds an LTR profile) | `deal_data.other_details["criteria"]` | `user_criteria` / `build_assessment` (`verdict_service.py` lines 575-632) |
+| STR | `deal_data.other_details["str_criteria"]` | `str_inputs_from_profile` (`str_service.py` line 69) |
+| Multifamily | `deal_data.other_details["multifamily_criteria"]` | `multifamily_inputs_from_profile` (`multifamily_service.py` line 56) |
+
+An absent key or a `None` value means "not set by the deal" for all three. LTR treats an absent key as unset; STR and multifamily treat a `None` value as unset. The plan unifies nothing here; each location keeps its current rule and the resolution test matrix covers all three (see Testing).
+
 Acceptance criteria:
 
-- With no row, every existing backend test passes unchanged and outputs are byte-identical.
+- With no row, every existing backend test passes and every existing output key keeps its value. The only permitted output difference is the new additive `*_source` keys (REQ-2606), which are not a REQ-2601 violation: "byte-identical" applies to existing keys and values, and to snapshot payloads and `deal_verdicts` rows (no `*_source` is written there). Existing tests that assert a whole `criteria` dict by equality are updated to add the `*_source` keys; the plan lists them.
 - With a row (500, 1.35) and no deal value, the result `criteria` shows 500 and 1.35 with `*_is_default: true` and the reasons read "$500" and "1.35".
 - With a row and an explicit deal value 150, the result shows 150 and `*_is_default: false`.
 - A row with `monthly_cash_flow_target = NULL` and `dscr_target = 1.35` uses the built-in 300 for cash flow and 1.35 for DSCR.
-- Built-in constants exist once and are imported by the STR, multifamily and Quick code (no new duplicate).
-- `backend/app/services/calc/` stays framework-free: the resolved defaults are passed in as plain values by the caller (`evaluation_service`, `quick_service`), never read from the database inside `calc/`.
+- Built-in constants exist once, in `backend/app/constants/criteria_defaults.py` (`BUILT_IN_MONTHLY_CASH_FLOW_TARGET = 300.0`, `BUILT_IN_DSCR_TARGET = 1.20`). `domain.py`, `str_service.py`, `multifamily_service.py`, `quick_service.py` and the `verdict_service.py` parameter defaults import them. A test greps `backend/app` for a second literal definition. `CriteriaPanel.vue` stops carrying them (REQ-2606). The constants module imports nothing from FastAPI or SQLModel, so `calc/` may import it.
+- `backend/app/services/calc/` stays framework-free: the resolved defaults are passed in as plain floats by the caller, never read from the database inside `calc/`.
+
+#### Caller inventory and signature change
+
+Every code path that reads a target must receive the resolved defaults, or a recorded verdict can disagree with the displayed one. Signature change: each function below gains two keyword-only plain parameters, `default_monthly_cash_flow_target: float = BUILT_IN_MONTHLY_CASH_FLOW_TARGET` and `default_dscr_target: float = BUILT_IN_DSCR_TARGET`, forwarded to the next function down. Existing `calc/` tests pass unchanged because the parameters default to the built-ins. The single resolver `resolve_criteria_defaults(db, user_id)` lives in `backend/app/services/criteria_defaults_service.py` (outside `calc/`) and returns the two floats; routers and services call it once per request.
+
+| Caller (file) | Consumes | Required change | Test |
+|---------------|----------|-----------------|------|
+| `build_assessment` (`calc/verdict_service.py` 575) | `VersionedAssessment` defaults | Takes the two parameters; `chosen.get(key, default_param)`; replaces `VersionedAssessment()` defaults | LTR matrix |
+| `evaluate_deal_assessment` (`verdict_service.py` 604) | `build_assessment` | Forwards both parameters | LTR matrix, verdict `reasons` text |
+| `compute_ltr_results` (`evaluation_service.py` 250) | both of the above, builds the `criteria` object | Takes and forwards; sets `*_source` | LTR matrix, response shape |
+| `compute_results` and `strategies.get(strategy).compute_results` (`evaluation_service.py` 246, `strategies.py`) | dispatch | Forward both parameters to the strategy | one test per strategy through the dispatcher |
+| STR compute (`str_service.py` 176-177, `str_inputs_from_profile`) | `DEFAULT_*` | `calculate_str` takes the parameters; `None` deal value falls to them | STR matrix |
+| Multifamily compute (`multifamily_service.py` 183-184) | `DEFAULT_*` | Same as STR | Multifamily matrix |
+| `compute_quick_results` (`quick_service.py` 73) | `build_assessment`, hard-coded `*_is_default: True` | Takes the parameters; `*_is_default` and `*_source` derive from them; Quick profiles carry no per-deal criteria | Quick matrix |
+| `strategies.py` missing-fields helper (line 28, `evaluate_deal_assessment(p).missing_fields`) | `evaluate_deal_assessment` | None required; missing fields do not depend on targets. A test proves this by comparing `missing_fields` under defaults (500, 1.35) and built-ins | missing-fields invariance test |
+| `calc/results_blocks.py` (`build_assessment` at lines 45, 82, 126, 188, 222) | market, projection, refinance, depreciation and profit-first blocks | None required; these blocks do not read targets. A test asserts the blocks are identical under both defaults | blocks invariance test |
+| `build_snapshot_payload` (`calc/analysis_history.py` 36; LTR lines 77-78, STR and multifamily lines 170-222) | `build_assessment`, `evaluate_deal_assessment`, `calculate_str`, `calculate_multifamily` | Takes and forwards both parameters. `_snapshot_builder` in `routers/v1/evaluations.py` (line 624) resolves them and passes them in | snapshot test per strategy: stored `assumptions.criteria` equals the displayed `criteria` |
+| Verdict recording, snapshot-linked (`deal_repo.py` lines 960-990) | `payload["results"]["evaluation"]["status"]` written to `deal_verdicts.verdict_status` | No repo change; the payload comes from `build_snapshot_payload`, so it is correct once that function receives the defaults | test: set default 500, record a decision, assert `deal_verdicts.verdict_status` equals the status of the evaluation response at the same revision |
+| Verdict recording, unlinked (`routers/v1/deals.py` 525-540 and 596-644, `request.metrics["status"]`) | client-echoed metrics | No server change (the status is the one the client displayed from `compute_results`). A test records an unlinked decision with the status from a `compute_results` call under default 500 and asserts it is stored unchanged | test as described |
+| Compare endpoint (`routers/v1/evaluations.py` 271) and report or evaluation GET (lines 108, 719) | `svc.compute_results` | Resolve once per request and pass in | one test per endpoint: status matches the evaluation endpoint |
+| Deal list verdict badge, if any, and report generation | any `compute_results` or `deal_verdicts` reader | The plan greps `backend/app` for `compute_results`, `build_assessment` and `evaluate_deal_assessment` and adds any caller not listed here; none may be left on built-ins | grep test: no caller of the three names omits the parameters unless listed as "None required" |
 
 ### REQ-2602: Explicit zero and unset stay distinct
 
@@ -100,7 +132,7 @@ Acceptance criteria:
 - No row: GET returns both fields `null`, `updated_at` null, and creates no row.
 - PUT upserts the caller's row only; a second PUT updates it (one row per user).
 - PUT with both `null` keeps the row with NULL fields (the owner can reset), or deletes it; either way GET shows both `null`. [Assumption] Keep the row; simpler upsert.
-- Unknown fields return 422 (strict schema). Negative cash flow is accepted only if `Money` already allows it for per-deal targets; otherwise 422 (same type, D7). DSCR below 0, above 100, NaN or inf return 422.
+- Unknown fields return 422 (strict schema). Negative cash flow is rejected: `Money` is `Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]` (`backend/app/models/schemas/evaluations.py` line 17), so `monthly_cash_flow_target: -1` returns 422, as does a value above 1e12. DSCR below 0, above 100, NaN or inf return 422. Tests: PUT with `-1` cash flow returns 422 and writes no row; PUT with `0` cash flow succeeds and stores 0.
 - Values keep full precision (no rounding on save).
 
 ### REQ-2604: Settings page
@@ -125,12 +157,21 @@ Acceptance criteria:
 
 ### REQ-2606: Analysis step shows the source
 
+The evaluation `criteria` object today carries only `*_is_default` (`evaluation_service.py` lines 264-269), which cannot tell the owner's default from the built-in. This phase adds an explicit additive field per target:
+
+- `monthly_cash_flow_target_source` and `dscr_target_source`, each `"deal"`, `"default"` or `"built_in"`.
+- `*_is_default` is unchanged and equals `source != "deal"`.
+- STR and multifamily nest it in the existing per-target object: `criteria.<name> = {"value", "is_default", "source"}` (`str_service.py` line 240, multifamily equivalent).
+- `"default"` means the value came from the owner's row; `"built_in"` means no row value for that field. An owner default equal to the built-in (for example 300) still reports `"default"`.
+- The field is additive and is not written into snapshot payloads or `deal_verdicts` (REQ-2601, REQ-2605). It is not a REQ-2601 byte-identity violation (see REQ-2601).
+
 Acceptance criteria:
 
-- `CriteriaPanel.vue` replaces its hard-coded `suggested: 300` and `1.2` with the value from `criteria` in the evaluation result when `*_is_default` is true. It does not fetch settings itself and does not hard-code either number.
-- When the value comes from the owner's default, the hint reads "Your default: $500" (vs "Built-in: $300" when no default is set).
+- `CriteriaPanel.vue` replaces its hard-coded `suggested: 300` and `1.2` with the `value` and `*_source` from the evaluation result `criteria`. It does not fetch settings itself and does not hard-code either number. Before the first result arrives it shows no suggestion.
+- Hint text by source: `"default"` reads "Your default: $500"; `"built_in"` reads "Built-in: $300"; `"deal"` shows the explicit value with no hint, unchanged from today.
+- Quick results carry the same fields (source `"default"` or `"built_in"` only).
 - An existing deal with its own target is unchanged in text and value.
-- Unit tests cover default-from-settings, built-in, and explicit-override states.
+- Unit tests cover the three source states. A backend test asserts each `*_source` for LTR, STR, multifamily and Quick, including a 0 default (source `"default"`) and a `NULL` field (source `"built_in"`).
 
 ## Non-Functional Requirements
 
@@ -160,13 +201,13 @@ Acceptance criteria:
 | Column | Type | Constraints |
 |--------|------|-------------|
 | `id` | String | primary key (uuid4 string, like `analysis_snapshots.id`) |
-| `user_id` | String | NOT NULL, foreign key `users.id`, UNIQUE (`uq_user_criteria_defaults_user_id`, also serves as the lookup index) |
+| `user_id` | String | NOT NULL, `sa.ForeignKeyConstraint(['user_id'], ['users.id'])` (the same form as `0001_initial_schema.py` uses for `deals` and `reports`), UNIQUE (`uq_user_criteria_defaults_user_id`, also serves as the lookup index) |
 | `monthly_cash_flow_target` | Float | NULL allowed (NULL = unset) |
 | `dscr_target` | Float | NULL allowed; CHECK `dscr_target IS NULL OR (dscr_target >= 0 AND dscr_target <= 100)` (`ck_user_criteria_defaults_dscr`) |
-| `created_at` | DateTime(timezone) | NOT NULL, UTC via the existing UTC type |
-| `updated_at` | DateTime(timezone) | NOT NULL, UTC |
+| `created_at` | DateTime(timezone=True) | NOT NULL; model column uses `UTCDateTime` (`backend/app/models/db/analysis_snapshot.py`), timestamps from `utc_now()` |
+| `updated_at` | DateTime(timezone=True) | NOT NULL; same type and source as `created_at`, set on every upsert |
 
-- [Assumption] Float matches how per-deal targets are stored (inside JSON as float) and how `VersionedAssessment` types them; the plan confirms whether the codebase stores money columns as Float or Numeric and follows the existing choice.
+- Decision: `sa.Float()` for both targets. [Evidence] `0001_initial_schema.py` stores money metrics as `sa.Float()` (for example `deal_verdicts.monthly_cash_flow`, line 170), per-deal targets are floats in JSON, and `VersionedAssessment` types them `float`. No `Numeric` is used; this follows the existing choice.
 - No other indexes. No seed row: absence means built-ins (migration of existing behavior).
 - `downgrade()`: drop the unique constraint and the table; no data elsewhere is touched. Destroys the owner's stored defaults (acceptable; documented in the migration docstring).
 - Models are registered in `models/db/__init__.py` so `SQLModel.metadata` sees them (the test fixtures create tables from metadata).
@@ -204,7 +245,7 @@ Acceptance criteria:
 
 ## Testing and Validation
 
-- Backend (`backend/tests/`): resolution matrix (deal x default x built-in, with 0 and `None`) for LTR, STR, multifamily, Quick; API tests (401, 422 cases, upsert, GET without row creates no row); history immutability test (REQ-2605); migration up/down test on a throwaway SQLite file; `tests/calc/` unchanged except to pass resolved defaults.
+- Backend (`backend/tests/`): resolution matrix (deal x default x built-in, with 0 and `None`) run separately for each storage location: LTR `other_details["criteria"]`, STR `other_details["str_criteria"]`, multifamily `other_details["multifamily_criteria"]`, plus Quick; one test per row of the caller inventory (REQ-2601), including the `deal_verdicts` write path; the single-definition grep test; API tests (401, 422 cases, upsert, GET without row creates no row); history immutability test (REQ-2605); migration up/down test on a throwaway SQLite file; `tests/calc/` unchanged except to pass resolved defaults.
 - Frontend (`frontend/src/**/__tests__`): settings page (empty vs 0 vs value, 422 display, reset), `CriteriaPanel` source labels, router order test (`/app/deals/settings` does not match `deal-step`).
 - E2E: one spec for set default, open a new deal, see the target. Builders run it only through an isolated config, on non-default ports.
 - Commands: `cd backend && pytest tests/`, `pytest tests/`, and from `frontend/`: `type-check`, `lint`, `test:unit`, `build`.
@@ -214,8 +255,8 @@ Acceptance criteria:
 | ID | Risk or question | Mitigation or default |
 |----|------------------|-----------------------|
 | R1 | Live verdict of an unset deal changes when defaults change (D6). Owner may read the dashboard as a regression | The panel names the source; snapshots stay frozen; confirm D6 in review |
-| R2 | A resolved default reaches `calc/` through several callers; one is missed and shows 300 | One resolver function in `evaluation_service`, with a test per strategy and Quick |
+| R2 | A resolved default reaches `calc/` through several callers; one is missed and shows 300, or a recorded verdict disagrees with the displayed one | The caller inventory table in REQ-2601, one resolver (`resolve_criteria_defaults`), a test per caller including the `deal_verdicts` write path, and a grep test for unlisted callers |
 | R3 | Migration number collides with another held item's migration | Single head rule; merge one at a time |
-| R4 | Snapshot payload does not store resolved criteria (D5 assumption false) | The plan checks first; if false, REQ-2605 needs the resolved values added to the payload at save, which is a separate spec change |
+| R4 | Snapshot payload does not store resolved criteria | Closed: verified in D5 (`calc/analysis_history.py`). Remaining risk: a future payload change drops `assumptions.criteria`; the REQ-2605 snapshot test per strategy guards it |
 | Q1 | Should flip and wholesale defaults join later (D4)? | Deferred; one nullable column each |
-| Q2 | Allow negative cash flow targets? | Follow the per-deal `Money` rule (D7) |
+| Q2 | Allow negative cash flow targets? | Closed: no. `Money` is `ge=0`, so negative returns 422 (REQ-2603) |
