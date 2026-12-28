@@ -25,7 +25,7 @@ Goals:
 - A framework-free service `backend/app/services/calc/sensitivity_service.py` that re-runs the strategy engine on deep copies of
   the profile with flexed inputs.
 - One read-only endpoint under `/api/v1/evaluations/{evaluation_id}/sensitivity` using `ResponseEnvelope`.
-- A "Sensitivity" tab registered through `registerEvaluationTab` (route `/app/deals/:id/sensitivity`).
+- A "Sensitivity" tab registered through `registerEvaluationTab` (route `/app/deals/:id/sensitivity`), plus an optional `strategies` filter on `EvaluationTab` (`evaluationTabs.ts`) honored by `EvaluationTabs.vue`, with their specs.
 - Unit tests, API tests and a frontend component test.
 
 ### Out of scope
@@ -48,15 +48,18 @@ Goals:
 | ID | Call | Reason |
 | --- | --- | --- |
 | D1 | Phase 16 covers the `ltr` strategy only. Other strategies return 409 `sensitivity_not_supported`. | [Assumption] LTR holds the four named levers; flip, wholesale and STR have different levers. Per-strategy support is a later spec. |
-| D2 | Flexed inputs: `purchase_price`, `monthly_rent`, `interest_rate_pct`, `vacancy_pct`. Each is flexed by a signed percent step of its base value, except rate and vacancy, which use percentage-point steps. | [Assumption] These are the four levers in the goals item. Points suit rates; percent suits price and rent. |
+| D2 | Flexed inputs and where each is read and written on the deep-copied `DealProfile`: `purchase_price` = `acquisition_details.purchase_price` (Optional, None = unset); `monthly_rent` = `verdict_inputs.monthly_rent` (float, default 0.0, not Optional); `interest_rate_pct` = `capital_markets_details.interest_rate_pct` (float, default 7.5); `vacancy_pct` = `verdict_inputs.vacancy_pct` (float, default 5.0). Price and rent flex by a signed percent of the base value; rate and vacancy flex by percentage points. | [Evidence: domain.py:45, 67, 109-111] Paths are the model fields the engine reads (`compute_ltr_results` refreshes calculations from these). `VersionedAssessment` (domain.py:141-144) is an engine-internal view built from them, not a write target. Points suit rates; percent suits price and rent. |
 | D3 | Default steps: price and rent -10, -5, 0, +5, +10 percent; rate -1, -0.5, 0, +0.5, +1 points; vacancy -2, -1, 0, +1, +2 points. The request may override with up to 9 steps per axis. | [Assumption] Common underwriting ranges; the owner can change them. |
 | D4 | One-way output is a row set per flexed input: step, flexed value, and the metrics in D5. Two-way output is a grid for any two different inputs and one chosen metric. | Matches the goals item. |
-| D5 | Metrics: monthly cash flow, DSCR, and cap rate, read from the engine result `outputs`. The pass or fail marker per cell compares against the saved criteria (`criteria_results` logic), not a new threshold. | Reuses existing numbers and rules; no new benchmark. |
+| D5 | Metrics: monthly cash flow, DSCR, and cap rate, read from the engine result `outputs`. Pass state exists only for the two metrics that have a criterion in `evaluate_criteria` (verdict_service.py:635): cash flow and DSCR. Each cell's `pass_state` is read from that run's own `criteria_results` entry (`met` -> `pass`, `not_met` -> `fail`, `cannot_evaluate` -> `unknown`, `not_applicable` -> `not_applicable`). Cap rate has no criterion, so its cells always carry `pass_state: "none"` and show no pass or fail marker, only a rank-based heat class. | [Evidence: evaluate_criteria returns only `monthly_cash_flow` and `dscr`; `compute_ltr_results` returns `criteria_results` per run] Reuses existing numbers and rules; no new benchmark, no new cap-rate threshold. |
 | D6 | The service calls the registry entry (`strategies.get(name).compute_results`) on a deep copy of the profile for each cell. It does not reimplement formulas. | One source of truth for money; the engine version stays the same. |
 | D7 | Rendering is a PrimeVue `DataTable` with a heat scale from design tokens, plus a text marker per cell. No SVG chart in this phase. | [Assumption] The grid is tabular, so a table is simpler and more accessible than SVG; avoids a dependency (C7). |
 | D8 | Cell count is capped: at most 9 by 9 for two-way and 9 rows per input for one-way; the request is rejected above it. | [Assumption] Each cell is a full engine run; the cap bounds latency. Measure in the plan. |
 | D9 | A flexed value that is invalid (price at or below 0, rate below 0, vacancy outside 0 to 100) yields a null cell with reason `invalid_input`, not 0. | AGENTS.md: unknown and explicit 0 stay distinct. |
-| D10 | An archived evaluation is readable (the endpoint is read-only). | [Assumption] A read-only view changes no archived data. |
+| D10 | An archived evaluation is readable (the endpoint is read-only). The endpoint uses `_load` in `routers/v1/evaluations.py`, which calls `deal_repo.get_by_id_for_user`; that filters only `DealStatus.deleted`, so archived does not 409. | [Evidence: evaluations.py:53, deal_repo.py:699-712] A read-only view changes no archived data. |
+| D11 | Cash purchase (no financing) rate flex: `interest_rate_pct` always holds a value (default 7.5) so "unset" cannot occur; the rate axis is instead judged by whether the base case has debt. If the base case has no loan (cash purchase), every rate-axis cell is null with reason `not_applicable`, never a computed value and never a no-op copy of the base. | Flexing a rate with no debt changes nothing; showing identical numbers would imply sensitivity that does not exist. |
+| D12 | Unset versus explicit 0 per lever: price unset (None) is `missing_input`; rent, rate and vacancy have non-null model defaults so unset is not detectable on the profile. Rent 0 is a valid explicit 0 and flexes to 0 (a percent step of 0 is 0), producing a computed cell, not `missing_input`. A rent the base evaluation reports as missing already fails the base-complete check (REQ-1702) before any cell runs. | [Evidence: VerdictInputs.monthly_rent defaults 0.0, domain.py:109] Keeps unknown and explicit 0 distinct where the model allows it. |
+| D13 | Cell schema (the contract the UI relies on). Each cell: `row_index`, `col_index`, `step_label` (text, for example `-5%` or `+0.5 pts`), `flexed_value` (number or null), `value` (metric value or null), `reason` (null, `invalid_input`, `missing_input`, `not_applicable` or `incomplete`), `pass_state` (`pass`, `fail`, `unknown`, `not_applicable` or `none`), `rank` (integer 0 to 4, quintile of non-null `value` within the grid, 0 worst, 4 best; null when `value` is null), `is_base` (true only for the all-zero-step cell). The frontend picks heat class from `rank` and the marker from `pass_state`, and computes nothing (ADR-6). One-way rows carry the same fields per metric. | [Assumption] Quintile rank is a simple backend-side bucket; the plan may change the bucket count without changing the field names. |
 
 ## Functional Requirements
 
@@ -68,7 +71,10 @@ Goals:
 - Acceptance criteria:
   - The step 0 cell equals the base-case metrics exactly.
   - The input profile is unchanged after a call.
-  - A flexed input that is unset on the base profile returns a null cell with reason `missing_input`, not a computed value.
+  - Per D12: an unset price returns a null cell with reason `missing_input`; rent 0 flexes to 0 and returns a computed cell (not `missing_input`); rate, vacancy and rent are never reported `missing_input` because the model cannot represent them as unset.
+  - Per D11: with no loan on the base case, every rate-axis cell is null with reason `not_applicable`.
+  - A flex that turns a base-complete profile incomplete in one cell (the engine returns `complete: false` for that run) returns null metrics with reason `incomplete` for that cell only; other cells are unaffected and the response stays 200.
+  - Each cell carries the D13 fields; `pass_state` is read from the run's `criteria_results`; cap-rate cells carry `pass_state: "none"` (D5).
   - An invalid flexed value returns a null cell with reason `invalid_input` (D9).
   - A cell the engine reports incomplete returns null metrics, never 0.
 
@@ -78,10 +84,11 @@ Goals:
   read-only and writes nothing). It loads the evaluation with the owner check used by sibling routes and returns a
   `ResponseEnvelope`.
 - Acceptance criteria:
-  - A valid request returns 200 with `success: true` and `data` holding `base`, `mode` (`one_way` or `two_way`), axes and cells.
+  - A valid request returns 200 with `success: true` and `data` holding `base`, `mode` (`one_way` or `two_way`), axes and cells, and every cell has exactly the D13 fields (a test asserts the keys and value domains).
+  - The base-case check reads `compute_results` on the stored profile (`complete`, `missing_fields`); the owner check is `_load` (D10).
   - An unknown or other-owner evaluation returns the same 404 as sibling routes.
-  - A non-`ltr` strategy returns 409 `sensitivity_not_supported` (D1); an incomplete base case returns 409
-    `evaluation_incomplete` with `missing_fields`.
+  - A non-`ltr` strategy returns 409 `sensitivity_not_supported` (D1); an incomplete base case (`complete: false` from `compute_results`) returns 409
+    `evaluation_incomplete` with that result's `missing_fields`.
   - More than the D8 cap, duplicate axes in two-way, or an unknown input name returns 422.
   - After any call the evaluation row, snapshots, decisions and activity feed are unchanged (test compares before and after).
 
@@ -99,9 +106,10 @@ Goals:
   `/app/deals/:id/sensitivity`, placed before the `/app/deals/:id/:step` catch-all). The view lets the owner pick one or two
   inputs and a metric, runs the request and shows a `DataTable` heat grid (D7).
 - Acceptance criteria:
-  - The route exists and the tab shows in the tab bar for LTR evaluations.
+  - The route exists. The tab shows in the tab bar for LTR evaluations only: `EvaluationTab` in `frontend/src/evaluationTabs.ts` gains an optional `strategies?: string[]` filter (absent means all strategies, so existing tabs are unchanged); `EvaluationTabs.vue` hides a tab whose `strategies` does not include the evaluation's strategy. The Sensitivity tab registers `strategies: ['ltr']`. A component test covers a visible LTR case, a hidden non-LTR case, and an unchanged tab with no filter.
+  - If a non-LTR evaluation reaches the route directly, the view shows the 409 `sensitivity_not_supported` message instead of a grid.
   - The grid renders text values formatted by the existing formatters; the frontend computes no money (ADR-6), it only
-    shows backend values and picks a heat class from a backend-supplied rank or pass flag.
+    shows backend values and picks a heat class from the D13 `rank` and the marker from `pass_state`. Cap-rate cells show no pass or fail marker (D5).
   - Each cell shows a text marker for pass, fail or unknown, so color is never the only signal (WCAG 1.4.1).
   - Null cells show "Unknown" with the reason, never 0.
   - At 320px the grid scrolls inside its own wrapper, not the page, and the wrapper is keyboard focusable with a name.
@@ -147,15 +155,23 @@ Goals:
 - Backend `tests/calc/`: step 0 equals base; profile not mutated; missing, invalid and incomplete cells are null; zero and
   negative denominators; cap enforcement; DSCR with zero debt service stays unknown.
 - Backend API: 200, 404, 409 (both), 422, and an unchanged-database check.
-- Frontend: tab registration, grid text and markers, no Save action, 320px wrapper.
+- Frontend: tab registration, `strategies` filter (LTR visible, non-LTR hidden, no filter unchanged), grid text and markers, no cap-rate pass marker, no Save action, 320px wrapper.
 - Commands: `cd backend && pytest tests/`, `pytest tests/`, and from `frontend/` `type-check`, `lint`, `test:unit`, `build`.
   No e2e in the agent run.
 
 ## Risks and Open Questions
 
 - Engine cost per cell may make 9 by 9 slow (D8, NFR-1702); the plan measures first.
-- The engine may treat some flexed values (for example rate when the loan is cash) as no-ops; the plan checks each lever.
+- Rate flex on a cash purchase is a no-op; D11 resolves it (null, `not_applicable`). The plan still checks the other levers for silent no-ops.
 - A heat grid can be mistaken for a forecast; the disclaimer and base-case label mitigate it.
 - Open: should a later phase let the owner save a flexed case as a scenario? Deferred; it would need its own spec and a migration.
-- [Assumption] Field names in D2 map to `acquisition_details.purchase_price`, `interest_rate_pct` and `vacancy_pct` in the domain
-  model; the plan confirms the exact paths and where monthly rent lives.
+- D2 paths are now sourced from domain.py; the plan re-verifies them against the code before implementing.
+
+## Traceability and Shared Files
+
+- Plan: `docs/plans/2026-12-27-phase-16-sensitivity-grid.md` (to be written after this spec is approved; it must trace REQ-1701 to
+  REQ-1704 and NFR-1701 to NFR-1703).
+- Index: add a row to `docs/specs/README.md` when the spec is approved: `Phase 16 Sensitivity grid (phase-16-sensitivity-grid-spec.md):
+  approved <date>, not yet implemented (REQ-1701 to REQ-1704)`.
+- Shared files touched by implementation: `docs/specs/README.md`, the plan above, `frontend/src/evaluationTabs.ts`,
+  `frontend/src/components/EvaluationTabs.vue` [Assumption: path to confirm in the plan].
