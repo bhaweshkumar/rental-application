@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import PrimeVue from 'primevue/config'
 
 import type { Inbox, InboxTask } from '@/api/client'
 import { NAV } from '@/workspaceNav'
@@ -27,7 +28,7 @@ async function mountView(component: object = View, props = {}) {
     routes: [{ path: '/', component: Stub }, { path: '/app/deals', component: Stub }, { path: '/app/deals/:id/:step', name: 'deal-step', component: Stub }],
   })
   await router.push('/')
-  const w = mount(component, { props, attachTo: document.body, global: { plugins: [router] } })
+  const w = mount(component, { props, attachTo: document.body, global: { plugins: [router, PrimeVue] } })
   await flushPromises()
   return w
 }

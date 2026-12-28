@@ -111,6 +111,12 @@ describe('AppShell breadcrumbs (REQ-805)', () => {
     expect(w.findAll('nav[aria-label="Breadcrumb"] a')[2]!.attributes('href')).toBe('/app/deals/e1/property')
   })
 
+  it('Deal settings has no deal crumb and no link to a missing deal id', async () => {
+    const w = await shell('/app/deals/settings')
+    expect(crumbText(w)).toEqual(['Home', 'Deals', 'Deal settings'])
+    expect(w.findAll('nav[aria-label="Breadcrumb"] a').every((a) => !a.attributes('href')!.includes('undefined'))).toBe(true)
+  })
+
   it('shows "Deal" while the name has not loaded, never an id', async () => {
     expect(crumbText(await shell('/app/deals/e1/income'))[2]).toBe('Deal')
     expect(crumbText(await shell('/app/deals/e1/income', {}, 0, { id: 'other', name: 'Other' }))[2]).toBe('Deal')

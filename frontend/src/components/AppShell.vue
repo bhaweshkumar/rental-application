@@ -41,7 +41,7 @@ const crumbs = computed<Crumb[]>(() => {
   if (route.name === 'home') return [{ label: 'Home' }]
   if (route.meta.section !== 'deals') return [home, { label: String(route.meta.title ?? '') }]
   const deals = route.name === 'deals' ? { label: 'Deals' } : { label: 'Deals', to: '/app/deals' }
-  if (route.name === 'deals' || !String(route.name).startsWith('deal-') || route.name === 'deal-new' || route.name === 'deal-quick') {
+  if (route.name === 'deals' || !String(route.name).startsWith('deal-') || route.name === 'deal-new' || route.name === 'deal-quick' || route.name === 'deal-settings') {
     return route.name === 'deals' ? [home, deals] : [home, deals, { label: String(route.meta.title ?? '') }]
   }
   const id = String(route.params.id)

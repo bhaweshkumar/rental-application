@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -40,10 +42,10 @@ const saveEdit = () => run('edit', () => updateTask(props.task.id, { title: edit
 <template>
   <li class="task" :data-testid="`task-${task.id}`">
     <form v-if="editing" class="edit" @submit.prevent="saveEdit">
-      <label>Title <input v-model="editTitle" maxlength="200" required /></label>
-      <label>Due date <input v-model="editDue" type="date" /></label>
-      <button type="submit" :aria-label="`Save ${task.title}`">Save</button>
-      <button type="button" @click="editing = false" :aria-label="`Cancel editing ${task.title}`">Cancel</button>
+      <label>Title <InputText v-model="editTitle" maxlength="200" required /></label>
+      <label>Due date <InputText v-model="editDue" type="date" /></label>
+      <Button type="submit" :aria-label="`Save ${task.title}`" label="Save" size="small" />
+      <Button type="button" @click="editing = false" :aria-label="`Cancel editing ${task.title}`" label="Cancel" severity="secondary" size="small" />
     </form>
     <template v-else>
       <span class="title" :class="{ done }">{{ task.title }}</span>
@@ -52,20 +54,20 @@ const saveEdit = () => run('edit', () => updateTask(props.task.id, { title: edit
       </span>
       <span class="due">{{ formatDueDate(task.due_on) }}</span>
       <span class="actions">
-        <button v-if="!done" type="button" data-action="complete" @click="run('complete', () => completeTask(task.id))" :aria-label="`Complete ${task.title}`">Complete</button>
-        <button v-else type="button" data-action="reopen" @click="run('reopen', () => reopenTask(task.id))" :aria-label="`Reopen ${task.title}`">Reopen</button>
-        <button v-if="!done && !snoozed" type="button" data-action="snooze" :aria-expanded="snoozing" @click="snoozing = !snoozing" :aria-label="`Snooze ${task.title}`">Snooze</button>
-        <button v-if="snoozed" type="button" data-action="unsnooze" @click="run('unsnooze', () => unsnoozeTask(task.id))" :aria-label="`Unsnooze ${task.title}`">Unsnooze</button>
+        <Button v-if="!done" type="button" data-action="complete" @click="run('complete', () => completeTask(task.id))" :aria-label="`Complete ${task.title}`" label="Complete" severity="secondary" size="small" />
+        <Button v-else type="button" data-action="reopen" @click="run('reopen', () => reopenTask(task.id))" :aria-label="`Reopen ${task.title}`" label="Reopen" severity="secondary" size="small" />
+        <Button v-if="!done && !snoozed" type="button" data-action="snooze" :aria-expanded="snoozing" @click="snoozing = !snoozing" :aria-label="`Snooze ${task.title}`" label="Snooze" severity="secondary" size="small" />
+        <Button v-if="snoozed" type="button" data-action="unsnooze" @click="run('unsnooze', () => unsnoozeTask(task.id))" :aria-label="`Unsnooze ${task.title}`" label="Unsnooze" severity="secondary" size="small" />
         <template v-if="full">
-          <button type="button" data-action="edit" @click="startEdit" :aria-label="`Edit ${task.title}`">Edit</button>
-          <button type="button" data-action="delete" @click="run('delete', () => deleteTask(task.id))" :aria-label="`Delete ${task.title}`">Delete</button>
+          <Button type="button" data-action="edit" @click="startEdit" :aria-label="`Edit ${task.title}`" label="Edit" severity="secondary" size="small" />
+          <Button type="button" data-action="delete" @click="run('delete', () => deleteTask(task.id))" :aria-label="`Delete ${task.title}`" label="Delete" severity="secondary" size="small" />
         </template>
       </span>
       <span v-if="snoozing" class="snooze" role="group" :aria-label="`Snooze ${task.title}`">
-        <button type="button" @click="snoozeTo(addDays(localToday(), 1))" :aria-label="`Tomorrow for ${task.title}`">Tomorrow</button>
-        <button type="button" @click="snoozeTo(addDays(localToday(), 7))" :aria-label="`Next week for ${task.title}`">Next week</button>
-        <label>Snooze until <input v-model="snoozeDate" type="date" :min="addDays(localToday(), 1)" /></label>
-        <button type="button" @click="snoozeCustom" :aria-label="`Snooze to date for ${task.title}`">Snooze to date</button>
+        <Button type="button" @click="snoozeTo(addDays(localToday(), 1))" :aria-label="`Tomorrow for ${task.title}`" label="Tomorrow" severity="secondary" size="small" />
+        <Button type="button" @click="snoozeTo(addDays(localToday(), 7))" :aria-label="`Next week for ${task.title}`" label="Next week" severity="secondary" size="small" />
+        <label>Snooze until <InputText v-model="snoozeDate" type="date" :min="addDays(localToday(), 1)" /></label>
+        <Button type="button" @click="snoozeCustom" :aria-label="`Snooze to date for ${task.title}`" label="Snooze to date" severity="secondary" size="small" />
       </span>
     </template>
   </li>
@@ -77,6 +79,4 @@ const saveEdit = () => run('edit', () => updateTask(props.task.id, { title: edit
 .done { text-decoration: line-through; }
 .due, .deal { color: var(--color-text-muted); }
 .actions, .snooze, .edit { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
-button { min-width: 24px; min-height: 24px; padding: var(--space-1) var(--space-2); cursor: pointer; }
-button:focus-visible, input:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 </style>

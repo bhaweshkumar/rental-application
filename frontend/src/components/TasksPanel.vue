@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
 import { onMounted, ref, watch } from 'vue'
 
 import { ApiError, createDealTask, listDealTasks, type DealTask } from '@/api/client'
@@ -39,9 +41,9 @@ watch(() => props.dealId, load)
   <section class="tasks" aria-labelledby="tasks-title" data-testid="tasks-panel">
     <h2 id="tasks-title">Follow-up tasks</h2>
     <form class="add" @submit.prevent="add">
-      <label>Task title <input v-model="title" maxlength="200" /></label>
-      <label>Due date <input v-model="due" type="date" /></label>
-      <button type="submit">Add task</button>
+      <label>Task title <InputText v-model="title" maxlength="200" /></label>
+      <label>Due date <InputText v-model="due" type="date" /></label>
+      <Button type="submit" label="Add task" size="small" />
     </form>
     <p v-if="message" role="alert">{{ message }}</p>
     <p v-if="tasks.length === 0">No tasks yet.</p>
@@ -55,5 +57,4 @@ watch(() => props.dealId, load)
 .tasks { margin-top: var(--space-5, 2rem); }
 .add { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; }
 .list { list-style: none; padding: 0; margin: 0; }
-button { min-height: 24px; min-width: 24px; }
 </style>
