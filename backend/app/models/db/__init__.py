@@ -8,6 +8,7 @@ from .activity_event import ActivityEvent, ActivityEventType
 from .report import Report
 from .refresh_token import RefreshToken
 from .wizard_create_operation import WizardCreateOperation
+from .deal_actuals import DealActuals, DealActualMonth
 
 __all__ = [
     "User",
@@ -22,4 +23,6 @@ __all__ = [
     "Report",
     "RefreshToken",
     "WizardCreateOperation",
+    "DealActuals",
+    "DealActualMonth",
 ]
