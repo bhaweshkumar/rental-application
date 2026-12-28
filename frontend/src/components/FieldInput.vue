@@ -88,6 +88,7 @@ function onBlur() {
     <template #default="{ describedBy }">
       <select
         v-if="field.kind === 'select'"
+        class="ui-select"
         :id="id"
         :value="text"
         :aria-describedby="describedBy"
@@ -124,7 +125,7 @@ function onBlur() {
 </template>
 
 <style scoped>
-select, :deep(input) { font: inherit; padding: var(--space-2); min-width: 0; }
+select, :deep(input) { min-width: 0; }
 .field-help { color: var(--color-text-muted); font-size: var(--text-xs); }
 [aria-invalid='true'] { border: 2px solid var(--status-danger-text); }
 </style>

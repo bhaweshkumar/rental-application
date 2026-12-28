@@ -19,15 +19,13 @@ const describedBy = () => [props.hint && `${props.id}-help`, props.error && `${p
 <style scoped>
 .field-row {
   display: grid;
-  grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
-  gap: var(--space-1) var(--space-4);
-  align-items: start;
-  margin-bottom: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
 }
 .field-row-label {
-  font-weight: 600;
+  font-weight: 500;
   font-size: var(--text-sm);
-  padding-top: var(--space-2);
 }
 .field-row-body {
   display: grid;
@@ -51,14 +49,5 @@ const describedBy = () => [props.hint && `${props.id}-help`, props.error && `${p
 }
 .field-error::before {
   content: 'Error: ';
-}
-
-@media (max-width: 600px) {
-  .field-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .field-row-label {
-    padding-top: 0;
-  }
 }
 </style>

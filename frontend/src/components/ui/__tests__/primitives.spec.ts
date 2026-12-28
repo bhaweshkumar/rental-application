@@ -47,8 +47,9 @@ describe('layout primitives', () => {
     })
     expect(w.find('input').attributes('aria-describedby')).toBeUndefined()
     const css = source('FieldRow')
-    expect(css).toContain('minmax(8rem, 12rem) minmax(0, 1fr)')
-    expect(css).toMatch(/@media \(max-width: 600px\)[\s\S]*minmax\(0, 1fr\)/)
+    // Phase 30 D9: label above the control, one column at every width.
+    expect(css).toContain('grid-template-columns: minmax(0, 1fr)')
+    expect(css).not.toContain('minmax(8rem, 12rem)')
   })
 
   it('KpiTile shows the value, the Unknown state and the formula slot', () => {

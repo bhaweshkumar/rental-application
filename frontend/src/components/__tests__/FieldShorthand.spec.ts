@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -42,5 +43,15 @@ describe('shorthand entry in fields (REQ-603)', () => {
     const { w, input } = await typed(FinancingStep, 'f-financing-interest_rate_pct', '5k')
     expect(input.value).toBe('5k')
     expect(w.find('.field-error').exists()).toBe(true)
+  })
+})
+
+describe('Phase 30 select styling', () => {
+  it('a select field carries the shared ui-select class and base.css defines it at control height', async () => {
+    const { w } = await typed(FinancingStep, 'f-financing-mode', 'LTV %')
+    expect(w.get('#f-financing-mode').classes()).toContain('ui-select')
+    const css = readFileSync(`${process.cwd()}/src/assets/base.css`, 'utf8')
+    expect(css).toMatch(/\.ui-select\s*\{[^}]*min-height:\s*var\(--control-height\)/)
+    expect(css).toMatch(/\.ui-select\s*\{[^}]*appearance:\s*none/)
   })
 })

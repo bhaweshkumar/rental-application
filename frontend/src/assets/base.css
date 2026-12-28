@@ -41,6 +41,28 @@ h3 {
   box-shadow: var(--focus-inner);
 }
 
+/* Native select styled to match PrimeVue inputs (Phase 30 ruling: native pickers keep keyboard and mobile behavior). */
+.ui-select {
+  appearance: none;
+  min-height: var(--control-height);
+  padding: 0 var(--space-6) 0 var(--space-3);
+  font: inherit;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  background-image: linear-gradient(45deg, transparent 50%, var(--p-surface-600) 50%), linear-gradient(135deg, var(--p-surface-600) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  border: var(--border-width) solid var(--p-surface-300);
+  border-radius: var(--radius);
+}
+.ui-select:hover {
+  border-color: var(--p-surface-400);
+}
+.ui-select[aria-invalid='true'] {
+  border-color: var(--status-danger-text);
+}
+
 /* Every transition lives here, inside the reduced-motion gate (D8). */
 @media (prefers-reduced-motion: no-preference) {
   a,
