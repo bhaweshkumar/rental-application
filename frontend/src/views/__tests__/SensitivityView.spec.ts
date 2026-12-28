@@ -85,12 +85,12 @@ describe('SensitivityView', () => {
     expect(w.get('[data-testid="sens-legend"]').element.compareDocumentPosition(w.get('[role="region"]').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('sizes the three selects like other fields (REQ-2306)', () => {
-    const src = readFileSync(resolve(__dirname, '../SensitivityView.vue'), 'utf8')
-    const rule = src.match(/\.controls select\s*\{([^}]*)\}/)?.[1] ?? ''
-    expect(rule).toContain('min-height: var(--target-min)')
-    expect(rule).toContain('padding: var(--space-2)')
+  it('sizes the three selects like other fields from the global select rule (REQ-2306, Phase 30)', () => {
+    const base = readFileSync(resolve(__dirname, '../../assets/base.css'), 'utf8')
+    const rule = base.match(/(?:^|\n)select,\s*\n?\.ui-select\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toContain('min-height: var(--control-height)')
     expect(rule).toContain('font: inherit')
+    expect(readFileSync(resolve(__dirname, '../SensitivityView.vue'), 'utf8')).not.toMatch(/\.controls select\s*\{[^}]*padding/)
   })
 
   it('has no Save, Decide or Snapshot action', async () => {

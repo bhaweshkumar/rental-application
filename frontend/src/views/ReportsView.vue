@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import Button from 'primevue/button'
 import { RouterLink } from 'vue-router'
 
 import { listEvaluations, type EvaluationSummary } from '@/api/client'
@@ -27,15 +29,15 @@ onMounted(load)
 
 <template>
   <h1 tabindex="-1">Reports</h1>
-  <p>Pick a deal to open a print-ready report. Use your browser's Print dialog to save it as a PDF.</p>
+  <p class="page-lede">Pick a deal to open a print-ready report. Use your browser's Print dialog to save it as a PDF.</p>
   <p v-if="loading" role="status">Loading…</p>
   <template v-else-if="error">
     <p role="alert">{{ error }}</p>
-    <button type="button" @click="load">Retry</button>
+    <Button type="button" label="Retry" @click="load" />
   </template>
-  <p v-else-if="!items.length" data-testid="reports-empty">
-    You have no deals yet. <RouterLink to="/app/deals/new">New analysis</RouterLink>
-  </p>
+  <EmptyState v-else-if="!items.length" data-testid="reports-empty" title="You have no deals yet.">
+    <template #action><RouterLink to="/app/deals/new">New analysis</RouterLink></template>
+  </EmptyState>
   <div v-else class="table-wrap">
     <table data-testid="reports-table">
       <caption class="sr-only">Deals and their last saved analysis</caption>
@@ -65,6 +67,8 @@ onMounted(load)
 /* The wrapper scrolls on its own, so the page never scrolls sideways. */
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: var(--border); }
+th, td { text-align: left; padding: var(--space-3); border-bottom: var(--border); }
+thead th { background: var(--p-surface-50); font-size: var(--text-sm); }
+.table-wrap { background: var(--color-surface); border: var(--border); border-radius: var(--radius-card); }
 .open { display: inline-flex; align-items: center; min-height: var(--target-min); min-width: var(--target-min); }
 </style>

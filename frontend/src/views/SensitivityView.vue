@@ -105,8 +105,8 @@ const heat = (c: SensitivityCell | undefined) => (c && c.rank !== null ? `heat-$
 <template>
   <h1 tabindex="-1">Sensitivity</h1>
   <EvaluationTabs current="sensitivity" :id="id" />
-  <p>Flex one or two inputs of the saved evaluation to see how fragile the result is. Nothing is saved; decisions stay on the base case.</p>
-  <form class="controls" @submit.prevent="run">
+  <p class="page-lede">Flex one or two inputs of the saved evaluation to see how fragile the result is. Nothing is saved; decisions stay on the base case.</p>
+  <form class="controls surface-card" @submit.prevent="run">
     <label>
       Row input
       <select v-model="first" data-testid="sens-first">
@@ -165,7 +165,7 @@ const heat = (c: SensitivityCell | undefined) => (c && c.rank !== null ? `heat-$
 <style scoped>
 .controls { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; margin-bottom: var(--space-4); }
 .controls label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); }
-.controls select { font: inherit; padding: var(--space-2); min-width: 0; min-height: var(--target-min); }
+.controls select { min-width: 0; }
 .grid-scroll { max-width: 100%; }
 .cell { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); border-radius: var(--radius); color: var(--color-text); }
 .tag { font-size: var(--text-xs); font-weight: 600; }

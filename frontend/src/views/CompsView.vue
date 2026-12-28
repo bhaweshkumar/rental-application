@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
@@ -146,7 +147,7 @@ const desc = (k: string) => (errors.value[k] ? `err-${k}` : undefined)
 <template>
   <h1 tabindex="-1">Comps and ARV</h1>
   <EvaluationTabs current="comps" :id="id" />
-  <p class="disclaimer">
+  <p class="disclaimer page-lede">
     Comps are your own entries. Results are estimates for decision support, not an appraisal or valuation advice.
   </p>
   <p v-if="loading" role="status">Loading comps…</p>
@@ -194,13 +195,13 @@ const desc = (k: string) => (errors.value[k] ? `err-${k}` : undefined)
         <span v-if="result?.arv_suggestion === null" id="accept-reason" class="muted"> {{ result.reason }}</span>
       </p>
       <p>
-        <router-link :to="{ name: 'deal-step', params: { id, step: 'value_add' } }">Back to Rehab and ARV</router-link>
+        <router-link :to="{ name: 'deal-step', params: { id, step: 'value_add' } }" custom v-slot="{ navigate, href }"><Button as="a" :href="href" label="Back to Rehab and ARV" severity="secondary" @click="navigate" /></router-link>
       </p>
     </section>
 
     <section aria-labelledby="comps-h">
       <h2 id="comps-h">Comparable sales ({{ items.length }} of {{ MAX_COMPS }})</h2>
-      <p v-if="!items.length">No comps yet. Add at least 3 sold comps below.</p>
+      <EmptyState v-if="!items.length" title="No comps yet. Add at least 3 sold comps below." />
       <div v-else class="table-wrap">
         <DataTable :value="rows" data-key="i" :pt="{ table: { 'aria-label': 'Comparable sales' } }">
           <Column field="address" header="Address" />

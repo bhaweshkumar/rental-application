@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
@@ -60,7 +61,7 @@ watch(() => route.params.id, (v) => {
     <p>{{ error }}</p>
     <Button type="button" label="Try again" severity="secondary" @click="load()" />
   </div>
-  <p v-else-if="!items.length">No saved analyses or decisions yet. Save an analysis from the Analysis step.</p>
+  <EmptyState v-else-if="!items.length" title="No saved analyses or decisions yet." description="Save an analysis from the Analysis step." />
   <template v-else>
     <p>
       <label>

@@ -156,7 +156,7 @@ async function remove(sid: string) {
 <template>
   <h1 tabindex="-1">Scenarios</h1>
   <EvaluationTabs current="scenarios" :id="id" />
-  <p data-testid="scenarios-note">Scenarios are estimates for decision support. Decisions stay on the base case.</p>
+  <p class="page-lede" data-testid="scenarios-note">Scenarios are estimates for decision support. Decisions stay on the base case.</p>
   <p v-if="loading" role="status">Loading…</p>
   <p v-if="error" role="alert" data-testid="scenarios-error">{{ error }}</p>
 
@@ -189,7 +189,7 @@ async function remove(sid: string) {
     </ul>
   </template>
 
-  <form v-if="!notSupported" class="controls" data-testid="scenario-form" @submit.prevent="submit">
+  <form v-if="!notSupported" class="controls surface-card" data-testid="scenario-form" @submit.prevent="submit">
     <h2>{{ form.editing ? 'Edit scenario' : 'New scenario' }}</h2>
     <label>Name<input v-model="form.name" maxlength="60" data-testid="scenario-name" /></label>
     <p class="hint">Fill only the inputs this scenario changes. Blank keeps the base case value.</p>

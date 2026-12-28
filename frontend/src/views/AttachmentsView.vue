@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 
@@ -146,7 +147,7 @@ async function doDelete() {
   <p v-if="loading" role="status">Loading attachments…</p>
   <template v-else>
     <p v-if="archived" role="status" data-testid="archived-banner" class="banner"><strong>This deal is archived.</strong> Files are read-only.</p>
-    <p class="muted" data-testid="metadata-notice">
+    <p class="muted page-lede" data-testid="metadata-notice">
       Files stay on this computer, in your local attachments folder, and are never uploaded.
       Location and camera details are removed from JPEG and PNG photos. PDF metadata is not removed.
     </p>
@@ -161,7 +162,7 @@ async function doDelete() {
 
     <section aria-labelledby="photos-h">
       <h2 id="photos-h">Photos ({{ photos.length }})</h2>
-      <p v-if="!photos.length">No photos yet.</p>
+      <EmptyState v-if="!photos.length" title="No photos yet." />
       <ul class="grid">
         <li v-for="a in photos" :key="a.id" class="card" data-testid="photo-card">
           <div class="frame">
@@ -190,7 +191,7 @@ async function doDelete() {
 
     <section aria-labelledby="docs-h">
       <h2 id="docs-h">Documents ({{ documents.length }})</h2>
-      <p v-if="!documents.length">No documents yet.</p>
+      <EmptyState v-if="!documents.length" title="No documents yet." />
       <ul class="docs">
         <li v-for="a in documents" :key="a.id" data-testid="document-row">
           <span>{{ a.original_name }}, {{ formatBytes(a.size_bytes) }}</span>

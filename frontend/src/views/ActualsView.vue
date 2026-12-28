@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
@@ -140,7 +141,7 @@ onMounted(load)
     <Button type="button" label="Try again" severity="secondary" @click="load()" />
   </div>
   <template v-else-if="data">
-    <p class="note">
+    <p class="note page-lede">
       Actuals are your own records compared with an estimate. This is decision support, not accounting, tax, or legal advice.
     </p>
     <p v-if="!data.strategy_supported" data-testid="actuals-unsupported">Actuals are available for long-term rental deals only.</p>
@@ -162,7 +163,7 @@ onMounted(load)
       <section aria-labelledby="months-h">
         <h2 id="months-h">Months</h2>
         <template v-if="!data.months.length">
-          <p data-testid="actuals-empty">No actuals yet.</p>
+          <EmptyState data-testid="actuals-empty" title="No actuals yet." />
           <p v-if="data.can_record">Each month is compared with your latest saved analysis, which becomes the baseline.</p>
           <p v-else data-testid="actuals-no-baseline">Save an analysis first. It becomes the baseline for your actuals.</p>
         </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
@@ -63,7 +64,7 @@ onMounted(() => load())
     <p>{{ error }}</p>
     <Button type="button" label="Try again" severity="secondary" @click="load()" />
   </div>
-  <p v-else-if="!items.length">No activity yet.</p>
+  <EmptyState v-else-if="!items.length" title="No activity yet." />
   <template v-else>
     <p>
       <label>

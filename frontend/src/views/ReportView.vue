@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import Button from 'primevue/button'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { ApiError, getAnalysis, getEvaluation, listHistory, type AnalysisDetail, type EvaluationDetail } from '@/api/client'
@@ -94,12 +95,12 @@ const print = () => window.print()
     </template>
     <template v-else-if="error">
       <p role="alert">{{ error }}</p>
-      <button type="button" class="no-print" @click="load">Retry</button>
+      <Button type="button" class="no-print" label="Retry" @click="load" />
     </template>
     <template v-else-if="deal">
       <header>
         <h1 tabindex="-1">Deal report: {{ deal.name }}</h1>
-        <button type="button" class="print-btn no-print" data-testid="print-btn" :disabled="!analysis" @click="print">Print / Save as PDF</button>
+        <Button type="button" class="print-btn no-print" label="Print / Save as PDF" data-testid="print-btn" :disabled="!analysis" @click="print" />
       </header>
       <template v-if="!analysis">
         <p data-testid="report-empty">This deal has no saved analysis yet, so there is nothing to report.</p>

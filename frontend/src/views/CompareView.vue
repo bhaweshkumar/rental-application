@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable, { type DataTableSortEvent } from 'primevue/datatable'
@@ -118,10 +119,10 @@ async function run() {
     <Button label="Retry" size="small" :loading="loading" @click="load" />
   </Message>
   <p v-else-if="loading" role="status">Loading...</p>
-  <p v-else-if="items.length < MIN" data-testid="empty">You need at least two saved evaluations to compare. Create another evaluation first.</p>
+  <EmptyState v-else-if="items.length < MIN" data-testid="empty" title="Nothing to compare yet" description="You need at least two saved evaluations to compare. Create another evaluation first." />
   <template v-else>
-    <p>Comparison is read-only. It uses each evaluation's current values, and incomplete evaluations may show Unknown. Outputs are estimates for decision support, not guaranteed returns or advice.</p>
-    <form @submit.prevent="run">
+    <p class="page-lede">Comparison is read-only. It uses each evaluation's current values, and incomplete evaluations may show Unknown. Outputs are estimates for decision support, not guaranteed returns or advice.</p>
+    <form class="surface-card" @submit.prevent="run">
       <fieldset>
         <legend>Choose {{ MIN }} to {{ MAX }} evaluations</legend>
         <ul>
@@ -137,7 +138,7 @@ async function run() {
       </fieldset>
       <p v-if="notice" role="status" data-testid="compare-notice">{{ notice }}</p>
       <p role="status" data-testid="selection-count">{{ count }}</p>
-      <p>
+      <p class="rank-row">
         <label for="metric">Rank by </label>
         <select id="metric" v-model="metric">
           <option v-for="m in COMPARE_METRICS" :key="m" :value="m">{{ LABELS[m] }}</option>
@@ -187,6 +188,7 @@ async function run() {
 </template>
 
 <style scoped>
+.rank-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: 0; }
 :deep(.chosen) { font-weight: 700; background: var(--color-hover); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 /* The wrapper scrolls on its own, so the page never scrolls sideways. */

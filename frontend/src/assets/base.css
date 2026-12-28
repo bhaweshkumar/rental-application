@@ -54,6 +54,7 @@ a.p-button:hover {
 }
 
 /* Native select styled to match PrimeVue inputs (Phase 30 ruling: native pickers keep keyboard and mobile behavior). */
+select,
 .ui-select {
   appearance: none;
   min-height: var(--control-height);
@@ -68,11 +69,65 @@ a.p-button:hover {
   border: var(--border-width) solid var(--p-surface-300);
   border-radius: var(--radius);
 }
+select:hover,
 .ui-select:hover {
   border-color: var(--p-surface-400);
 }
+select[aria-invalid='true'],
 .ui-select[aria-invalid='true'] {
   border-color: var(--status-danger-text);
+}
+
+/* File chooser button matches the control height (Phase 30c). */
+input[type='file'] {
+  max-width: 100%;
+  font: inherit;
+}
+input[type='file']::file-selector-button {
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  margin-right: var(--space-3);
+  border: var(--border-width) solid var(--p-surface-300);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Card surface for forms and panels (Phase 30c). */
+.surface-card {
+  padding: var(--card-padding);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-card);
+}
+@media (max-width: 768px) {
+  .surface-card {
+    padding: var(--space-4);
+  }
+}
+
+/* Top-level sections of a page are cards (Phase 30c REQ-3005); PageSection and the import card already are. */
+main > section:not(.page-section):not(.import-card):has(*) {
+  margin: 0 0 var(--space-5);
+  padding: var(--card-padding);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-card);
+}
+main > section:not(.page-section):not(.import-card) .empty-state {
+  border: 0;
+  background: transparent;
+  padding: var(--space-5) var(--space-4);
+}
+main > section:not(.page-section):not(.import-card) > h2:first-child {
+  margin-top: 0;
+}
+@media (max-width: 768px) {
+  main > section:not(.page-section):not(.import-card):has(*) {
+    padding: var(--space-4);
+  }
 }
 
 /* Every transition lives here, inside the reduced-motion gate (D8). */

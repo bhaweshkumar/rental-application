@@ -149,7 +149,7 @@ async function focusItem(itemId: string) {
   <p v-if="loading" role="status">Loading checklist…</p>
   <template v-else>
     <p v-if="archived" role="status" data-testid="archived-banner" class="banner"><strong>This deal is archived.</strong> The checklist is read-only.</p>
-    <p class="muted">Your own observations during a walk-through. This is not a professional inspection, and the checklist gives no score or repair cost.</p>
+    <p class="muted page-lede">Your own observations during a walk-through. This is not a professional inspection, and the checklist gives no score or repair cost.</p>
     <p v-if="error" role="alert" data-testid="inspection-error">{{ error }}</p>
     <p role="status" aria-live="polite" data-testid="inspection-status">{{ status }}</p>
 
