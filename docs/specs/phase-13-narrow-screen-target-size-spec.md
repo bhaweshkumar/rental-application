@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft, awaiting owner approval. It follows the owner's scoping answers of 2026-12-27 recorded
+Approved by the owner on 2026-12-27; not yet implemented. It follows the owner's scoping answers of 2026-12-27 recorded
 in `docs/plans/2026-12-25-platform-roadmap.md` (Task 4 block, "Phase 13 scoping answers").
 It builds on the UI polish spec (`phase-10-ui-polish-spec.md`) and the PrimeVue tables spec
 (`phase-12-primevue-tables-spec.md`). No code starts until the owner approves this spec and

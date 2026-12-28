@@ -167,7 +167,7 @@ All answered on 2026-12-25 (see the decisions table). Remaining open items befor
   - **Reach:** only the failing spots. The strategy picker becomes styled cards with gaps, and the Deals "Resume" links get the 24px minimum. No global rule for all links and buttons.
   - **Done means:** the three strategy-picker axe tests and the nine 320px tests pass in the isolated e2e run with no new failures, plus unit tests for the picker.
   - No new dependency, no new route, no backend change.
-- Status: foundation (spec 1, Phase 6), Flip (spec 2, Phase 8), Wholesale (spec 3, Phase 9), the workspace shell (Phase 7), the UI polish (Phase 10), STR (spec 4, Phase 11) and the PrimeVue tables (Phase 12) are merged, pending owner acceptance. Phase 13 (narrow-screen and target-size fixes) is scoped. Next step: draft the Phase 13 spec.
+- Status: foundation (spec 1, Phase 6), Flip (spec 2, Phase 8), Wholesale (spec 3, Phase 9), the workspace shell (Phase 7), the UI polish (Phase 10), STR (spec 4, Phase 11) and the PrimeVue tables (Phase 12) are merged, pending owner acceptance. Phase 13 (narrow-screen and target-size fixes) is specified and planned (approved 2026-12-27). Next step: build Phase 13.
 
 ### Task 5: P-D3 Market data and wholesale (placeholder)
 
