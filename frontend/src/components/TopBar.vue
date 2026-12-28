@@ -32,7 +32,9 @@ const badge = () => (leads.unread > 99 ? '99+' : String(leads.unread))
   <header class="topbar">
     <button type="button" class="menu-button" aria-controls="primary-nav" :aria-expanded="menuOpen" @click="$emit('toggleMenu')">Menu</button>
     <span class="brand">Rental Evaluation</span>
-    <button type="button" class="tb-btn search" data-testid="topbar-search" @click="paletteOpen = true">Search or jump…</button>
+    <button type="button" class="tb-btn search" data-testid="topbar-search" @click="paletteOpen = true">
+      <span class="lbl-long">Search or jump…</span><span class="lbl-short" aria-hidden="true">Search</span>
+    </button>
     <span class="spacer" />
     <button
       type="button"
@@ -101,6 +103,9 @@ const badge = () => (leads.unread > 99 ? '99+' : String(leads.unread))
   text-decoration: none;
   cursor: pointer;
 }
+.lbl-short {
+  display: none;
+}
 .tb-btn:hover {
   background: var(--color-hover);
 }
@@ -108,6 +113,9 @@ const badge = () => (leads.unread > 99 ? '99+' : String(leads.unread))
   min-width: 14rem;
   color: var(--p-surface-700);
   justify-content: flex-start;
+}
+.bell {
+  position: relative;
 }
 .bell-badge {
   min-width: 1.4rem;
@@ -132,6 +140,39 @@ const badge = () => (leads.unread > 99 ? '99+' : String(leads.unread))
   }
   .search {
     min-width: 0;
+  }
+  .brand {
+    display: none;
+  }
+  /* Full text stays for assistive tech (accessible name unchanged, WCAG 2.5.3); the short text is visible. */
+  .lbl-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .lbl-short {
+    display: inline;
+  }
+  .bell-badge {
+    position: absolute;
+    top: calc(-1 * var(--space-2));
+    right: calc(-1 * var(--space-2));
+  }
+}
+@media (max-width: 480px) {
+  .topbar {
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-1);
+  }
+  .tb-btn {
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
+  }
+  .menu-button {
+    padding: 0 var(--space-2);
   }
 }
 </style>

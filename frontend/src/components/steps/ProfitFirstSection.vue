@@ -67,7 +67,8 @@ const OPEX_TEXT = { within_limit: 'Within the modeled limit', operationally_bloa
       <div><dt>Expense check</dt><dd data-testid="pf-opex-status">{{ OPEX_TEXT[p.opex_status] }}</dd></div>
     </dl>
 
-    <table v-if="p.status === 'available' && p.allocations && p.sweep_schedule" data-testid="pf-table">
+    <div v-if="p.status === 'available' && p.allocations && p.sweep_schedule" class="scroll" tabindex="0" role="region" aria-label="Allocations and sweep schedule table">
+    <table data-testid="pf-table">
       <caption>Allocations and sweep schedule (10th and 25th of each month)</caption>
       <thead><tr><th scope="col">Bucket</th><th scope="col">Annual</th><th scope="col">Monthly</th><th scope="col">10th</th><th scope="col">25th</th></tr></thead>
       <tbody>
@@ -80,6 +81,7 @@ const OPEX_TEXT = { within_limit: 'Within the modeled limit', operationally_bloa
         </tr>
       </tbody>
     </table>
+    </div>
     <p v-if="p.status === 'available'" class="muted" data-testid="pf-schedule">Sweeps run on the 10th and 25th; any extra cent goes to the 25th.</p>
   </section>
 </template>
@@ -92,6 +94,8 @@ legend { font-weight: 600; }
 dt { font-weight: 600; }
 dd { margin: 0; }
 table { border-collapse: collapse; }
+.scroll { overflow-x: auto; }
+.scroll:focus-visible { outline: var(--focus-width) solid var(--focus-color); outline-offset: var(--focus-width); }
 th, td { padding: 0.25rem 0.75rem; text-align: right; border-bottom: 1px solid #e2e8f0; }
 th[scope='row'], thead th:first-child { text-align: left; }
 </style>

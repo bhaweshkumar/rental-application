@@ -252,8 +252,8 @@ async function setArchived(id: string, name: string, value: boolean) {
           </Column>
           <Column header="Actions">
             <template #body="{ data: item }">
-              <RouterLink v-if="!store.archived" :to="`/app/deals/${item.id}/${item.current_step}`" :aria-label="`Resume ${item.name}`">Resume</RouterLink>
-              <RouterLink v-else :to="`/app/deals/${item.id}/history`" :aria-label="`View history of ${item.name}`">View history (read-only)</RouterLink>
+              <RouterLink v-if="!store.archived" class="row-link" :to="`/app/deals/${item.id}/${item.current_step}`" :aria-label="`Resume ${item.name}`">Resume</RouterLink>
+              <RouterLink v-else class="row-link" :to="`/app/deals/${item.id}/history`" :aria-label="`View history of ${item.name}`">View history (read-only)</RouterLink>
               <Button
                 label="Duplicate"
                 size="small"
@@ -282,6 +282,13 @@ async function setArchived(id: string, name: string, value: boolean) {
 
 <style scoped>
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.row-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+}
 .address {
   display: block;
   color: var(--color-text-muted);

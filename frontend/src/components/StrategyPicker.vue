@@ -25,7 +25,44 @@ function choose(s: StrategyInfo) {
       @keydown.enter.prevent="choose(s)"
       @keydown.space.prevent="choose(s)"
     >
-      {{ s.label }}<span v-if="!s.enabled"> (Coming soon)</span>
+      <span v-if="s.name === modelValue" class="check" aria-hidden="true">✓</span>{{ s.label }}<span v-if="!s.enabled"> (Coming soon)</span>
     </button>
   </div>
 </template>
+
+<style scoped>
+.strategy-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.strategy-picker p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.strategy-picker button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.strategy-picker button[aria-checked='true'] {
+  border-width: var(--space-1);
+  border-color: var(--p-primary-color);
+  font-weight: 600;
+}
+.strategy-picker button[aria-disabled='true'] {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+</style>
