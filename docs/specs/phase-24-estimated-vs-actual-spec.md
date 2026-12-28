@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by agent review under the owner's delegation of 2026-12-28 (the owner can overturn it); not yet implemented. It adds new tables and a migration, allowed under the owner's held-item scoping answers of 2026-12-27 (`docs/plans/2026-12-25-platform-roadmap.md`). It is a behavior change: new API, new screen, new stored data. It builds on the decision loop (`2026-12-22-vue-redesign-slice-2-spec.md`, ADR-7) and reuses its `expected_revision` and `ResponseEnvelope` conventions.
+Implemented, pending acceptance (e2e partly run: only `phase24-actuals.spec.ts` through an isolated config). Approved by agent review under the owner's delegation of 2026-12-28 (the owner can overturn it). It adds new tables and a migration, allowed under the owner's held-item scoping answers of 2026-12-27 (`docs/plans/2026-12-25-platform-roadmap.md`). It is a behavior change: new API, new screen, new stored data. It builds on the decision loop (`2026-12-22-vue-redesign-slice-2-spec.md`, ADR-7) and reuses its `expected_revision` and `ResponseEnvelope` conventions.
 
 ## Problem and Goals
 
