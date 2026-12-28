@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by agent review under the owner's delegation of 2026-12-28 (the owner can overturn it); not yet implemented. Follows the owner's held-item scoping answers in
+Approved by agent review under the owner's delegation of 2026-12-28 (the owner can overturn it); implemented, pending acceptance (e2e partly run). Follows the owner's held-item scoping answers in
 `docs/plans/2026-12-25-platform-roadmap.md` ("Held-item scoping answers": migrations allowed with
 guardrails). It builds on the Phase 5e lead notification model (`docs/specs/phase-5-webhook-lead-intake-spec.md`)
 and the nav registry (REQ-803, `frontend/src/workspaceNav.ts`). This is a behavior change plus a database migration.
