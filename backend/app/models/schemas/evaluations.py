@@ -10,8 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.constants import ASSET_TYPE_OPTIONS, MARKET_PHASE_OPTIONS, US_STATES
 
-STEPS = ("property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "str", "analysis", "decision")
-Step = Literal["property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "str", "analysis", "decision"]
+STEPS = ("property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "str", "multifamily", "analysis", "decision")
+Step = Literal["property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "str", "multifamily", "analysis", "decision"]
 
 # Finite only; 1e12 cap keeps sums finite and JSON-storable.
 Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
@@ -25,7 +25,7 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-StrategyName = Literal["ltr", "flip", "wholesale", "str"]
+StrategyName = Literal["ltr", "flip", "wholesale", "str", "multifamily"]
 
 
 class EvaluationCreate(_Strict):
@@ -193,6 +193,33 @@ class StrCriteriaInputs(_Strict):
     dscr_target: Optional[Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]] = None
 
 
+class UnitMixRow(_Strict):
+    """One unit type (REQ-1902). A null vacancy_pct falls back to the flat value."""
+
+    label: Optional[Annotated[str, Field(max_length=40)]] = None
+    count: Annotated[int, Field(strict=True, ge=1, le=500)]
+    monthly_rent: Money
+    vacancy_pct: Optional[Pct] = None
+
+
+class MultifamilyInputs(_Strict):
+    """Multifamily inputs. Only sent values are stored; explicit null removes a value; `units` is replaced whole."""
+
+    units: Optional[Annotated[list[UnitMixRow], Field(min_length=1, max_length=25)]] = None
+    other_monthly_income: Optional[Money] = None
+    vacancy_pct: Optional[Pct] = None
+    expense_method: Optional[Literal["ratio", "total"]] = None
+    expense_ratio_pct: Optional[Pct] = None
+    monthly_operating_expenses: Optional[Money] = None
+
+
+class MultifamilyCriteriaInputs(_Strict):
+    """Multifamily benchmarks. Explicit 0 is valid and not a default; explicit null reverts to the default."""
+
+    monthly_cash_flow_target: Optional[Money] = None
+    dscr_target: Optional[Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]] = None
+
+
 class ProjectionInputs(_Strict):
     """Proforma/DCF assumptions. Only sent values are stored; explicit null reverts to the default."""
 
@@ -308,6 +335,8 @@ class EvaluationInputs(_Strict):
     depreciation: Optional[DepreciationInputs] = None
     profit_first: Optional[ProfitFirstTaps] = None
     provider_sources: Optional[ProviderSourcesInputs] = None
+    multifamily: Optional[MultifamilyInputs] = None
+    multifamily_criteria: Optional[MultifamilyCriteriaInputs] = None
     str_criteria: Optional[StrCriteriaInputs] = None
     str: Optional[StrInputs] = None  # last: the name shadows the builtin inside this class body
 

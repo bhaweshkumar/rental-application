@@ -1229,7 +1229,7 @@ export interface components {
         /** DecisionRequest */
         DecisionRequest: {
             /** Acknowledged Warnings */
-            acknowledged_warnings?: ("RENT_ZERO" | "VACANCY_ZERO" | "REPAIRS_ZERO" | "REQUIRED_EXPENSE_ZERO" | "OPTIONAL_EXPENSES_ZERO" | "FLIP_REHAB_ZERO" | "FLIP_HOLDING_COSTS_ZERO" | "FLIP_SELLING_COSTS_ZERO" | "WHOLESALE_REPAIRS_ZERO" | "WHOLESALE_COSTS_ZERO" | "STR_REVENUE_ZERO" | "STR_COSTS_ZERO")[];
+            acknowledged_warnings?: ("RENT_ZERO" | "VACANCY_ZERO" | "REPAIRS_ZERO" | "REQUIRED_EXPENSE_ZERO" | "OPTIONAL_EXPENSES_ZERO" | "FLIP_REHAB_ZERO" | "FLIP_HOLDING_COSTS_ZERO" | "FLIP_SELLING_COSTS_ZERO" | "WHOLESALE_REPAIRS_ZERO" | "WHOLESALE_COSTS_ZERO" | "STR_REVENUE_ZERO" | "STR_COSTS_ZERO" | "MF_RENT_ZERO" | "MF_VACANCY_ZERO" | "MF_EXPENSES_ZERO" | "MF_VACANCY_HIGH")[];
             /**
              * Decision Type
              * @enum {string}
@@ -1266,7 +1266,7 @@ export interface components {
             /** Name */
             name: string;
             /** Strategy */
-            strategy?: ("ltr" | "flip" | "wholesale" | "str") | null;
+            strategy?: ("ltr" | "flip" | "wholesale" | "str" | "multifamily") | null;
         };
         /** EvaluationDetail */
         EvaluationDetail: {
@@ -1315,6 +1315,8 @@ export interface components {
             flip?: components["schemas"]["FlipInputs"] | null;
             flip_criteria?: components["schemas"]["FlipCriteriaInputs"] | null;
             income?: components["schemas"]["IncomeInputs"] | null;
+            multifamily?: components["schemas"]["MultifamilyInputs"] | null;
+            multifamily_criteria?: components["schemas"]["MultifamilyCriteriaInputs"] | null;
             profit_first?: components["schemas"]["ProfitFirstTaps"] | null;
             projection?: components["schemas"]["ProjectionInputs"] | null;
             property?: components["schemas"]["PropertyInputs"] | null;
@@ -1343,12 +1345,12 @@ export interface components {
         /** EvaluationUpdate */
         EvaluationUpdate: {
             /** Current Step */
-            current_step?: ("property" | "income" | "expenses" | "financing" | "value_add" | "flip" | "wholesale" | "str" | "analysis" | "decision") | null;
+            current_step?: ("property" | "income" | "expenses" | "financing" | "value_add" | "flip" | "wholesale" | "str" | "multifamily" | "analysis" | "decision") | null;
             /** Expected Revision */
             expected_revision: number;
             inputs: components["schemas"]["EvaluationInputs"];
             /** Strategy */
-            strategy?: ("ltr" | "flip" | "wholesale" | "str") | null;
+            strategy?: ("ltr" | "flip" | "wholesale" | "str" | "multifamily") | null;
         };
         /** ExpenseInputs */
         ExpenseInputs: {
@@ -1447,6 +1449,34 @@ export interface components {
         LookupBody: {
             /** Address */
             address: string;
+        };
+        /**
+         * MultifamilyCriteriaInputs
+         * @description Multifamily benchmarks. Explicit 0 is valid and not a default; explicit null reverts to the default.
+         */
+        MultifamilyCriteriaInputs: {
+            /** Dscr Target */
+            dscr_target?: number | null;
+            /** Monthly Cash Flow Target */
+            monthly_cash_flow_target?: number | null;
+        };
+        /**
+         * MultifamilyInputs
+         * @description Multifamily inputs. Only sent values are stored; explicit null removes a value; `units` is replaced whole.
+         */
+        MultifamilyInputs: {
+            /** Expense Method */
+            expense_method?: ("ratio" | "total") | null;
+            /** Expense Ratio Pct */
+            expense_ratio_pct?: number | null;
+            /** Monthly Operating Expenses */
+            monthly_operating_expenses?: number | null;
+            /** Other Monthly Income */
+            other_monthly_income?: number | null;
+            /** Units */
+            units?: components["schemas"]["UnitMixRow"][] | null;
+            /** Vacancy Pct */
+            vacancy_pct?: number | null;
         };
         /**
          * ProfitFirstTaps
@@ -1709,6 +1739,20 @@ export interface components {
              * @default bearer
              */
             token_type: string;
+        };
+        /**
+         * UnitMixRow
+         * @description One unit type (REQ-1902). A null vacancy_pct falls back to the flat value.
+         */
+        UnitMixRow: {
+            /** Count */
+            count: number;
+            /** Label */
+            label?: string | null;
+            /** Monthly Rent */
+            monthly_rent: number;
+            /** Vacancy Pct */
+            vacancy_pct?: number | null;
         };
         /** UserCreate */
         UserCreate: {

@@ -12,11 +12,11 @@ import type { LeadDetails } from '@/api/client'
 const store = useEvaluationStore()
 const lead = computed(() => store.inputs.lead as LeadDetails | undefined)
 // Wholesale: the purchase price is the contract price, and rent-ready repairs do not apply (REQ-1008 note).
-// Short-term rental: the furnishing cost is the setup input, so rent-ready repairs are hidden (D6, REQ-1211).
+// Multifamily (D11) hides it too. Short-term rental: the furnishing cost is the setup input, so rent-ready repairs are hidden (D6, REQ-1211).
 const fields = computed(() =>
   store.strategy === 'wholesale'
     ? FIELDS.property.filter((f) => f.key !== 'rent_ready_repairs').map((f) => (f.key === 'purchase_price' ? { ...f, label: 'Contract price' } : f))
-    : store.strategy === 'str'
+    : store.strategy === 'str' || store.strategy === 'multifamily'
       ? FIELDS.property.filter((f) => f.key !== 'rent_ready_repairs')
       : FIELDS.property,
 )

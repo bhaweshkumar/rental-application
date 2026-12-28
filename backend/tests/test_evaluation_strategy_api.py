@@ -54,6 +54,7 @@ def test_strategies_list_is_not_shadowed_by_id_route(client, h):
         {"name": "flip", "label": "Flip", "enabled": True},
         {"name": "wholesale", "label": "Wholesale", "enabled": True},
         {"name": "str", "label": "Short-term rental", "enabled": True},
+        {"name": "multifamily", "label": "Multifamily", "enabled": True},
     ]
 
 

@@ -52,6 +52,17 @@ export const METRIC_FORMULAS: Record<string, string> = {
     'NOI minus annual debt service, divided by total cash needed, times 100, in percent per year. Total cash needed is the down payment (the price for cash) plus closing costs plus furnishing. Not available unless it is above 0.',
   str_cap_rate: 'NOI divided by the purchase price, times 100, in percent per year. NOI is revenue minus operating expenses.',
   str_dscr: 'NOI divided by annual debt service, shown as a ratio (x). Not applicable to cash purchases.',
+  // Phase 18 Multifamily (spec "Financial Constraints"); backend/app/services/calc/multifamily_service.py is the source of truth.
+  mf_monthly_cash_flow: 'NOI minus annual debt service, divided by 12, in dollars per month. Debt service is 0 for a cash purchase.',
+  mf_noi: 'Effective gross income minus operating expenses, in dollars per year. Effective gross income is gross potential rent minus vacancy loss plus other income.',
+  mf_cap_rate: 'NOI divided by the purchase price, times 100, in percent per year.',
+  mf_cash_on_cash: 'NOI minus annual debt service, divided by total cash needed, times 100, in percent per year. Total cash needed is the down payment (the price for cash) plus closing costs. Not available unless it is above 0.',
+  mf_dscr: 'NOI divided by annual debt service, shown as a ratio (x). Not applicable to cash purchases.',
+  mf_break_even: 'Operating expenses plus annual debt service, divided by gross potential rent plus other income, times 100, in percent of full occupancy.',
+  mf_price_per_unit: 'Purchase price divided by the number of units, in dollars per unit.',
+  mf_noi_per_unit: 'NOI divided by the number of units, in dollars per unit per year.',
+  mf_grm: 'Purchase price divided by gross potential rent (12 times the monthly rent of every unit), shown as a ratio (x).',
+  mf_expense_ratio: 'Operating expenses divided by effective gross income, times 100, in percent.',
 }
 
 export const ESTIMATE_NOTE = 'These are estimates for decision support, not guaranteed returns or advice.'

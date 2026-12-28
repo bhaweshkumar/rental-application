@@ -16,6 +16,8 @@ import WholesaleAnalysisStep from '@/components/steps/WholesaleAnalysisStep.vue'
 import WholesalePlanStep from '@/components/steps/WholesalePlanStep.vue'
 import StrAnalysisStep from '@/components/steps/StrAnalysisStep.vue'
 import StrPlanStep from '@/components/steps/StrPlanStep.vue'
+import UnitMixStep from '@/components/steps/UnitMixStep.vue'
+import MultifamilyAnalysisStep from '@/components/steps/MultifamilyAnalysisStep.vue'
 import DecisionStep from '@/components/steps/DecisionStep.vue'
 import EvaluationTabs from '@/components/EvaluationTabs.vue'
 import ExpensesStep from '@/components/steps/ExpensesStep.vue'
@@ -115,9 +117,11 @@ onBeforeRouteLeave(async () => {
     <FlipPlanStep v-else-if="step === 'flip'" />
     <WholesalePlanStep v-else-if="step === 'wholesale'" />
     <StrPlanStep v-else-if="step === 'str'" />
+    <UnitMixStep v-else-if="step === 'multifamily'" />
     <FlipAnalysisStep v-else-if="step === 'analysis' && store.strategy === 'flip'" />
     <WholesaleAnalysisStep v-else-if="step === 'analysis' && store.strategy === 'wholesale'" />
     <StrAnalysisStep v-else-if="step === 'analysis' && store.strategy === 'str'" />
+    <MultifamilyAnalysisStep v-else-if="step === 'analysis' && store.strategy === 'multifamily'" />
     <AnalysisStep v-else-if="step === 'analysis'" />
     <DecisionStep v-else />
     </fieldset>
