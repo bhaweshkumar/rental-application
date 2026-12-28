@@ -24,6 +24,8 @@ from app.services.calc.verdict_service import (
 )
 
 SNAPSHOT_SCHEMA_VERSION = 2
+# Versions readers and the save path accept; add the new version here when SNAPSHOT_SCHEMA_VERSION bumps.
+SUPPORTED_SNAPSHOT_SCHEMA_VERSIONS = frozenset({1, 2})
 _METRIC_FIELDS = (
     "noi", "effective_gross_income", "monthly_cash_flow", "dscr",
     "cap_rate", "cash_on_cash", "total_cash_required",

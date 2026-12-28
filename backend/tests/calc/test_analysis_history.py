@@ -31,3 +31,21 @@ def test_restore_requires_complete_stored_profile_and_returns_independent_copy()
     del snapshot["inputs"]["profile"]["verdict_inputs"]["rent_ready_repairs"]
     with pytest.raises(ValueError):
         restore_snapshot(snapshot)
+
+
+def test_writer_version_is_in_supported_set():
+    from app.services.calc.analysis_history import (
+        SNAPSHOT_SCHEMA_VERSION,
+        SUPPORTED_SNAPSHOT_SCHEMA_VERSIONS,
+    )
+
+    assert SNAPSHOT_SCHEMA_VERSION in SUPPORTED_SNAPSHOT_SCHEMA_VERSIONS
+    assert SUPPORTED_SNAPSHOT_SCHEMA_VERSIONS == {1, 2}
+
+
+def test_restore_rejects_v2_snapshot_with_existing_message():
+    from app.services.calc.analysis_history import build_snapshot_payload, restore_snapshot
+
+    payload = build_snapshot_payload(DealProfile(), "save", 1, "test-engine")
+    with pytest.raises(ValueError, match="This historical analysis lacks a complete editable draft."):
+        restore_snapshot(payload)

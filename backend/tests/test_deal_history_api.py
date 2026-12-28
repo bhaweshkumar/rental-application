@@ -350,3 +350,15 @@ def test_activity_pagination_is_stable_and_owner_scoped(client: TestClient):
     assert len(foreign.json()["data"]["items"]) == 0
     assert first_data["has_more"] is True
     assert second_data["has_more"] is False
+
+
+@pytest.mark.parametrize("version,status", [(1, 200), (2, 200), (3, 422), ("2", 422)])
+def test_client_supplied_snapshot_schema_versions(client: TestClient, version, status):
+    token = _token(client, f"schema-{version}-{status}@example.com")
+    deal = _deal(client, token)
+    response = _save_analysis(
+        client, token, deal["id"], payload=_analysis_payload(schema_version=version)
+    )
+    assert response.status_code == status
+    if status == 200:
+        assert response.json()["data"]["payload"]["schema_version"] == version

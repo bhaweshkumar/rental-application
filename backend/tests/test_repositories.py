@@ -43,6 +43,13 @@ def _make_deal(user_id: str, address: str = "42 Oak St") -> Deal:
 
 # ── UserRepository ────────────────────────────────────────────────────────────
 
+def _snapshot_payload(version):
+    return {
+        "schema_version": version, "inputs": {}, "assumptions": {}, "results": {},
+        "availability": {}, "warnings": [], "missing_fields": [],
+    }
+
+
 class TestUserRepository:
     def test_create_and_get_by_id(self, db):
         user = user_repo.create(db, obj=_make_user("1"))
@@ -331,6 +338,44 @@ class TestDealRepository:
             )
 
         assert getattr(exc.value, "status_code", 409) == 409
+
+    @pytest.mark.parametrize("version", [1, 2])
+    def test_snapshot_accepts_supported_versions(self, db, version):
+        deal = deal_repo.create(db, obj=_make_deal(self._owner.id))
+        snapshot = deal_repo.save_analysis_snapshot(
+            db, deal_id=deal.id, user_id=self._owner.id,
+            expected_revision=deal.revision,
+            payload=_snapshot_payload(version), snapshot_id=str(uuid.uuid4()),
+        )
+        assert snapshot.payload["schema_version"] == version
+
+    def test_snapshot_accepts_real_v2_builder_payload(self, db):
+        from app.models.domain import DealProfile
+        from app.services.calc.analysis_history import build_snapshot_payload
+
+        deal = deal_repo.create(db, obj=_make_deal(self._owner.id))
+        payload = build_snapshot_payload(DealProfile(), "save", deal.revision, "test-engine")
+        assert payload["schema_version"] == 2
+        deal_repo.save_analysis_snapshot(
+            db, deal_id=deal.id, user_id=self._owner.id,
+            expected_revision=deal.revision, payload=payload, snapshot_id=str(uuid.uuid4()),
+        )
+
+    @pytest.mark.parametrize("version", [0, 3, "2", True, "missing"])
+    def test_snapshot_rejects_unsupported_versions(self, db, version):
+        deal = deal_repo.create(db, obj=_make_deal(self._owner.id))
+        payload = _snapshot_payload(1)
+        if version == "missing":
+            del payload["schema_version"]
+            message = "Snapshot payload must contain all versioned analysis fields"
+        else:
+            payload["schema_version"] = version
+            message = "Unsupported analysis snapshot schema version"
+        with pytest.raises(ValueError, match=message):
+            deal_repo.save_analysis_snapshot(
+                db, deal_id=deal.id, user_id=self._owner.id,
+                expected_revision=deal.revision, payload=payload, snapshot_id=str(uuid.uuid4()),
+            )
 
     def test_analysis_snapshots_preserve_null_zero_and_are_immutable(self, db):
         deal = deal_repo.create(db, obj=_make_deal(self._owner.id))
