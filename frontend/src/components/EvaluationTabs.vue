@@ -17,7 +17,8 @@ const visible = (tab: EvaluationTab) => !tab.strategies || !props.strategy || ta
 </template>
 
 <style scoped>
-.tabs ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); list-style: none; padding: 0; margin: 0 0 var(--space-4); border-bottom: var(--border); }
-.tabs a { display: inline-block; padding: var(--space-2) var(--space-1); color: inherit; font-size: var(--text-sm); }
-.tabs a[aria-current='page'] { font-weight: 700; border-bottom: 3px solid var(--p-primary-color); }
+.tabs ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); list-style: none; padding: 0; margin: 0 0 var(--space-5); border-bottom: var(--border); }
+.tabs a { display: inline-flex; align-items: center; min-height: var(--control-height); padding: 0 var(--space-1); color: var(--color-text-muted); font-size: var(--text-sm); font-weight: 500; text-decoration: none; border-bottom: 3px solid transparent; }
+.tabs a:hover { color: var(--color-text); }
+.tabs a[aria-current='page'] { color: var(--p-primary-color); font-weight: 600; border-bottom-color: var(--p-primary-color); }
 </style>

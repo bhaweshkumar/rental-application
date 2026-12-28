@@ -142,6 +142,7 @@ const crumbs = computed<Crumb[]>(() => {
   background: var(--color-surface);
   border-right: var(--border);
   padding: var(--space-5) var(--space-3);
+  overflow-y: auto;
 }
 .nav ul {
   list-style: none;
@@ -208,7 +209,7 @@ a.nav-item:hover {
 }
 .content {
   grid-area: content;
-  padding: var(--space-4) var(--space-6) var(--space-6);
+  padding: var(--space-5) var(--space-6) var(--space-8);
   min-width: 0;
 }
 .content > * {
@@ -219,7 +220,7 @@ a.nav-item:hover {
   flex-wrap: wrap;
   gap: var(--space-2);
   list-style: none;
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--space-5);
   padding: 0;
   font-size: var(--text-sm);
 }
@@ -230,6 +231,10 @@ a.nav-item:hover {
 }
 .crumbs a {
   color: var(--p-primary-color);
+  text-decoration: none;
+}
+.crumbs a:hover {
+  text-decoration: underline;
 }
 .nav ul.sub {
   list-style: none;

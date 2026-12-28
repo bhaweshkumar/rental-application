@@ -5,6 +5,7 @@ import Button from 'primevue/button'
 import Message from 'primevue/message'
 
 import LocalMetricsPanel from '@/components/LocalMetricsPanel.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import KpiGrid from '@/components/ui/KpiGrid.vue'
 import { useEvaluationsStore } from '@/stores/evaluations'
 
@@ -43,7 +44,7 @@ const stepPath = (id: string, step: string) => `/app/deals/${id}/${step}`
       <div><dt>Complete</dt><dd class="num" data-testid="count-complete">{{ store.complete }}</dd></div>
     </KpiGrid>
 
-    <p v-if="store.counts.total === 0">No evaluations yet. Start by evaluating a property.</p>
+    <EmptyState v-if="store.counts.total === 0" title="No evaluations yet" description="Start by evaluating a property." />
     <section v-else aria-labelledby="recent-h">
       <h2 id="recent-h">Recent evaluations</h2>
       <ul class="dense-list">
@@ -62,7 +63,7 @@ const stepPath = (id: string, step: string) => `/app/deals/${id}/${step}`
 <style scoped>
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .counts { margin: 0 0 var(--space-4); }
-.counts > div { padding: var(--space-3) var(--space-4); border: var(--border); border-radius: var(--radius); background: var(--color-surface); }
+.counts > div { padding: var(--space-4) var(--card-padding); border: var(--border); border-radius: var(--radius-card); background: var(--color-surface); }
 .counts dt { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-muted); }
 .counts dd { margin: 0 0 var(--space-2); font-size: var(--text-xl); font-weight: 700; }
 </style>

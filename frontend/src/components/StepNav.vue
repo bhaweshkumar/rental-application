@@ -43,13 +43,14 @@ async function go(step: Step) {
 </template>
 
 <style scoped>
-.progress { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0 0 0.5rem; }
-.progress button { font: inherit; padding: 0.4rem 0.75rem; border: 1px solid #94a3b8; background: #fff; border-radius: 6px; cursor: pointer; }
-.progress button.current { border-width: 2px; border-color: var(--p-primary-color, #0f766e); font-weight: 700; }
-.progress button:focus-visible { outline: 3px solid var(--p-primary-color, #0f766e); outline-offset: 2px; }
-.optional { font-weight: 400; color: #475569; }
+.progress { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; padding: 0; margin: 0 0 var(--space-2); }
+.progress button { font: inherit; font-size: var(--text-sm); min-height: var(--control-height); padding: 0 var(--space-3); border: var(--border-width) solid var(--p-surface-300); background: var(--color-surface); color: var(--color-text); border-radius: var(--radius); cursor: pointer; }
+.progress button:hover { background: var(--color-hover); }
+.progress button.done { border-color: var(--p-primary-300); }
+.progress button.current { border-color: var(--p-primary-color); background: var(--p-primary-50); color: var(--p-primary-color); font-weight: 600; box-shadow: inset 0 0 0 var(--border-width) var(--p-primary-color); }
+.optional { font-weight: 400; color: var(--color-text-muted); }
 .num { font-weight: 700; }
-.count { margin: 0 0 1rem; color: #475569; }
-.actions { display: flex; gap: 0.5rem; margin: 1.5rem 0; }
+.count { margin: 0 0 var(--space-4); color: var(--color-text-muted); font-size: var(--text-sm); }
+.actions { display: flex; gap: var(--space-2); margin: var(--space-5) 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
