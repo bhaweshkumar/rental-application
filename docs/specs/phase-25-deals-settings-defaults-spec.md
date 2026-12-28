@@ -2,7 +2,8 @@
 
 ## Status
 
-Draft, awaiting review. It changes behavior (new page, new table, new API, new migration), so it needs approval before a plan.
+Approved by agent review under the owner's delegation of 2026-12-28 (the owner can overturn it); not yet implemented.
+It changes behavior (new page, new table, new API, new migration).
 It follows the owner's held-item answers in `docs/plans/2026-12-25-platform-roadmap.md` ("Held-item scoping answers"): Alembic migrations are allowed with guardrails.
 It builds on the multi-strategy specs (STR, multifamily) and the Analysis criteria panel (`CriteriaPanel.vue`).
 
