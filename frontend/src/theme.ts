@@ -47,4 +47,24 @@ export const RentalPreset = definePreset(Aura, {
       },
     },
   },
+  components: {
+    datatable: {
+      headerCell: { padding: 'var(--space-2) var(--space-3)', gap: 'var(--space-1)', background: 'var(--p-surface-50)', hoverBackground: 'var(--color-hover)', color: 'var(--color-text)', hoverColor: 'var(--color-text)', borderColor: 'var(--p-surface-200)' },
+      bodyCell: { padding: 'var(--space-1) var(--space-3)' },
+      sortIcon: { size: 'var(--text-sm)' },
+      colorScheme: {
+        light: {
+          root: { borderColor: 'var(--p-surface-200)' },
+          row: { hoverBackground: 'var(--color-hover)', hoverColor: 'var(--color-text)' },
+        },
+      },
+      // Row height token, type scale, and the double focus ring on sortable headers and rows.
+      css: () => `
+        .p-datatable { font-size: var(--text-sm); }
+        .p-datatable-tbody > tr > td, .p-datatable-thead > tr > th { height: var(--row-height); }
+        .p-datatable-column-header-content { display: inline-flex; align-items: center; gap: var(--space-1); }
+        .p-datatable-sortable-column:focus-visible { outline: var(--focus-width) solid var(--focus-color); outline-offset: 1px; box-shadow: var(--focus-inner); }
+      `,
+    },
+  },
 })

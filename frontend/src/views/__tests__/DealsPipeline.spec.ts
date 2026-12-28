@@ -49,7 +49,7 @@ describe('DealsView pipeline', () => {
     expect(w.findAll('h3').map((h) => h.text())).toEqual(['Analysis (2)', 'Under Contract (0)', 'Closed (1)', 'Rejected (0)'])
     expect(w.get('[data-testid="section-under_contract"]').text()).toContain('No evaluations in Under Contract.')
     expect(w.get('[data-testid="section-closed"]').text()).toContain('N-a')
-    expect(w.get('[data-testid="section-analysis"]').findAll('li')).toHaveLength(2)
+    expect(w.get('[data-testid="section-analysis"]').findAll('tbody tr')).toHaveLength(2)
   })
 
   it('changing status calls the route, reloads, and announces old and new labels', async () => {
@@ -140,7 +140,7 @@ describe('DealsView pipeline', () => {
     vi.mocked(listEvaluations).mockResolvedValue(list({ ...item('a', 'analysis'), lead_received_at: '2026-12-24T10:00:00Z' }, item('b', 'analysis')))
     const w = await render()
     expect(w.findAll('[data-testid=lead-tag]')).toHaveLength(1)
-    expect(w.get('[data-testid=section-analysis] li:first-child').text()).toContain('Lead')
+    expect(w.get('[data-testid=section-analysis] tbody tr:first-child').text()).toContain('Lead')
   })
 })
 
@@ -156,11 +156,11 @@ describe('DealsView leads query (REQ-806)', () => {
     await flushPromises()
     const btn = w.get('[data-testid="new-filter"]')
     expect(btn.attributes('aria-pressed')).toBe('true')
-    expect(w.get('[data-testid="section-analysis"]').findAll('li')).toHaveLength(1)
+    expect(w.get('[data-testid="section-analysis"]').findAll('tbody tr')).toHaveLength(1)
     await btn.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.leads).toBeUndefined()
-    expect(w.get('[data-testid="section-analysis"]').findAll('li')).toHaveLength(2)
+    expect(w.get('[data-testid="section-analysis"]').findAll('tbody tr')).toHaveLength(2)
     await btn.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.leads).toBe('new')

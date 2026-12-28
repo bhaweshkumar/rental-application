@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import Button from 'primevue/button'
+import Column from 'primevue/column'
+import DataTable, { type DataTableSortEvent } from 'primevue/datatable'
 import Message from 'primevue/message'
 import { useRoute } from 'vue-router'
 
@@ -14,6 +16,7 @@ import {
   type EvaluationSummary,
 } from '@/api/client'
 import { formatCurrency, formatPercent, formatRatio } from '@/format'
+import { sortNullsLast } from '@/tableUtils'
 
 const NOT_LTR = 'Compare supports long-term rentals only.'
 const MIN = 2
@@ -45,6 +48,17 @@ const running = ref(false)
 const runError = ref<string | null>(null)
 const result = ref<CompareResult | null>(null)
 const resultsEl = ref<HTMLElement | null>(null)
+// D4: the server's order is the initial order; sorting only changes display order, never Rank.
+const sortField = ref<CompareMetric | null>(null)
+const sortOrder = ref<1 | -1 | null>(null)
+const shownRows = computed(() => {
+  const f = sortField.value
+  return result.value ? (f ? sortNullsLast(result.value.rows, (r) => r.metrics[f], sortOrder.value) : result.value.rows) : []
+})
+function onSort(e: DataTableSortEvent) {
+  sortField.value = e.sortField as CompareMetric
+  sortOrder.value = e.sortOrder as 1 | -1
+}
 
 const atMax = computed(() => selected.value.length >= MAX)
 const count = computed(() => `${selected.value.length} of ${MAX} selected. Select at least ${MIN}.`)
@@ -81,6 +95,8 @@ async function run() {
   running.value = true
   try {
     result.value = await compareEvaluations([...new Set(selected.value)], metric.value)
+    sortField.value = null
+    sortOrder.value = null
     await nextTick()
     resultsEl.value?.focus()
   } catch (e) {
@@ -138,28 +154,32 @@ async function run() {
           Could not be compared: <span v-for="(e, i) in result.excluded" :key="e.id">{{ i ? ', ' : '' }}{{ e.id }} ({{ e.reason === 'unsupported_strategy' ? NOT_LTR : 'Not found' }})</span>.
         </p>
         <div class="table-wrap">
-        <table>
-          <caption>Evaluations ranked by {{ LABELS[result.metric] }}</caption>
-          <thead>
-            <tr>
-              <th scope="col">Rank</th>
-              <th scope="col">Evaluation</th>
-              <th v-for="m in COMPARE_METRICS" :key="m" scope="col" :class="{ chosen: m === result.metric }">
-                {{ LABELS[m] }}<span v-if="m === result.metric" class="sr-only"> (ranked by)</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in result.rows" :key="row.id" :data-status="row.status">
-              <td>{{ row.rank ?? '—' }}</td>
-              <th scope="row">
+          <DataTable
+            :value="shownRows"
+            data-key="id"
+            lazy
+            :sort-field="sortField ?? undefined"
+            :sort-order="sortOrder ?? undefined"
+            :pt="{ table: { 'aria-label': `Evaluations ranked by ${LABELS[result.metric]}` } }"
+            @sort="onSort"
+          >
+            <template #header><strong>Evaluations ranked by {{ LABELS[result.metric] }}</strong></template>
+            <Column header="Rank">
+              <template #body="{ data: row }">{{ row.rank ?? '—' }}</template>
+            </Column>
+            <Column header="Evaluation" :pt="{ bodyCell: { role: 'rowheader' } }">
+              <template #body="{ data: row }">
                 {{ row.name }}<template v-if="row.address"> - {{ row.address }}</template>
                 <strong v-if="row.archived"> (Archived)</strong>
-              </th>
-              <td v-for="m in COMPARE_METRICS" :key="m" class="num" :class="{ chosen: m === result.metric }">{{ cell(row.metrics[m], m) ?? 'Unknown' }}</td>
-            </tr>
-          </tbody>
-        </table>
+              </template>
+            </Column>
+            <Column v-for="m in COMPARE_METRICS" :key="m" :field="m" sortable :header-class="{ chosen: m === result.metric }" :body-class="{ num: true, chosen: m === result.metric }">
+              <template #header>
+                {{ LABELS[m] }}<span v-if="m === result.metric" class="sr-only"> (ranked by)</span>
+              </template>
+              <template #body="{ data: row }">{{ cell(row.metrics[m], m) ?? 'Unknown' }}</template>
+            </Column>
+          </DataTable>
         </div>
       </template>
     </section>
@@ -167,16 +187,10 @@ async function run() {
 </template>
 
 <style scoped>
-.chosen { font-weight: 700; background: var(--color-hover); }
+:deep(.chosen) { font-weight: 700; background: var(--color-hover); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 /* The wrapper scrolls on its own, so the page never scrolls sideways. */
 .table-wrap { overflow-x: auto; }
-table { border-collapse: collapse; font-size: var(--text-sm); }
-th, td { padding: var(--space-1) var(--space-3); border-bottom: var(--border); text-align: right; }
-th[scope='row'], th:nth-child(2) { text-align: left; }
-tbody tr { min-height: var(--row-height); }
-tbody tr:hover { background: var(--color-hover); }
-caption { text-align: left; padding: var(--space-2) 0; font-weight: 600; }
 fieldset ul { list-style: none; padding: 0; margin: 0; }
 fieldset li { min-height: var(--row-height); display: flex; align-items: center; gap: var(--space-2); }
 </style>

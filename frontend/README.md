@@ -318,3 +318,12 @@ treats `GET /` returning 200 as healthy. It does not run `npm install`.
   popover and is styled like `KpiTile`; Analysis views lay it out in `KpiGrid`.
 - `src/__tests__/tokenUse.spec.ts` checks the styles of every file edited in the phase; add new files to its list.
 - Visual review and the 320px and 1280px axe pass in `e2e/a11y.spec.ts` are written but not run.
+
+## Phase 12 tables
+
+- Deals (one table per pipeline section), Compare results, History and Activity use PrimeVue `DataTable` and `Column`,
+  imported per component. `src/theme.ts` maps the Phase 10 tokens into the preset's `datatable` tokens. Sort and
+  filter are client-side. `src/tableUtils.ts` holds the text match and the Unknown-last sort used by Compare.
+- Bundle size (sum of gzip sizes of `dist/assets/*.js` from `npm run build`): 155,103 bytes before, 239,773 bytes
+  after, +84,670 bytes (+54.6%). The owner decides whether that cost is acceptable (spec D7).
+- The Phase 12 e2e cases (`e2e/phase12-tables.spec.ts`, history and activity in `e2e/a11y.spec.ts`) are written but not run.

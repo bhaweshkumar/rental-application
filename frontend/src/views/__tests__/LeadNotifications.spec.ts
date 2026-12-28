@@ -49,7 +49,7 @@ describe('DealsView lead notifications', () => {
     const w = await renderList()
     expect(w.findAll('[data-testid="new-marker"]')).toHaveLength(1)
     expect(w.findAll('[data-testid="lead-tag"]')).toHaveLength(2)
-    expect(w.get('[data-testid="new-marker"]').element.closest('li')!.textContent).toContain('N-a')
+    expect(w.get('[data-testid="new-marker"]').element.closest('tr')!.textContent).toContain('N-a')
   })
 
   it('New filter toggles with aria-pressed, shows only unread, and shows the count', async () => {
@@ -60,10 +60,10 @@ describe('DealsView lead notifications', () => {
     expect(btn.attributes('aria-pressed')).toBe('false')
     await btn.trigger('click')
     expect(btn.attributes('aria-pressed')).toBe('true')
-    const names = w.findAll('li > strong:first-child').map((s) => s.text())
+    const names = w.findAll('tbody tr td:first-child > strong:first-child').map((s) => s.text())
     expect(names).toEqual(['N-a', 'N-c'])
     await btn.trigger('click')
-    expect(w.findAll('li > strong:first-child')).toHaveLength(3)
+    expect(w.findAll('tbody tr td:first-child > strong:first-child')).toHaveLength(3)
   })
 
   it('Mark all seen is inert at 0 unread', async () => {

@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved by the owner on 2026-12-27. It follows the owner's scoping answers of
+Approved by the owner on 2026-12-27; implemented, pending acceptance (e2e not run). It follows the owner's scoping answers of
 2026-12-27 recorded in `docs/plans/2026-12-25-platform-roadmap.md` (Task 4 block). It builds
 on the UI polish spec (`phase-10-ui-polish-spec.md`). No code starts until the owner
 approves this spec and its plan.

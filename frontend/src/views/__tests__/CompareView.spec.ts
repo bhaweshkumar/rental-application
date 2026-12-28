@@ -95,8 +95,10 @@ describe('CompareView', () => {
     expect(rows[1]!.find('td').text()).toBe('—')
     expect(w.find('[data-testid="direction"]').text()).toContain('Lower is better')
     expect(w.find('[data-testid="excluded"]').text()).toContain('zz (Not found)')
-    expect(w.find('caption').exists()).toBe(true)
-    expect(w.get('table').element.parentElement!.classList.contains('table-wrap')).toBe(true) // scrolls on its own at 320px
+    expect(w.get('table').attributes('aria-label')).toBe('Evaluations ranked by All-In Cost')
+    expect(w.text()).toContain('Evaluations ranked by All-In Cost')
+    expect(w.get('table').element.closest('.table-wrap')).not.toBeNull() // scrolls on its own at 320px
+    expect(w.findAll('th').find((h) => h.text().includes('All-In Cost'))!.text()).toContain('(ranked by)')
     expect(listEvaluations).toHaveBeenCalledTimes(2) // active + archived GETs only
   })
 
@@ -122,5 +124,47 @@ describe('CompareView', () => {
     await w.find('form').trigger('submit')
     await flushPromises()
     expect(w.find('[role="alert"]').text()).toContain('not valid: ids must be unique')
+  })
+
+  describe('sorting (REQ-1303, D4)', () => {
+    const rows = [
+      row('a', { rank: 1, metrics: { ...none, all_in_cost: 300 } }),
+      row('b', { rank: 2, metrics: { ...none, all_in_cost: 100 } }),
+      row('c', { rank: null, status: 'unknown', metrics: none }),
+      row('d', { rank: 3, metrics: { ...none, all_in_cost: 200 } }),
+    ]
+    async function ranked() {
+      vi.mocked(compareEvaluations).mockResolvedValue(result(rows))
+      const w = await render([item('a'), item('b')])
+      await boxes(w)[0]!.setValue(true)
+      await boxes(w)[1]!.setValue(true)
+      await w.find('form').trigger('submit')
+      await flushPromises()
+      return w
+    }
+    const order = (w: Awaited<ReturnType<typeof render>>) => w.findAll('tbody tr').map((r) => r.findAll('td')[1]!.text())
+    const ranks = (w: Awaited<ReturnType<typeof render>>) => w.findAll('tbody tr').map((r) => r.findAll('td')[0]!.text())
+    const header = (w: Awaited<ReturnType<typeof render>>) => w.findAll('th').find((h) => h.text().startsWith('All-In Cost'))!
+
+    it('opens in server order; Rank is not sortable', async () => {
+      const w = await ranked()
+      expect(order(w)).toEqual(['N-a', 'N-b', 'N-c', 'N-d'])
+      expect(ranks(w)).toEqual(['1', '2', '—', '3'])
+      expect(w.findAll('th').find((h) => h.text() === 'Rank')!.attributes('aria-sort')).toBeUndefined()
+      expect(header(w).attributes('aria-sort')).toBe('none')
+    })
+
+    it('sorts ascending and descending with Unknown last both ways; Rank values follow their rows', async () => {
+      const w = await ranked()
+      await header(w).trigger('click')
+      expect(order(w)).toEqual(['N-b', 'N-d', 'N-a', 'N-c'])
+      expect(ranks(w)).toEqual(['2', '3', '1', '—'])
+      expect(header(w).attributes('aria-sort')).toBe('ascending')
+      await header(w).trigger('keydown', { code: 'Enter' })
+      expect(order(w)).toEqual(['N-a', 'N-d', 'N-b', 'N-c'])
+      expect(ranks(w)).toEqual(['1', '3', '2', '—'])
+      expect(header(w).attributes('aria-sort')).toBe('descending')
+      expect(w.findAll('tbody tr')[3]!.text()).toContain('Unknown')
+    })
   })
 })
