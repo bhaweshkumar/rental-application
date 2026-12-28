@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft, awaiting review. No code starts until the owner approves this spec and its plan. This is a
+Approved by agent review under the owner's delegation of 2026-12-27 (the owner can overturn it); not yet implemented. This is a
 behavior change (a fifth strategy), so it needs this spec. It builds on the strategy foundation
 (`phase-6-strategy-foundation-spec.md`) and follows the pattern of the STR spec
 (`phase-11-str-strategy-spec.md`). It implements the "Multifamily unit mix" item of north-star
