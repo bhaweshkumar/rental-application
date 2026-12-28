@@ -141,6 +141,30 @@ export interface CompareResult {
 export const compareEvaluations = (ids: string[], metric: CompareMetric) =>
   request<CompareResult>('GET', `/evaluations/compare?${ids.map((i) => `ids=${encodeURIComponent(i)}`).join('&')}&metric=${metric}`)
 
+export type SensitivityInput = 'purchase_price' | 'monthly_rent' | 'interest_rate_pct' | 'vacancy_pct'
+export type SensitivityMetric = 'monthly_cash_flow' | 'dscr' | 'cap_rate'
+export interface SensitivityCell {
+  row_index: number
+  col_index: number
+  step_label: string
+  flexed_value: number | null
+  value: number | null
+  reason: 'invalid_input' | 'missing_input' | 'not_applicable' | 'incomplete' | null
+  pass_state: 'pass' | 'fail' | 'unknown' | 'not_applicable' | 'none'
+  rank: number | null
+  is_base: boolean
+}
+export interface SensitivityResult {
+  mode: 'one_way' | 'two_way'
+  metric: SensitivityMetric | null
+  metrics: SensitivityMetric[]
+  base: { engine_version: string; values: Record<SensitivityMetric, number | null> }
+  axes: { input: SensitivityInput; label: string; unit: 'percent' | 'points'; steps: { step: number; label: string }[] }[]
+  cells: SensitivityCell[]
+}
+export const runSensitivity = (id: string, body: { axes: { input: SensitivityInput }[]; metric?: SensitivityMetric }) =>
+  request<SensitivityResult>('POST', `/evaluations/${encodeURIComponent(id)}/sensitivity`, body)
+
 // GET /deals/metrics/local returns an untyped dict keyed by UTC month ("YYYY-MM"); see
 // DealRepository.local_metrics. "investors" is a per-installation flag, not a person count.
 export interface LocalMonthMetrics {

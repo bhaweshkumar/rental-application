@@ -26,6 +26,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { section: 'deals', title: 'Saved record' },
   },
   { path: '/app/deals/:id/activity', name: 'deal-activity', component: () => import('@/views/ActivityView.vue'), meta: { section: 'deals', title: 'Activity' } },
+  { path: '/app/deals/:id/sensitivity', name: 'deal-sensitivity', component: () => import('@/views/SensitivityView.vue'), meta: { section: 'deals', title: 'Sensitivity' } },
   { path: '/app/deals/:id/:step', name: 'deal-step', component: () => import('@/views/EvaluationStepView.vue'), meta: { section: 'deals', title: 'Evaluation' } },
   {
     path: '/app/settings/integrations',
