@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
+import Column from 'primevue/column'
+import DataTable from 'primevue/datatable'
+import InputText from 'primevue/inputtext'
 
 import EvaluationTabs from '@/components/EvaluationTabs.vue'
 import { ApiError, listActivity, type ActivityItem } from '@/api/client'
 import { formatTimestamp, statusLabel } from '@/format'
+import { matchesText } from '@/tableUtils'
 
 const route = useRoute()
 const id = String(route.params.id)
@@ -42,6 +46,12 @@ const linkFor = (e: ActivityItem) =>
       ? { name: 'deal-snapshot', params: { id, kind: 'decision', recordId: e.source_record_id } }
       : null
 
+const eventText = (e: ActivityItem) =>
+  LABELS[e.event_type] + (e.event_type === 'status_changed' ? `: ${statusLabel(e.old_status)} to ${statusLabel(e.new_status)}` : '')
+// Filter and sort apply to the loaded rows only (D5); the default order is newest first.
+const filter = ref('')
+const rows = computed(() => items.value.map((e) => ({ ...e, eventText: eventText(e), link: linkFor(e) })).filter((r) => matchesText(filter.value, r.eventText)))
+
 onMounted(() => load())
 </script>
 
@@ -54,12 +64,25 @@ onMounted(() => load())
     <Button type="button" label="Try again" severity="secondary" @click="load()" />
   </div>
   <p v-else-if="!items.length">No activity yet.</p>
-  <ul v-else class="dense-list">
-    <li v-for="e in items" :key="e.id">
-      {{ LABELS[e.event_type] }}<template v-if="e.event_type === 'status_changed'">: {{ statusLabel(e.old_status) }} to {{ statusLabel(e.new_status) }}</template> · <span class="num">{{ formatTimestamp(e.created_at) }}</span>
-      <router-link v-if="linkFor(e)" :to="linkFor(e)!">Open</router-link>
-    </li>
-  </ul>
+  <template v-else>
+    <p>
+      <label>
+        Filter events
+        <InputText v-model="filter" size="small" type="search" data-testid="activity-filter" />
+      </label>
+    </p>
+    <DataTable :value="rows" data-key="id" sort-field="created_at" :sort-order="-1" :pt="{ table: { 'aria-label': 'Activity' } }">
+      <template #empty>No events match the filter.</template>
+      <Column field="eventText" header="Event" />
+      <Column field="created_at" header="When" sortable>
+        <template #body="{ data: e }"><span class="num">{{ formatTimestamp(e.created_at) }}</span></template>
+      </Column>
+      <Column header="Open">
+        <template #body="{ data: e }"><router-link v-if="e.link" :to="e.link">Open</router-link></template>
+      </Column>
+    </DataTable>
+    <p v-if="next !== null">Sorting and filtering apply to loaded rows</p>
+  </template>
   <Button v-if="next !== null" type="button" label="Load more" severity="secondary" :disabled="loading" @click="load(next!)" />
 </template>
 

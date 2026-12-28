@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
+import Column from 'primevue/column'
+import DataTable from 'primevue/datatable'
+import InputText from 'primevue/inputtext'
 
 import EvaluationTabs from '@/components/EvaluationTabs.vue'
 import { ApiError, listHistory, type HistoryItem } from '@/api/client'
 import { assessmentLabel, DECISION_LABELS, formatTimestamp } from '@/format'
+import { matchesText } from '@/tableUtils'
 
 const route = useRoute()
 const id = ref(String(route.params.id))
@@ -33,6 +37,14 @@ const label = (item: HistoryItem) =>
     ? `Decision: ${DECISION_LABELS[item.decision_type ?? ''] ?? 'Decision'}`
     : 'Saved analysis'
 
+// Filter and sort apply to the loaded rows only (D5); the default order is newest first.
+const filter = ref('')
+const rows = computed(() =>
+  items.value
+    .map((item) => ({ ...item, recordLabel: label(item), assessment: assessmentLabel(item.status) }))
+    .filter((r) => matchesText(filter.value, r.recordLabel)),
+)
+
 onMounted(() => load())
 watch(() => route.params.id, (v) => {
   id.value = String(v)
@@ -49,15 +61,32 @@ watch(() => route.params.id, (v) => {
     <Button type="button" label="Try again" severity="secondary" @click="load()" />
   </div>
   <p v-else-if="!items.length">No saved analyses or decisions yet. Save an analysis from the Analysis step.</p>
-  <ul v-else class="dense-list">
-    <li v-for="item in items" :key="item.id">
-      <router-link :to="{ name: 'deal-snapshot', params: { id, kind: item.kind, recordId: item.id } }">
-        {{ label(item) }}
-      </router-link>
-      <span> · <span class="num">{{ formatTimestamp(item.created_at) }}</span> · {{ assessmentLabel(item.status) }}</span>
-      <span v-if="item.outdated" class="outdated"> · Outdated: inputs changed since this record was made</span>
-    </li>
-  </ul>
+  <template v-else>
+    <p>
+      <label>
+        Filter records
+        <InputText v-model="filter" size="small" type="search" data-testid="history-filter" />
+      </label>
+    </p>
+    <DataTable :value="rows" data-key="id" sort-field="created_at" :sort-order="-1" :pt="{ table: { 'aria-label': 'History' } }">
+      <template #empty>No records match the filter.</template>
+      <Column header="Record">
+        <template #body="{ data: item }">
+          <router-link :to="{ name: 'deal-snapshot', params: { id, kind: item.kind, recordId: item.id } }">{{ item.recordLabel }}</router-link>
+        </template>
+      </Column>
+      <Column field="created_at" header="Created" sortable>
+        <template #body="{ data: item }"><span class="num">{{ formatTimestamp(item.created_at) }}</span></template>
+      </Column>
+      <Column field="assessment" header="Assessment" sortable />
+      <Column header="Outdated">
+        <template #body="{ data: item }">
+          <span v-if="item.outdated" class="outdated">Outdated: inputs changed since this record was made</span>
+        </template>
+      </Column>
+    </DataTable>
+    <p v-if="next !== null">Sorting and filtering apply to loaded rows</p>
+  </template>
   <Button v-if="next !== null" type="button" label="Load more" severity="secondary" :disabled="loading" @click="load(next!)" />
 </template>
 
