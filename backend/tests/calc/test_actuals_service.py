@@ -76,6 +76,14 @@ def test_null_and_zero_denominators_and_actual_zero():
     assert lines["insurance"]["variance"] is None and lines["insurance"]["variance_pct"] is None  # not recorded
 
 
+def test_unrecorded_line_still_shows_its_underwritten_amount():
+    b = base(rent=100000, hoa=10000)
+    m = compare_month({**NONE_LINES, "rent": 100000}, b)
+    assert m["lines"]["hoa"]["baseline"] == 100.0
+    assert m["lines"]["hoa"]["actual"] is None and m["lines"]["hoa"]["variance"] is None
+    assert m["totals"]["total_expenses"]["baseline"] is None  # no recorded expense line: totals stay like-for-like (D9)
+
+
 def test_favorable_flags():
     b = base(rent=100000, hoa=10000, debt_service=50000)
     a = {**NONE_LINES, "rent": 110000, "hoa": 12000, "debt_service": 40000}

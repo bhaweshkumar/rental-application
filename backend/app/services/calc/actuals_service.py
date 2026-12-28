@@ -146,7 +146,8 @@ def _compare(aggs: dict, base: Baseline, periods: int) -> dict:
 
 def _month_aggs(actual: dict, base: Baseline) -> dict:
     return {
-        n: _Agg(actual.get(n), base.lines.get(n) if actual.get(n) is not None else None, actual.get(n) is not None)
+        # The line shows its underwritten amount even when not recorded; totals still sum recorded lines only (D9).
+        n: _Agg(actual.get(n), base.lines.get(n), actual.get(n) is not None)
         for n in LINES
     }
 
