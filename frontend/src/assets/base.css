@@ -69,6 +69,11 @@ select,
   border: var(--border-width) solid var(--p-surface-300);
   border-radius: var(--radius);
 }
+select:disabled,
+.ui-select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 select:hover,
 .ui-select:hover {
   border-color: var(--p-surface-400);
@@ -110,7 +115,7 @@ input[type='file']::file-selector-button {
 
 /* Top-level sections of a page are cards (Phase 30c REQ-3005); PageSection and the import card already are. */
 main > section:not(.page-section):not(.import-card):has(*) {
-  margin: 0 0 var(--space-5);
+  margin-bottom: var(--space-5);
   padding: var(--card-padding);
   background: var(--color-surface);
   border: var(--border);

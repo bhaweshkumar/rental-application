@@ -255,7 +255,7 @@ async function doDelete() {
 img { max-width: 100%; height: auto; display: block; }
 .name { overflow-wrap: anywhere; }
 .field { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); }
-.field input, .field select, input[type='file'] { min-height: var(--target-min); max-width: 100%; }
+.field input, .field select, input[type='file'] { max-width: 100%; }
 .row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: flex-end; }
 .docs { list-style: none; padding: 0; display: grid; gap: var(--space-2); }
 .docs li { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; overflow-wrap: anywhere; }

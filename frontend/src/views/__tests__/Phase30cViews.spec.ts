@@ -23,4 +23,17 @@ describe('Phase 30c analysis pages (REQ-3005)', () => {
     expect(base).toContain("input[type='file']::file-selector-button")
     expect(base).toMatch(/main > section:not\([^)]*\)[^{]*\{[^}]*border-radius:\s*var\(--radius-card\)/)
   })
+
+  it('disabled selects look disabled, and no view overrides the global select padding or height', () => {
+    expect(base).toMatch(/select:disabled,\s*\n?\.ui-select:disabled\s*\{[^}]*opacity/)
+    for (const n of ['CompsView', 'AttachmentsView', 'SensitivityView']) {
+      expect(`${n}: ${/<style[^>]*>([\s\S]*?)<\/style>/.exec(view(n))![1]}`).not.toMatch(/select\s*\{[^}]*(padding|min-height)/)
+    }
+  })
+
+  it('the section card rule sets only margin-bottom so a panel keeps its own margin-top', () => {
+    const rule = /main > section:not\(\.page-section\):not\(\.import-card\):has\(\*\)\s*\{([^}]*)\}/.exec(base)![1]!
+    expect(rule).toContain('margin-bottom: var(--space-5)')
+    expect(rule).not.toMatch(/margin:\s/)
+  })
 })

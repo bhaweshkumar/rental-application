@@ -309,7 +309,7 @@ const desc = (k: string) => (errors.value[k] ? `err-${k}` : undefined)
 .comp-form { display: grid; gap: var(--space-3); max-width: 32rem; }
 .field { display: grid; gap: var(--space-1); min-width: 0; }
 .field label, .field legend { font-weight: 600; font-size: var(--text-sm); }
-.field input, .field select { font: inherit; padding: var(--space-2); min-width: 0; }
+.field input, .field select { min-width: 0; }
 .field-error { color: var(--status-danger-text); }
 .adjustments { border: var(--border); padding: var(--space-3); }
 .adj-row { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
