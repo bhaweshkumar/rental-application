@@ -7,6 +7,8 @@
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
+  --space-7: 40px;
+  --space-8: 48px;
 
   /* Type scale, ratio 1.2 anchored at 1rem (D3) */
   --text-xs: 0.75rem;
@@ -21,11 +23,15 @@
 
   /* Radius, border, shadow (D5) */
   --target-min: 24px;
-  --radius: 4px;
+  --radius: 6px;
+  --radius-card: 8px;
+  --control-height: 40px;
+  --card-padding: 24px;
   --radius-pill: 999px;
   --border-width: 1px;
   --border: var(--border-width) solid var(--p-surface-200);
   --shadow-overlay: 0 2px 4px rgb(0 0 0 / 20%);
+  --shadow-card-hover: 0 4px 12px rgb(15 23 42 / 10%);
 
   /* Text and surface colors beyond the PrimeVue palette */
   --color-text: var(--p-surface-900);
@@ -59,7 +65,7 @@
   --topbar-height: 3rem;
   --content-max-width: 80rem;
   --drawer-width: 20rem;
-  --row-height: 36px;
+  --row-height: 44px;
   --nav-row-height: 40px;
   --overlay-backdrop: rgb(15 23 42 / 50%);
 }

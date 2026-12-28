@@ -8,7 +8,13 @@ export const RentalPreset = definePreset(Aura, {
     borderRadius: { none: '0', xs: 'var(--radius)', sm: 'var(--radius)', md: 'var(--radius)', lg: 'var(--radius)', xl: 'var(--radius)' },
     focusRing: { width: 'var(--focus-width)', style: 'solid', color: '{primary.color}', offset: '1px', shadow: 'var(--focus-inner)' },
     // Form field density drives inputs and buttons; sm is the compact size.
-    formField: { sm: { fontSize: 'var(--text-sm)', paddingX: 'var(--space-2)', paddingY: 'var(--space-1)' } },
+    formField: {
+      // Base fields are 40px tall (--control-height); sm stays compact for dense toolbars.
+      paddingX: 'var(--space-3)',
+      paddingY: 'calc((var(--control-height) - 1.5em) / 2 - 1px)',
+      fontSize: 'var(--text-md)',
+      sm: { fontSize: 'var(--text-sm)', paddingX: 'var(--space-2)', paddingY: 'var(--space-1)' },
+    },
     primary: {
       50: '{teal.50}',
       100: '{teal.100}',
@@ -48,6 +54,9 @@ export const RentalPreset = definePreset(Aura, {
     },
   },
   components: {
+    card: { root: { borderRadius: 'var(--radius-card)', shadow: 'none' }, body: { padding: 'var(--card-padding)', gap: 'var(--space-4)' }, colorScheme: { light: { root: { background: 'var(--color-surface)', color: 'var(--color-text)' } } }, css: () => '.p-card { border: var(--border); }' },
+    dialog: { root: { borderRadius: 'var(--radius-card)', shadow: 'var(--shadow-overlay)' } },
+    button: { root: { paddingY: 'calc((var(--control-height) - 1.5em) / 2 - 1px)', paddingX: 'var(--space-4)' }, css: () => '.p-button { font-weight: 500; }' },
     datatable: {
       headerCell: { padding: 'var(--space-2) var(--space-3)', gap: 'var(--space-1)', background: 'var(--p-surface-50)', hoverBackground: 'var(--color-hover)', color: 'var(--color-text)', hoverColor: 'var(--color-text)', borderColor: 'var(--p-surface-200)' },
       bodyCell: { padding: 'var(--space-1) var(--space-3)' },

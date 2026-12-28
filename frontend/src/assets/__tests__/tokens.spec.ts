@@ -55,6 +55,11 @@ describe('design tokens', () => {
     for (const [n, rem] of [['xs', 0.75], ['sm', 0.875], ['md', 1], ['lg', 1.2], ['xl', 1.44], ['2xl', 1.728]]) expect(tokens).toContain(`--text-${n}: ${rem}rem;`)
   })
 
+  it('defines the Phase 30 enterprise density tokens', () => {
+    for (const d of ['--radius: 6px;', '--radius-card: 8px;', '--control-height: 40px;', '--target-min: 24px;', '--space-7: 40px;', '--space-8: 48px;', '--card-padding: 24px;']) expect(tokens).toContain(d)
+    expect(tokens).toMatch(/--shadow-card-hover:/)
+  })
+
   it('neutralizes transitions and animations under reduced motion', () => {
     expect(base).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^@]*transition: none !important;[^@]*animation: none !important;/)
   })
