@@ -276,13 +276,12 @@ below are mine and the owner can overturn any of them.
   - `noi = effective_gross_income - operating_expenses`
   - `cap_rate_pct = noi / purchase_price x 100`; `grm = purchase_price / gross_potential_rent`
   - `price_per_unit = purchase_price / unit_count`; `noi_per_unit = noi / unit_count`;
-    `avg_rent_per_unit = 12-month-free average = sum(count_t x rent_t) / unit_count`
+    `avg_rent_per_unit = sum(count_t x rent_t) / unit_count` (monthly)
   - `annual_cash_flow = noi - annual_debt_service`; `monthly_cash_flow = annual_cash_flow / 12`
   - `total_cash_needed = down_payment + closing_costs` (cash purchase: price + closing costs)
   - `cash_on_cash_pct = annual_cash_flow / total_cash_needed x 100`; `dscr = noi / annual_debt_service`
   - `break_even_occupancy_pct = (operating_expenses + annual_debt_service) / (gross_potential_rent + 12 x other_monthly_income) x 100`
-- Worked example (the plan fixes it as the test): price 500,000 cash-free of loan terms
-  shown here as all-cash for simplicity; closing costs 2 percent (10,000); rows: 2 x 1,100 and
+- Worked example (the plan fixes it as the test): price 500,000, all-cash; closing costs 2 percent (10,000); rows: 2 x 1,100 and
   2 x 1,400, flat vacancy 5 percent; other income 200 per month; expense ratio 40 percent.
   - `gross_potential_rent = 12 x (2,200 + 2,800) = 60,000`; `vacancy_loss = 3,000`;
     `effective_gross_income = 60,000 - 3,000 + 2,400 = 59,400`
