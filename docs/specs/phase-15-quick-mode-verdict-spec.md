@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft, revised after review (2026-12-27), awaiting re-review. Not approved; no code starts until the owner or the reviewer approves this spec and its plan.
+Approved by agent review under the owner's delegation of 2026-12-27 (the owner can overturn it); not yet implemented.
 It implements owner answer C20 (2026-12-25) of `docs/plans/2026-12-25-platform-roadmap.md` and the Quick mode parts of
 `docs/specs/platform/goals-and-build-spec.md` (M25.4) and `docs/specs/platform/ux-routes-flows-spec.md` (5.2 and 5.3).
 This is a behavior change (a new screen and a new read-only API call). It adds no dependency, no migration and no
