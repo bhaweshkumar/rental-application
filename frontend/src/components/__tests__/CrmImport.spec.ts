@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import PrimeVue from 'primevue/config'
 
 import { ApiError } from '@/api/client'
 import CrmImport from '../CrmImport.vue'
@@ -16,7 +17,7 @@ const impCsv = vi.mocked(importPropertyCsv)
 
 async function pick(file: File, format?: 'csv') {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/app/deals/:id/history', component: { template: '<i />' } }] })
-  const w = mount(CrmImport, { global: { plugins: [router] } })
+  const w = mount(CrmImport, { global: { plugins: [router, PrimeVue] } })
   if (format) await w.get('input[type=radio][value=csv]').setValue(true)
   const input = w.get('input[type=file]')
   Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
@@ -101,7 +102,7 @@ describe('CrmImport CSV preview', () => {
 
 describe('CrmImport', () => {
   it('states the source is preserved and never imports without a chosen file', () => {
-    const w = mount(CrmImport, { global: { plugins: [createRouter({ history: createMemoryHistory(), routes: [] })] } })
+    const w = mount(CrmImport, { global: { plugins: [createRouter({ history: createMemoryHistory(), routes: [] }), PrimeVue] } })
     expect(w.text()).toContain('original file is preserved locally')
     expect(imp).not.toHaveBeenCalled()
   })
@@ -139,7 +140,7 @@ describe('CrmImport', () => {
   })
 
   it('format switch changes accept, help text and endpoint', async () => {
-    const w = mount(CrmImport, { global: { plugins: [createRouter({ history: createMemoryHistory(), routes: [] })] } })
+    const w = mount(CrmImport, { global: { plugins: [createRouter({ history: createMemoryHistory(), routes: [] }), PrimeVue] } })
     expect(w.get('input[type=file]').attributes('accept')).toContain('.json')
     await w.get('input[type=radio][value=csv]').setValue(true)
     expect(w.get('input[type=file]').attributes('accept')).toContain('.csv')
@@ -179,7 +180,7 @@ describe('CrmImport', () => {
   })
 
   it('radios share one group name', () => {
-    const w = mount(CrmImport, { global: { plugins: [createRouter({ history: createMemoryHistory(), routes: [] })] } })
+    const w = mount(CrmImport, { global: { plugins: [createRouter({ history: createMemoryHistory(), routes: [] }), PrimeVue] } })
     expect(w.findAll('input[type=radio]').map((r) => r.attributes('name'))).toEqual(['import-format', 'import-format'])
   })
 })

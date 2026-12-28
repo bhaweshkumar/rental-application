@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 
 import FieldRow from '@/components/ui/FieldRow.vue'
@@ -115,7 +116,7 @@ function onBlur() {
     <template #aside>
       <small v-if="suggestion && !confirmed" class="field-help">
         {{ field.suggestedText ?? `Suggested: ${suggestion}` }} (not yet confirmed)
-        <button type="button" :data-testid="`use-suggested-${field.key}`" @click="useSuggested">Use suggested value</button>
+        <Button type="button" label="Use suggested value" size="small" severity="secondary" :data-testid="`use-suggested-${field.key}`" @click="useSuggested" />
       </small>
       <small v-else-if="confirmed" class="field-help">Confirmed</small>
       <ProviderSourceLabel :group="field.group" :field-key="field.key" />

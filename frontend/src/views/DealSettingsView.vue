@@ -2,6 +2,8 @@
 // Phase 25 (REQ-2604): default targets for evaluations that set none. The frontend sends the typed number and computes no money (ADR-6).
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
 
 import { ApiError, getCriteriaDefaults, putCriteriaDefaults, type CriteriaDefaults } from '@/api/client'
 import PageSection from '@/components/ui/PageSection.vue'
@@ -77,19 +79,22 @@ const resetField = (k: Key) => {
 
 <template>
   <h1>Deal settings</h1>
-  <p><RouterLink to="/app/deals">Back to Deals</RouterLink></p>
+  <p class="page-lede">Default targets for new evaluations.</p>
+  <p>
+    <RouterLink to="/app/deals" custom v-slot="{ navigate, href }"><Button as="a" :href="href" label="Back to Deals" severity="secondary" @click="navigate" /></RouterLink>
+  </p>
   <PageSection title="Default criteria" id="defaults">
     <p>
       These targets apply to evaluations that do not set their own. Leave a field empty to use the built-in target. Saved analyses and recorded
       decisions keep the targets they were saved with. Targets are estimates for decision support, not advice.
     </p>
     <p v-if="loadError" role="alert" data-testid="load-error">
-      {{ loadError }} <button type="button" @click="load">Retry</button>
+      {{ loadError }} <Button type="button" label="Retry" size="small" @click="load" />
     </p>
     <form v-else-if="state" novalidate @submit.prevent="save">
       <div v-for="f in FIELDS" :key="f.key" class="field" :data-testid="`field-${f.key}`">
         <label :for="`ds-${f.key}`">{{ f.label }}</label>
-        <input
+        <InputText
           :id="`ds-${f.key}`"
           v-model="text[f.key]"
           inputmode="decimal"
@@ -100,9 +105,9 @@ const resetField = (k: Key) => {
         />
         <small :id="`ds-${f.key}-help`">Built-in: {{ f.builtIn(state) }}. Empty uses the built-in; 0 is a real target.</small>
         <small v-if="errors[f.key]" :id="`ds-${f.key}-err`" class="field-error">{{ errors[f.key] }}</small>
-        <button type="button" class="reset" :data-testid="`reset-${f.key}`" @click="resetField(f.key)">Reset to built-in</button>
+        <Button type="button" class="reset" label="Reset to built-in" severity="secondary" size="small" :data-testid="`reset-${f.key}`" @click="resetField(f.key)" />
       </div>
-      <button type="submit" :disabled="saving" data-testid="save-defaults">Save</button>
+      <Button type="submit" label="Save" :disabled="saving" data-testid="save-defaults" />
     </form>
     <p v-else-if="!loadError">Loading…</p>
     <p class="save-status" role="status" data-testid="save-status">{{ status }}</p>
@@ -111,12 +116,8 @@ const resetField = (k: Key) => {
 
 <style scoped>
 .field { display: grid; gap: var(--space-1); max-width: 32rem; margin-bottom: var(--space-4); }
-label { font-weight: 600; }
-input { font: inherit; padding: var(--space-2); min-height: var(--target-min); }
-input:focus-visible { outline: 3px solid var(--p-primary-color); outline-offset: 2px; }
+label { font-weight: 500; font-size: var(--text-sm); }
 .field-error { color: var(--status-danger-text); font-weight: 600; }
 .field-error::before { content: 'Error: '; }
-[aria-invalid='true'] { border: 2px solid var(--status-danger-text); }
-button { min-height: var(--target-min); min-width: var(--target-min); }
 .reset { justify-self: start; }
 </style>

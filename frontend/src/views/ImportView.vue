@@ -9,6 +9,7 @@ const imported = ref(false)
 
 <template>
   <h1>Import deals</h1>
+  <p class="page-lede">Bring in deals from a CRM export or a property list.</p>
   <CrmImport @imported="imported = true" />
   <p v-if="imported"><RouterLink :to="{ name: 'deals' }">Back to Deals</RouterLink></p>
 </template>

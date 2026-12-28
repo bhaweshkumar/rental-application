@@ -69,13 +69,16 @@ async function submit() {
 
 <template>
   <h1>New analysis</h1>
+  <p class="page-lede">Start a full evaluation, or get a quick verdict first.</p>
   <p>
-    <RouterLink to="/app/deals/quick" data-testid="quick-link" class="quick-link">Quick verdict (about 1 minute)</RouterLink>
+    <RouterLink to="/app/deals/quick" custom v-slot="{ navigate, href }">
+      <Button as="a" :href="href" label="Quick verdict (about 1 minute)" severity="secondary" data-testid="quick-link" @click="navigate" />
+    </RouterLink>
   </p>
   <Message v-if="formError" severity="error" role="alert">{{ formError }}</Message>
-  <form novalidate @submit.prevent="submit">
-    <p>
-      <label for="eval-name">Evaluation name</label><br />
+  <form novalidate class="form-card" @submit.prevent="submit">
+    <div class="field">
+      <label for="eval-name">Evaluation name</label>
       <InputText
         id="eval-name"
         v-model="name"
@@ -86,9 +89,9 @@ async function submit() {
         :aria-describedby="submitted && errors.name ? 'eval-name-err' : undefined"
       />
       <small v-if="submitted && errors.name" id="eval-name-err" role="alert">{{ errors.name }}</small>
-    </p>
-    <p>
-      <label for="eval-address">Property address</label><br />
+    </div>
+    <div class="field">
+      <label for="eval-address">Property address</label>
       <InputText
         id="eval-address"
         v-model="address"
@@ -99,7 +102,7 @@ async function submit() {
         :aria-describedby="submitted && errors.address ? 'eval-address-err' : undefined"
       />
       <small v-if="submitted && errors.address" id="eval-address-err" role="alert">{{ errors.address }}</small>
-    </p>
+    </div>
     <StrategyPicker v-if="strategies.length" v-model="strategy" :strategies="strategies" />
     <p v-if="strategiesLoaded && !strategies.length" role="status" data-testid="strategy-notice">
       Strategy list unavailable. Creating a long-term rental.
@@ -109,9 +112,30 @@ async function submit() {
 </template>
 
 <style scoped>
-.quick-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--target-min, 44px);
+.form-card {
+  max-width: 40rem;
+  padding: var(--card-padding);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-card);
+}
+.field {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+.field label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.field :deep(.p-inputtext) {
+  width: 100%;
+}
+.field small {
+  color: var(--status-danger-text);
+  font-weight: 600;
+}
+.form-card :deep(.p-button[type='submit']) {
+  margin-top: var(--space-4);
 }
 </style>

@@ -35,6 +35,12 @@ a.p-button:hover {
   text-decoration: none;
 }
 
+/* One-line description under a view's h1 (Phase 30 REQ-3005). */
+.page-lede {
+  margin: 0 0 var(--space-5);
+  color: var(--color-text-muted);
+}
+
 /* Tabular numerals keep money and percentages aligned. */
 .num {
   font-variant-numeric: tabular-nums;

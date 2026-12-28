@@ -40,15 +40,16 @@ function choose(s: StrategyInfo) {
 .strategy-picker p {
   flex-basis: 100%;
   margin: 0;
+  font-size: var(--text-sm);
 }
 .strategy-picker button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  min-height: var(--target-min);
+  min-height: var(--control-height);
   min-width: var(--target-min);
-  padding: var(--space-2) var(--space-3);
+  padding: 0 var(--space-4);
   border: var(--border);
   border-radius: var(--radius);
   background: var(--color-surface);
@@ -57,8 +58,10 @@ function choose(s: StrategyInfo) {
   cursor: pointer;
 }
 .strategy-picker button[aria-checked='true'] {
-  border-width: var(--space-1);
   border-color: var(--p-primary-color);
+  background: var(--p-primary-50);
+  color: var(--p-primary-color);
+  box-shadow: inset 0 0 0 var(--border-width) var(--p-primary-color);
   font-weight: 600;
 }
 .strategy-picker button[aria-disabled='true'] {

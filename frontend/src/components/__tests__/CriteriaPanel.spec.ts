@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import PrimeVue from 'primevue/config'
 import { createPinia, setActivePinia } from 'pinia'
 
 import type { EvaluationDetail } from '@/api/client'
@@ -26,7 +27,7 @@ function mountWith(r: Record<string, unknown>) {
   const store = useEvaluationStore()
   store.load(detail(r))
   update.mockImplementation(async (_id, body) => ({ ...detail(r), revision: body.expected_revision + 1 }))
-  return { w: mount(CriteriaPanel), store }
+  return { w: mount(CriteriaPanel, { global: { plugins: [PrimeVue] } }), store }
 }
 const sentCriteria = () => update.mock.calls.map((c) => (c[1].inputs as { criteria?: unknown }).criteria)
 

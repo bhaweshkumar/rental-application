@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
+import Button from 'primevue/button'
 
 import { listStrategies, type StrategyInfo } from '@/api/client'
 import { useFocusReturn } from '@/composables/useFocusReturn'
@@ -65,7 +66,7 @@ async function confirm() {
 </script>
 
 <template>
-  <button type="button" data-testid="change-strategy" :disabled="store.archived || !strategies.length" @click="show">Change strategy</button>
+  <Button type="button" label="Change strategy" severity="secondary" data-testid="change-strategy" :disabled="store.archived || !strategies.length" @click="show" />
   <p class="sr-only" role="status" aria-live="polite" data-testid="change-strategy-status">{{ open ? '' : message }}</p>
   <div v-if="open" class="backdrop" @click.self="close">
     <div
@@ -89,21 +90,20 @@ async function confirm() {
       </fieldset>
       <p v-if="message" role="alert" data-testid="change-strategy-error">{{ message }}</p>
       <div class="buttons">
-        <button type="button" data-testid="change-strategy-confirm" :disabled="busy" @click="confirm">Change strategy</button>
-        <button type="button" @click="close">Cancel</button>
+        <Button type="button" label="Change strategy" data-testid="change-strategy-confirm" :disabled="busy" @click="confirm" />
+        <Button type="button" label="Cancel" severity="secondary" @click="close" />
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgb(15 23 42 / 0.5); }
-.panel { width: min(28rem, calc(100vw - 2rem)); padding: 1rem 1.5rem; border-radius: 8px; background: #fff; color: #1e293b; }
-fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+.backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--overlay-backdrop); }
+.panel { width: min(28rem, calc(100vw - 2rem)); padding: var(--card-padding); border-radius: var(--radius-card); box-shadow: var(--shadow-overlay); background: var(--color-surface); color: var(--color-text); }
+.panel h2 { margin-top: 0; font-size: var(--text-xl); }
+fieldset { border: 0; padding: 0; margin: 0 0 var(--space-4); }
 legend { font-weight: 600; }
-.radio { display: block; margin: 0.25rem 0; }
-.buttons { display: flex; gap: 0.5rem; }
-button { min-width: 44px; min-height: 44px; padding: 0 1rem; font: inherit; }
-button:focus-visible, input:focus-visible { outline: 3px solid var(--p-primary-color, #0f766e); outline-offset: 2px; }
+.radio { display: block; margin: var(--space-2) 0; }
+.buttons { display: flex; gap: var(--space-2); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

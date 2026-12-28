@@ -5,6 +5,8 @@ import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import InputText from 'primevue/inputtext'
+import DataToolbar from '@/components/ui/DataToolbar.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import Message from 'primevue/message'
 
 import { ApiError, PIPELINE_STATUSES, type EvaluationSummary, type PipelineStatus } from '@/api/client'
@@ -275,6 +277,7 @@ async function setArchived(id: string, name: string, value: boolean) {
 
 <template>
   <h1>Deals</h1>
+  <p class="page-lede">Track every evaluation through your pipeline, from analysis to closing.</p>
   <p class="sr-only" role="status" data-testid="view-status">{{ viewStatus }}</p>
 
   <Message v-if="store.error" severity="error" role="alert">
@@ -285,42 +288,40 @@ async function setArchived(id: string, name: string, value: boolean) {
   <template v-else>
     <Message v-if="actionError" severity="error" role="alert">{{ actionError }}</Message>
     <p class="sr-only" role="status" data-testid="archive-announcement">{{ announcement }}</p>
-    <p>
+    <div class="top-actions">
       <Button
         :label="store.archived ? 'Show active evaluations' : 'Show archived evaluations'"
-        size="small"
         severity="secondary"
         data-testid="archived-toggle"
         :aria-pressed="store.archived"
         @click="showArchived(!store.archived)"
       />
-    </p>
-    <p v-if="!store.archived" class="lead-actions">
       <Button
+        v-if="!store.archived"
         :label="`New (${unreadLeads})`"
-        size="small"
         severity="secondary"
         data-testid="new-filter"
         :aria-pressed="newOnly"
         @click="toggleNew"
       />
       <Button
+        v-if="!store.archived"
         :label="markingAll ? 'Marking...' : 'Mark all seen'"
-        size="small"
         severity="secondary"
         data-testid="mark-all-seen"
         :aria-disabled="markingAll || unreadLeads === 0"
         :aria-busy="markingAll ? 'true' : undefined"
         @click="markAllSeen"
       />
-    </p>
-    <p><RouterLink to="/app/deals/compare">Compare evaluations</RouterLink> | <RouterLink to="/app/deals/import">Import from CRM</RouterLink> | <RouterLink to="/app/deals/settings">Deal settings</RouterLink></p>
+      <RouterLink to="/app/deals/compare" custom v-slot="{ navigate, href }"><Button as="a" :href="href" label="Compare evaluations" severity="secondary" @click="navigate" /></RouterLink>
+      <RouterLink to="/app/deals/import" custom v-slot="{ navigate, href }"><Button as="a" :href="href" label="Import from CRM" severity="secondary" @click="navigate" /></RouterLink>
+      <RouterLink to="/app/deals/settings" custom v-slot="{ navigate, href }"><Button as="a" :href="href" label="Deal settings" severity="secondary" @click="navigate" /></RouterLink>
+    </div>
     <Message v-if="storageFailed" severity="warn" data-testid="storage-warning">Saving views and stars is unavailable in this browser. Your changes last for this visit only.</Message>
     <Message v-if="viewNotice" severity="warn" data-testid="view-notice">{{ viewNotice }}</Message>
     <p>
       <Button
         label="Views"
-        size="small"
         severity="secondary"
         data-testid="views-toggle"
         :aria-expanded="viewsOpen"
@@ -365,34 +366,39 @@ async function setArchived(id: string, name: string, value: boolean) {
       </ul>
     </div>
     <h2>{{ store.archived ? 'Archived evaluations (read-only)' : 'Active evaluations' }}</h2>
-    <p v-if="store.items.length === 0 && store.archived">No archived evaluations.</p>
-    <p v-else-if="store.items.length === 0">No evaluations yet. <RouterLink to="/app/deals/new">Evaluate a property</RouterLink>.</p>
+    <EmptyState v-if="store.items.length === 0 && store.archived" title="No archived evaluations." />
+    <EmptyState v-else-if="store.items.length === 0" title="No evaluations yet" description="Start by evaluating a property.">
+      <template #action><RouterLink to="/app/deals/new">Evaluate a property</RouterLink></template>
+    </EmptyState>
     <template v-else>
-      <p class="table-filters">
+      <DataToolbar class="table-filters">
+        <template #search>
         <label>
           Search evaluations
-          <InputText v-model="search" size="small" type="search" data-testid="deals-search" placeholder="Name or address" />
+          <InputText v-model="search" type="search" data-testid="deals-search" placeholder="Name or address" />
         </label>
+        </template>
+        <template #filters>
         <label>
           Strategy
-          <select v-model="strategyFilter" data-testid="deals-strategy-filter">
+          <select v-model="strategyFilter" class="ui-select" data-testid="deals-strategy-filter">
             <option value="">All strategies</option>
             <option v-for="(label, key) in STRATEGY_LABELS" :key="key" :value="key">{{ label }}</option>
           </select>
         </label>
         <Button
           :label="`Starred (${starredCount})`"
-          size="small"
           severity="secondary"
           data-testid="starred-filter"
           :aria-pressed="starredOnly"
           @click="starredOnly = !starredOnly"
         />
         <span class="layout-group" role="group" aria-label="Layout">
-          <Button label="List" size="small" severity="secondary" data-testid="layout-list" :aria-pressed="layout === 'list'" @click="setLayout('list')" />
-          <Button label="Board" size="small" severity="secondary" data-testid="layout-board" :aria-pressed="layout === 'board'" @click="setLayout('board')" />
+          <Button label="List" severity="secondary" data-testid="layout-list" :aria-pressed="layout === 'list'" @click="setLayout('list')" />
+          <Button label="Board" severity="secondary" data-testid="layout-board" :aria-pressed="layout === 'board'" @click="setLayout('board')" />
         </span>
-      </p>
+        </template>
+      </DataToolbar>
       <p v-if="starMsg" role="alert" data-testid="star-message">{{ starMsg }}</p>
       <div
         :class="layout === 'board' ? 'board' : undefined"
@@ -403,9 +409,9 @@ async function setArchived(id: string, name: string, value: boolean) {
       >
       <section v-for="sec in sections" :key="sec.status" :data-testid="`section-${sec.status}`">
         <h3 class="section-heading">{{ statusLabel(sec.status) }} ({{ sec.items.length }})</h3>
-        <p v-if="sec.items.length === 0 && starredOnly">No starred evaluations in {{ statusLabel(sec.status) }}.</p>
-        <p v-else-if="sec.items.length === 0 && newOnly">No new leads in {{ statusLabel(sec.status) }}.</p>
-        <p v-else-if="sec.items.length === 0">No evaluations in {{ statusLabel(sec.status) }}.</p>
+        <EmptyState v-if="sec.items.length === 0 && starredOnly" :title="`No starred evaluations in ${statusLabel(sec.status)}.`" />
+        <EmptyState v-else-if="sec.items.length === 0 && newOnly" :title="`No new leads in ${statusLabel(sec.status)}.`" />
+        <EmptyState v-else-if="sec.items.length === 0" :title="`No evaluations in ${statusLabel(sec.status)}.`" />
         <DataTable v-else :value="sec.items" data-key="id" :pt="{ table: { 'aria-label': `${statusLabel(sec.status)} evaluations` } }">
           <Column field="name" header="Evaluation" sortable>
             <template #body="{ data: item }">
@@ -442,6 +448,7 @@ async function setArchived(id: string, name: string, value: boolean) {
               <span v-if="store.archived">Status: {{ statusLabel(statusOf(item)) }}</span>
               <select
                 v-else
+                class="ui-select"
                 :data-testid="`status-${item.id}`"
                 :aria-label="`Status of ${item.name}`"
                 :value="statusOf(item)"
@@ -486,6 +493,8 @@ async function setArchived(id: string, name: string, value: boolean) {
 <style scoped>
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .row-link {
+  text-decoration: none;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -496,11 +505,19 @@ async function setArchived(id: string, name: string, value: boolean) {
   display: block;
   color: var(--color-text-muted);
 }
+/* Labels wrap at narrow widths so the toolbar never forces page scroll (Phase 13). */
 .table-filters label {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   gap: var(--space-2);
   margin-right: var(--space-4);
+}
+.table-filters :deep(.p-inputtext),
+.table-filters select {
+  min-width: 0;
+  max-width: 100%;
 }
 .section-heading {
   position: sticky;
@@ -512,6 +529,8 @@ async function setArchived(id: string, name: string, value: boolean) {
   font-size: var(--text-md);
 }
 .active-view { margin-left: var(--space-3); }
+.top-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+section { margin-bottom: var(--space-5); }
 .view-list { list-style: none; padding: 0; }
 .view-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
 .layout-group { display: inline-flex; gap: var(--space-1); }

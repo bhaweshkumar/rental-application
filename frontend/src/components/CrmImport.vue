@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import Button from 'primevue/button'
 
 import { ApiError, importCrmDeals, importPropertyCsv, type CrmImportReport } from '@/api/client'
 
@@ -93,7 +94,7 @@ async function onChange(e: Event) {
 </script>
 
 <template>
-  <section aria-labelledby="import-h" data-testid="crm-import">
+  <section aria-labelledby="import-h" data-testid="crm-import" class="import-card">
     <h2 id="import-h">Import properties</h2>
     <fieldset :disabled="busy">
       <legend>Import format</legend>
@@ -130,8 +131,8 @@ async function onChange(e: Event) {
       <p v-if="preview.failed.length > MAX_SHOWN" data-testid="preview-more">and {{ preview.failed.length - MAX_SHOWN }} more</p>
     </div>
     <div v-if="preview" class="import-actions">
-      <button type="button" data-testid="import-commit" :disabled="busy || !preview.imported.length" @click="commit">Import these rows</button>
-      <button type="button" data-testid="import-choose-other" :disabled="busy" @click="reset">Choose a different file</button>
+      <Button type="button" label="Import these rows" data-testid="import-commit" :disabled="busy || !preview.imported.length" @click="commit" />
+      <Button type="button" label="Choose a different file" severity="secondary" data-testid="import-choose-other" :disabled="busy" @click="reset" />
     </div>
     <div v-if="report" role="status" data-testid="import-report">
       <p>
@@ -157,10 +158,11 @@ async function onChange(e: Event) {
 </template>
 
 <style scoped>
-/* Phase 13 --target-min is not defined yet; the fallback is its 24px value. */
-.import-actions button {
-  min-height: var(--target-min, 24px);
-  min-width: var(--target-min, 24px);
-  margin-right: var(--space-2, 0.5rem);
-}
+.import-card { max-width: 48rem; padding: var(--card-padding); background: var(--color-surface); border: var(--border); border-radius: var(--radius-card); }
+.import-card h2 { margin-top: 0; }
+fieldset { border: var(--border); border-radius: var(--radius); margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); }
+fieldset label { margin-right: var(--space-5); }
+input[type='file'] { display: block; margin-top: var(--space-1); font: inherit; }
+input[type='file']::file-selector-button { min-height: var(--control-height); padding: 0 var(--space-4); margin-right: var(--space-3); border: var(--border-width) solid var(--p-surface-300); border-radius: var(--radius); background: var(--color-surface); color: var(--color-text); font: inherit; cursor: pointer; }
+.import-actions { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
 </style>

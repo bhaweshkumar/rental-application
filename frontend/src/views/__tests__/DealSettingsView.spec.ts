@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import PrimeVue from 'primevue/config'
 
 import { ApiError, type CriteriaDefaults } from '@/api/client'
 import DealSettingsView from '../DealSettingsView.vue'
@@ -18,7 +19,7 @@ const base: CriteriaDefaults = { monthly_cash_flow_target: null, dscr_target: nu
 async function view(initial: CriteriaDefaults = base) {
   m.getCriteriaDefaults.mockResolvedValue(initial)
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', component: { template: '<i />' } }] })
-  const w = mount(DealSettingsView, { global: { plugins: [router] } })
+  const w = mount(DealSettingsView, { global: { plugins: [router, PrimeVue] } })
   await flushPromises()
   return w
 }
@@ -96,7 +97,7 @@ describe('DealSettingsView', () => {
   it('a load failure shows an inline error with retry', async () => {
     m.getCriteriaDefaults.mockRejectedValueOnce(new ApiError(500, 'X', 'x'))
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', component: { template: '<i />' } }] })
-    const w = mount(DealSettingsView, { global: { plugins: [router] } })
+    const w = mount(DealSettingsView, { global: { plugins: [router, PrimeVue] } })
     await flushPromises()
     expect(w.get('[data-testid="load-error"]').text()).toContain('built-in targets')
     m.getCriteriaDefaults.mockResolvedValue(base)

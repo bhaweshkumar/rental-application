@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
 
 import { formatCurrency, formatNumber, formatRatio } from '@/format'
 import { parseNumber } from '@/stepFields'
@@ -78,27 +80,27 @@ const statusOf = (d: Def) => STATUS[resultFor(d)?.status ?? ''] ?? { icon: '', t
       <li v-for="d in DEFS" :key="d.key" :data-testid="`criterion-${d.key}`">
         <div class="field">
           <label :for="`crit-${d.key}`">{{ d.label }}</label>
-          <input
+          <InputText
             :id="`crit-${d.key}`"
-            :value="text[d.key]"
+            :model-value="text[d.key]"
             inputmode="decimal"
             autocomplete="off"
             :placeholder="isDefault(d) && hasValue(d) ? String(shown(d)) : undefined"
             :aria-describedby="`crit-${d.key}-help`"
             :aria-invalid="errors[d.key] ? 'true' : undefined"
-            @input="(e) => onInput(d, (e.target as HTMLInputElement).value)"
+            @update:model-value="(v) => onInput(d, String(v ?? ''))"
             @blur="onBlur"
           />
           <small :id="`crit-${d.key}-help`" class="field-help">
             <template v-if="isDefault(d)">
               <template v-if="hasValue(d)">
                 <span :data-testid="`source-${d.key}`">{{ hint(d) }}</span> (in use until you set a value).
-                <button type="button" :data-testid="`use-suggested-${d.key}`" @click="useSuggested(d)">Use this value</button>
+                <Button type="button" label="Use this value" size="small" severity="secondary" :data-testid="`use-suggested-${d.key}`" @click="useSuggested(d)" />
               </template>
             </template>
             <template v-else>
               Your value: {{ d.fmt(Number(criteria[d.field])) }}.
-              <button type="button" :data-testid="`reset-${d.key}`" @click="reset(d)">Reset to default</button>
+              <Button type="button" label="Reset to default" size="small" severity="secondary" :data-testid="`reset-${d.key}`" @click="reset(d)" />
             </template>
           </small>
           <small v-if="errors[d.key]" class="field-error">{{ errors[d.key] }}</small>
@@ -113,14 +115,11 @@ const statusOf = (d: Def) => STATUS[resultFor(d)?.status ?? ''] ?? { icon: '', t
 </template>
 
 <style scoped>
-.criteria-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
-.field { display: grid; gap: 0.25rem; max-width: 32rem; }
-label { font-weight: 600; }
-input { font: inherit; padding: 0.5rem; }
-input:focus-visible { outline: 3px solid var(--p-primary-color, #0f766e); outline-offset: 2px; }
-.field-help { color: #475569; }
-.field-error { color: #b91c1c; font-weight: 600; }
+.criteria-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-4); }
+.field { display: grid; gap: var(--space-1); max-width: 32rem; }
+label { font-weight: 500; font-size: var(--text-sm); }
+.field-help { color: var(--color-text-muted); }
+.field-error { color: var(--status-danger-text); font-weight: 600; }
 .field-error::before { content: 'Error: '; }
-[aria-invalid='true'] { border: 2px solid #b91c1c; }
-.status { margin: 0.25rem 0 0; }
+.status { margin: var(--space-1) 0 0; }
 </style>
