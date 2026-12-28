@@ -35,6 +35,7 @@
 - [Phase 21 CSV Import Dry-Run](2026-12-27-phase-21-csv-import-dry-run.md): implemented, pending acceptance (e2e partly run)
 - [Phase 20 Saved Views on Deals](2026-12-27-phase-20-saved-views-deals.md): implemented, pending acceptance (e2e partly run) (5 tasks)
 - [Phase 15 Quick Mode Verdict](2026-12-27-phase-15-quick-mode-verdict.md): implemented, pending acceptance (e2e partly run) (6 tasks)
+- [Phase 17 Manual Comps and ARV Range](2026-12-27-phase-17-manual-comps-arv.md): implemented, pending acceptance (e2e partly run) (5 tasks)
 - [Phase 8 Flip Strategy](2026-12-27-phase-8-flip-strategy.md): implemented, pending acceptance (e2e not run) (6 tasks, REQ-901 to REQ-912)
   2026-12-27, implemented, pending acceptance (e2e not run); plan for the Phase 7 workspace shell and route re-home spec.
 - [Phase 5 Lead Notifications](2026-12-25-phase-5-lead-notifications.md):
