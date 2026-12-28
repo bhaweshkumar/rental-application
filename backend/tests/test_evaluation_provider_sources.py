@@ -63,7 +63,7 @@ def test_same_update_arv_and_asset_type(client, h):
 
 @pytest.mark.parametrize("entry", [
     {"provider": "Zillow"},
-    {"retrieved_at": (datetime.now(timezone.utc) + timedelta(minutes=6)).isoformat()},
+    {"retrieved_at": "2999-01-01T00:00:00+00:00"},  # fixed future date: a collection-time "now + 6 min" went stale in long runs
     {"retrieved_at": "2026-01-01T00:00:00"},
     {"range_low": 3, "range_high": 2},
     {"range_low": -1},
