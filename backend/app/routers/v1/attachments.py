@@ -322,6 +322,8 @@ def add_item(
 ) -> dict:
     deal, _ = _deal(db, deal_id, user, write=True)
     cl = _checklist(db, deal)
+    if not body.label.strip():
+        raise HTTPException(status_code=422, detail="label must not be blank")
     last = db.exec(select(InspectionItem.position).where(InspectionItem.checklist_id == cl.id).order_by(InspectionItem.position.desc())).first()
     db.add(InspectionItem(
         checklist_id=cl.id, group_name=body.group_name.strip() or "Custom", label=body.label.strip(),
