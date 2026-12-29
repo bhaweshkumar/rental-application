@@ -18,7 +18,10 @@ export interface NavEntry {
   children?: readonly NavEntry[]
 }
 
-const DEAL_ROUTES = ['deals', 'deal-step', 'deal-history', 'deal-snapshot', 'deal-activity'] as const
+const DEAL_ROUTES = [
+  'deals', 'deal-step', 'deal-history', 'deal-snapshot', 'deal-activity', 'deal-comps', 'deal-sensitivity',
+  'deal-attachments', 'deal-inspection', 'deal-scenarios', 'deal-actuals', 'deal-quick', 'deal-settings',
+] as const
 
 export const NAV: readonly NavEntry[] = [
   { id: 'home', label: 'Home', path: '/app', status: 'live', icon: 'home', section: 'home', routes: ['home'] },

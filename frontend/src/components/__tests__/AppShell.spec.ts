@@ -62,6 +62,15 @@ describe('AppShell navigation (REQ-803)', () => {
     expect(sub.findAll('[aria-current]').map((el) => el.text())).toEqual(['Compare'])
   })
 
+  it.each([
+    ['comps', '/app/deals/abc/comps'], ['sensitivity', '/app/deals/abc/sensitivity'], ['attachments', '/app/deals/abc/attachments'],
+    ['inspection', '/app/deals/abc/inspection'], ['scenarios', '/app/deals/abc/scenarios'], ['actuals', '/app/deals/abc/actuals'],
+    ['quick', '/app/deals/quick'], ['settings', '/app/deals/settings'],
+  ])('marks Pipeline current in the Deals sub-menu on deal-%s', async (_n, path) => {
+    const w = await shell(path)
+    expect(w.get('ul.sub').findAll('[aria-current]').map((el) => el.text())).toEqual(['Pipeline'])
+  })
+
   it('marks only the active section link with aria-current="page"', async () => {
     const w = await shell('/app/deals/new')
     expect(primary(w).findAll('[aria-current="page"]').map((el) => el.text())).toEqual(['Deals'])
