@@ -15,6 +15,9 @@ from .user_criteria_defaults import UserCriteriaDefaults
 from .deal_actuals import DealActuals, DealActualMonth
 from .attachment import Attachment
 from .inspection import InspectionChecklist, InspectionItem
+from .property import Property
+from .unit import Unit
+from .listing import Listing, ListingRentChange
 
 __all__ = [
     "User",
@@ -38,4 +41,8 @@ __all__ = [
     "Attachment",
     "InspectionChecklist",
     "InspectionItem",
+    "Property",
+    "Unit",
+    "Listing",
+    "ListingRentChange",
 ]
