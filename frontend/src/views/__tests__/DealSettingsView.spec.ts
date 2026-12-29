@@ -106,4 +106,26 @@ describe('DealSettingsView', () => {
     await flushPromises()
     expect(w.find('form').exists()).toBe(true)
   })
+
+  it('clears the stale saved status when a field is reset or edited', async () => {
+    const w = await view({ ...base, monthly_cash_flow_target: 500 })
+    m.putCriteriaDefaults.mockResolvedValue({ ...base, monthly_cash_flow_target: 500 })
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.get('[data-testid="save-status"]').text()).toBe('Default targets saved.')
+    await w.get('[data-testid="reset-monthly_cash_flow_target"]').trigger('click')
+    expect(w.get('[data-testid="save-status"]').text()).toBe('')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    await cf(w).setValue('7')
+    expect(w.get('[data-testid="save-status"]').text()).toBe('')
+  })
+
+  it('ignores a second submit while a save is in flight', async () => {
+    const w = await view()
+    m.putCriteriaDefaults.mockReturnValue(new Promise(() => {}))
+    await w.get('form').trigger('submit')
+    await w.get('form').trigger('submit')
+    expect(m.putCriteriaDefaults).toHaveBeenCalledTimes(1)
+  })
 })
