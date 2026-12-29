@@ -8,8 +8,8 @@ vi.mock('@/api/client', async (orig) => ({
   listProperties: vi.fn<typeof import('@/api/client').listProperties>(),
   getProperty: vi.fn<typeof import('@/api/client').getProperty>(),
   archiveProperty: vi.fn<typeof import('@/api/client').archiveProperty>(),
-  restoreProperty: vi.fn<typeof import('@/api/client').restoreProperty>(),
   archiveUnit: vi.fn<typeof import('@/api/client').archiveUnit>(),
+  restoreProperty: vi.fn<typeof import('@/api/client').restoreProperty>(),
 }))
 import { ApiError, archiveProperty, getProperty, listProperties, restoreProperty, type Property, type Unit } from '@/api/client'
 import PropertiesView from '../PropertiesView.vue'
@@ -29,12 +29,15 @@ async function mountAt(component: object, path: string) {
   })
   await router.push(path)
   await router.isReady()
-  const w = mount(component, { global: { plugins: [router, PrimeVue] } })
+  const w = mount(component, { global: { plugins: [router, PrimeVue] }, attachTo: document.body })
   await flushPromises()
   return w
 }
 
-beforeEach(() => vi.resetAllMocks())
+beforeEach(() => {
+  vi.resetAllMocks()
+  document.body.innerHTML = ''
+})
 
 describe('PropertiesView (REQ-3101, REQ-3106)', () => {
   it('shows the empty state with the empty-state class', async () => {
@@ -60,7 +63,8 @@ describe('PropertiesView (REQ-3101, REQ-3106)', () => {
     await w.get('[data-testid=archived-toggle]').trigger('click')
     await flushPromises()
     expect(vi.mocked(listProperties).mock.calls.at(-1)![0]).toMatchObject({ archived: true })
-    expect(w.get('[data-testid=archived-toggle]').attributes('aria-pressed')).toBe('true')
+    expect(w.get('[data-testid=archived-toggle]').text()).toBe('Show active properties')
+    expect(w.get('[data-testid=archived-toggle]').attributes('aria-pressed')).toBeUndefined()
   })
 
   it('shows an error with retry', async () => {
@@ -143,5 +147,62 @@ describe('PropertyDetailView (REQ-3101, REQ-3102, D10)', () => {
     const w = await mountAt(PropertyDetailView, '/app/listings/p1')
     await w.get('[data-testid=add-unit]').trigger('click')
     expect(w.find('[data-testid=unit-label]').exists()).toBe(true)
+  })
+})
+
+describe('Final-review fixes', () => {
+  it('a stale list response never lands in the other list (archived toggle race)', async () => {
+    let releaseFirst: (v: { items: Property[]; total: number }) => void = () => {}
+    vi.mocked(listProperties)
+      .mockImplementationOnce(() => new Promise((r) => (releaseFirst = r)))
+      .mockResolvedValueOnce({ items: [prop({ id: 'a1', name: 'Archived One', archived: true })], total: 1 })
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/app/listings', name: 'module-listings', component: PropertiesView }, { path: '/app/listings/:propertyId', name: 'property-detail', component: PropertiesView }] })
+    await router.push('/app/listings')
+    const w = mount(PropertiesView, { global: { plugins: [router, PrimeVue] } })
+    await flushPromises() // first (active) request still pending, so the toolbar is not shown yet
+    ;(w.vm as unknown as { toggleArchived: () => void }).toggleArchived()
+    await flushPromises()
+    releaseFirst({ items: [prop({ name: 'Active Late' })], total: 1 })
+    await flushPromises()
+    expect(w.text()).toContain('Archived One')
+    expect(w.text()).not.toContain('Active Late')
+  })
+
+  it('search says it only covers the loaded properties while more remain', async () => {
+    vi.mocked(listProperties).mockResolvedValue({ items: [prop()], total: 120 })
+    const w = await mountAt(PropertiesView, '/app/listings')
+    await w.get('[data-testid=properties-search]').setValue('zzz')
+    expect(w.text()).toContain('Searching loaded properties only')
+  })
+
+  it('archiving a unit asks for confirmation naming the unit, then archives', async () => {
+    vi.mocked(getProperty).mockResolvedValue({ ...prop(), units: [unit()] })
+    const { archiveUnit } = await import('@/api/client')
+    vi.mocked(archiveUnit).mockResolvedValue(unit({ archived: true }))
+    const w = await mountAt(PropertyDetailView, '/app/listings/p1')
+    await w.get('[data-testid=unit-archive-u1]').trigger('click')
+    expect(archiveUnit).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('Archive Unit 1')
+    document.body.querySelector<HTMLButtonElement>('[data-testid=confirm-archive-unit]')!.click()
+    await flushPromises()
+    expect(archiveUnit).toHaveBeenCalledWith('u1')
+    expect(w.find('[data-testid=unit-status-u1]').exists()).toBe(false)
+  })
+
+  it('a unit can be edited from the detail page', async () => {
+    vi.mocked(getProperty).mockResolvedValue({ ...prop(), units: [unit()] })
+    const w = await mountAt(PropertyDetailView, '/app/listings/p1')
+    await w.get('[data-testid=unit-edit-u1]').trigger('click')
+    expect((w.get('[data-testid=unit-label]').element as HTMLInputElement).value).toBe('Unit 1')
+  })
+
+  it('an archived property offers no add or edit actions, and always has an h1', async () => {
+    vi.mocked(getProperty).mockResolvedValue({ ...prop({ archived: true }), units: [unit()] })
+    const w = await mountAt(PropertyDetailView, '/app/listings/p1')
+    expect(w.find('[data-testid=add-unit]').exists()).toBe(false)
+    expect(w.find('[data-testid=unit-edit-u1]').exists()).toBe(false)
+    vi.mocked(getProperty).mockRejectedValue(new ApiError(404, 'HTTP_404', 'Not found'))
+    const missing = await mountAt(PropertyDetailView, '/app/listings/zzz')
+    expect(missing.find('h1').exists()).toBe(true)
   })
 })

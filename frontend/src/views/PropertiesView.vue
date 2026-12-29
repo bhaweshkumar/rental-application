@@ -23,19 +23,25 @@ const error = ref('')
 const search = ref('')
 const creating = ref(false)
 
+let seq = 0 // only the newest request may change the list, so a slow stale response cannot land in the other list
+
 async function load(more = false) {
+  const mine = ++seq
   if (more) loadingMore.value = true
   else loading.value = true
   error.value = ''
   try {
     const page = await listProperties({ archived: archived.value, offset: more ? items.value.length : 0, limit: PAGE })
+    if (mine !== seq) return
     items.value = more ? [...items.value, ...page.items] : page.items
     total.value = page.total
   } catch {
-    error.value = 'Could not load your properties.'
+    if (mine === seq) error.value = 'Could not load your properties.'
   } finally {
-    loading.value = false
-    loadingMore.value = false
+    if (mine === seq) {
+      loading.value = false
+      loadingMore.value = false
+    }
   }
 }
 
@@ -74,7 +80,7 @@ onMounted(() => load())
         </label>
       </template>
       <template #actions>
-        <Button :label="archived ? 'Show active properties' : 'Show archived properties'" severity="secondary" data-testid="archived-toggle" :aria-pressed="archived" @click="toggleArchived" />
+        <Button :label="archived ? 'Show active properties' : 'Show archived properties'" severity="secondary" data-testid="archived-toggle" @click="toggleArchived" />
         <Button v-if="!archived && !creating" label="New property" data-testid="new-property" @click="creating = true" />
       </template>
     </DataToolbar>
@@ -100,6 +106,7 @@ onMounted(() => load())
         <template #body="{ data: p }">{{ p.deal_id ? 'Converted from a deal' : 'Added by hand' }}</template>
       </Column>
     </DataTable>
+    <p v-if="search && items.length < total" class="hint">Searching loaded properties only. Load more to search further.</p>
     <p v-if="items.length < total">
       <Button label="Load more" severity="secondary" data-testid="load-more" :loading="loadingMore" @click="load(true)" />
     </p>
@@ -107,6 +114,10 @@ onMounted(() => load())
 </template>
 
 <style scoped>
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
 .address {
   display: block;
   color: var(--color-text-muted);

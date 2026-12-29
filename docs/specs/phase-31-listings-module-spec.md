@@ -103,7 +103,8 @@ Success: an owner can convert a deal into a property, see its units, record a li
 
 ## Errors, Data, and State
 
-- Status transitions: `vacant -> listed` (listing created), `listed -> vacant | leased` (listing ended), any `-> offline` and back by the owner. Illegal transitions return a validation error.
+- Status transitions: `vacant -> listed` (listing created), `listed -> vacant | leased` (listing ended), `vacant <-> offline` and `leased -> vacant` by the owner. Anything else (including `leased -> offline` and any change to a `listed` or archived unit) returns 409 `INVALID_STATE`. Writes are conditional on the status that was validated, so a race with another tab cannot overwrite a listed unit.
+- Final-review rulings (2026-12-28): edits are last-write-wins (no `expected_revision`) in this phase; per-unit listing history and per-property unit lists are not paginated (bounded in practice; conversion is capped at 500 units); an archived unit frees its label (partial unique index on `archived = false`) and has no restore route yet; archiving a property while another tab creates a listing has a small residual window (single-user local app), unit-level writes are conditional.
 - Deleting is archive-only. Hard delete is not offered.
 - Conflict handling for edits follows the existing revision pattern used by deals. [Assumption: reuse that pattern; confirm in the plan.]
 - Data classification: addresses are personal-adjacent data. No renter or tenant data is stored in this phase.

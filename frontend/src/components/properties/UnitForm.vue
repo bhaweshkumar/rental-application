@@ -30,11 +30,11 @@ function check() {
   const beds = num(form.beds), baths = num(form.baths), sq = num(form.sq_ft), rent = num(form.target_rent)
   const errors: Record<string, string> = {}
   if (!form.label.trim()) errors.label = 'Label is required.'
-  if (bad(beds) || (beds !== null && (beds < 0 || !Number.isInteger(beds)))) errors.beds = 'Beds must be zero or more, as a whole number.'
-  if (bad(baths) || (baths !== null && baths < 0)) errors.baths = 'Baths must be zero or more.'
-  if (bad(sq) || (sq !== null && (sq <= 0 || !Number.isInteger(sq)))) errors.sq_ft = 'Square feet must be greater than zero.'
+  if (bad(beds) || (beds !== null && (beds < 0 || beds > 100 || !Number.isInteger(beds)))) errors.beds = 'Beds must be a whole number from 0 to 100.'
+  if (bad(baths) || (baths !== null && (baths < 0 || baths > 100))) errors.baths = 'Baths must be from 0 to 100.'
+  if (bad(sq) || (sq !== null && (sq <= 0 || sq > 10_000_000 || !Number.isInteger(sq)))) errors.sq_ft = 'Square feet must be greater than zero, up to 10,000,000.'
   if (bad(rent)) errors.target_rent = 'Target rent must be a number.'
-  else if (rent !== null && rent < 0) errors.target_rent = 'Target rent must be zero or more.'
+  else if (rent !== null && (rent < 0 || rent > 1e12)) errors.target_rent = 'Target rent must be between zero and 1,000,000,000,000.'
   return { errors, beds, baths, sq, rent }
 }
 

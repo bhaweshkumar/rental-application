@@ -55,7 +55,8 @@ def upgrade() -> None:
     )
     op.create_index('ix_units_property_id', 'units', ['property_id'])
     op.create_index('ix_units_user_id', 'units', ['user_id'])
-    op.create_index('ux_units_property_label', 'units', ['property_id', sa.text('lower(label)')], unique=True)
+    op.create_index('ux_units_property_label', 'units', ['property_id', sa.text('lower(label)')], unique=True,
+                    sqlite_where=sa.text('archived = 0'), postgresql_where=sa.text('archived = false'))
 
     op.create_table(
         'listings',

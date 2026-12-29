@@ -49,3 +49,28 @@ describe('ListingForm (REQ-3104)', () => {
     expect(w.get('[role=alert]').text()).toContain('already has an active listing')
   })
 })
+
+describe('ListingForm limits and conflicts', () => {
+  it('rejects more than 20 channels or a channel over 60 characters before sending', async () => {
+    const w = mnt()
+    await set(w, 'listing-rent', '1500')
+    await set(w, 'listing-available', '2026-12-01')
+    await set(w, 'listing-channels', Array.from({ length: 21 }, (_, i) => `s${i}`).join(','))
+    await w.get('form').trigger('submit')
+    expect(w.text()).toContain('at most 20')
+    await set(w, 'listing-channels', 'x'.repeat(61))
+    await w.get('form').trigger('submit')
+    expect(w.text()).toContain('60 characters')
+    expect(createListing).not.toHaveBeenCalled()
+  })
+
+  it('emits conflict on a 409 so the page can refresh', async () => {
+    vi.mocked(createListing).mockRejectedValue(new ApiError(409, 'ACTIVE_LISTING_EXISTS', 'x'))
+    const w = mnt()
+    await set(w, 'listing-rent', '1500')
+    await set(w, 'listing-available', '2026-12-01')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.emitted('conflict')).toHaveLength(1)
+  })
+})

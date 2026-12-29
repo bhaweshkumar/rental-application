@@ -6,7 +6,7 @@ added here, in `_owned`, and nowhere else.
 from datetime import datetime
 from typing import Optional, Sequence
 
-from sqlalchemy import func
+from sqlalchemy import func, update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -120,10 +120,31 @@ class PropertyRepository:
         db.add(ListingRentChange(listing_id=listing.id, asking_rent=listing.asking_rent, changed_on=first_rent_date))
         return listing
 
-    def update_listing(self, db: Session, *, row: Listing, **fields) -> Listing:
+    def update_listing(self, db: Session, *, row: Listing, commit: bool = True, **fields) -> Listing:
         for k, v in fields.items():
             setattr(row, k, v)
+        if not commit:
+            row.updated_at = datetime.utcnow()
+            db.add(row)
+            return row
         return _save(db, row)
+
+    def rent_changes_for(self, db: Session, *, listing_ids: Sequence[str]) -> dict[str, list[ListingRentChange]]:
+        """One query for any number of listings (no N+1), grouped by listing."""
+        out: dict[str, list[ListingRentChange]] = {i: [] for i in listing_ids}
+        if not listing_ids:
+            return out
+        rows = db.exec(select(ListingRentChange).where(ListingRentChange.listing_id.in_(list(listing_ids)))
+                       .order_by(ListingRentChange.changed_on, ListingRentChange.id)).all()
+        for r in rows:
+            out[r.listing_id].append(r)
+        return out
+
+    def archive_unit_unless_listed(self, db: Session, *, unit_id: str) -> bool:
+        """Conditional archive: a unit with an active listing (status 'listed') is never archived, even under a race."""
+        res = db.exec(update(Unit).where(Unit.id == unit_id, Unit.status != "listed").values(archived=True, updated_at=datetime.utcnow()))
+        db.commit()
+        return res.rowcount == 1
 
     def rent_changes(self, db: Session, *, listing_id: str) -> Sequence[ListingRentChange]:
         return db.exec(select(ListingRentChange).where(ListingRentChange.listing_id == listing_id)

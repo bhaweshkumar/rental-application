@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
@@ -31,22 +31,37 @@ const endBusy = ref(false)
 const changingRent = ref(false)
 const rentValue = ref('')
 const rentError = ref('')
+const busy = ref(false)
+const title = useTemplateRef<HTMLElement>('title')
+const focusTitle = () => nextTick(() => title.value?.focus())
+const propertyArchived = computed(() => !!property.value?.archived)
 
 const STATUS_LABELS: Record<UnitStatus, string> = { vacant: 'Vacant', listed: 'Listed', leased: 'Leased', offline: 'Offline' }
 const STATUS_CHIP: Record<UnitStatus, string> = { vacant: 'chip-warning', listed: 'chip-success', leased: 'chip-info', offline: '' }
 const REASON_LABELS: Record<ListingEndReason, string> = { rented: 'Rented', withdrawn: 'Withdrawn', expired: 'Expired' }
 
 const active = computed(() => listings.value.find((l) => l.status === 'active') ?? null)
-const canList = computed(() => unit.value?.status === 'vacant' && !unit.value.archived && !active.value)
+const canList = computed(() => unit.value?.status === 'vacant' && !unit.value.archived && !active.value && !propertyArchived.value)
 
 async function loadListings() {
   listings.value = (await listUnitListings(unitId.value)).items
+}
+
+// Reload listings after a successful write; a failure here must not be reported as a failed write.
+async function refreshListings() {
+  try {
+    await loadListings()
+  } catch {
+    await load()
+  }
 }
 
 async function load() {
   loading.value = true
   error.value = ''
   notFound.value = false
+  creating.value = ending.value = changingRent.value = false
+  actionError.value = ''
   try {
     const p = await getProperty(propertyId.value)
     property.value = p
@@ -76,22 +91,30 @@ const setStatus = (status: UnitStatus) => {
 async function listingCreated() {
   creating.value = false
   setStatus('listed')
-  await loadListings()
+  void focusTitle()
+  await refreshListings()
+}
+
+async function listingConflict() {
+  creating.value = false
+  await load()
 }
 
 async function confirmEnd(reason: ListingEndReason) {
-  if (!active.value) return
+  if (!active.value || endBusy.value) return
   endBusy.value = true
   actionError.value = ''
   try {
     await endListing(active.value.id, reason)
     setStatus(reason === 'rented' ? 'leased' : 'vacant')
     ending.value = false
-    await loadListings()
+    void focusTitle()
+    await refreshListings()
   } catch (e) {
     ending.value = false
-    actionError.value = e instanceof ApiError && e.status === 409 ? 'This listing has already ended. The page was refreshed.' : 'Could not end the listing.'
+    const msg = e instanceof ApiError && e.status === 409 ? 'This listing has already ended. The page was refreshed.' : 'Could not end the listing.'
     await load()
+    actionError.value = msg
   } finally {
     endBusy.value = false
   }
@@ -109,23 +132,33 @@ async function saveRent() {
     rentError.value = 'Asking rent must be greater than zero.'
     return
   }
+  if (busy.value || !active.value) return
+  busy.value = true
   rentError.value = ''
   actionError.value = ''
   try {
-    await updateListing(active.value!.id, { asking_rent: n })
+    await updateListing(active.value.id, { asking_rent: n })
     changingRent.value = false
-    await loadListings()
+    void focusTitle()
   } catch {
     actionError.value = 'Could not change the asking rent.'
+    busy.value = false
+    return
   }
+  busy.value = false
+  await refreshListings()
 }
 
 async function changeStatus(status: UnitStatus) {
+  if (busy.value) return
+  busy.value = true
   actionError.value = ''
   try {
     unit.value = await setUnitStatus(unitId.value, status)
   } catch {
     actionError.value = 'Could not change the unit status.'
+  } finally {
+    busy.value = false
   }
 }
 
@@ -137,25 +170,26 @@ watch([propertyId, unitId], load)
   <p>
     <RouterLink :to="{ name: 'property-detail', params: { propertyId } }">{{ property?.name ?? 'Back to property' }}</RouterLink>
   </p>
+  <h1 ref="title" tabindex="-1">{{ unit?.label ?? 'Unit' }}</h1>
   <Message v-if="error" severity="error" role="alert">
     {{ error }}
     <Button v-if="!notFound" label="Retry" size="small" data-testid="unit-retry" @click="load" />
   </Message>
   <p v-else-if="loading" role="status">Loading...</p>
   <template v-else-if="unit">
-    <h1 tabindex="-1">{{ unit.label }}</h1>
     <p class="page-lede">
       <span class="chip" :class="STATUS_CHIP[unit.status]" data-testid="unit-status">{{ STATUS_LABELS[unit.status] }}</span>
       <template v-if="unit.target_rent !== null"> Target rent {{ formatCurrency(unit.target_rent) }} per month.</template>
     </p>
+    <Message v-if="propertyArchived" severity="warn" data-testid="archived-banner">This property is archived. Restore it to list or change this unit.</Message>
     <Message v-if="actionError" severity="error" role="alert">{{ actionError }}</Message>
 
     <div class="top-actions">
       <Button v-if="canList && !creating" label="New listing" data-testid="new-listing" @click="creating = true" />
-      <Button v-if="unit.status === 'vacant' && !active" label="Take offline" severity="secondary" data-testid="unit-offline" @click="changeStatus('offline')" />
-      <Button v-if="unit.status === 'offline' || unit.status === 'leased'" label="Mark vacant" severity="secondary" data-testid="unit-vacant" @click="changeStatus('vacant')" />
+      <Button v-if="unit.status === 'vacant' && !active && !propertyArchived" label="Take offline" severity="secondary" data-testid="unit-offline" :disabled="busy" @click="changeStatus('offline')" />
+      <Button v-if="(unit.status === 'offline' || unit.status === 'leased') && !propertyArchived" label="Mark vacant" severity="secondary" data-testid="unit-vacant" :disabled="busy" @click="changeStatus('vacant')" />
     </div>
-    <ListingForm v-if="creating" :unit-id="unit.id" @saved="listingCreated" @cancel="creating = false" />
+    <ListingForm v-if="creating" :unit-id="unit.id" @saved="listingCreated" @conflict="listingConflict" @cancel="creating = false" />
 
     <PageSection v-if="active" id="active" title="Active listing">
       <div data-testid="active-listing">
@@ -165,13 +199,13 @@ watch([propertyId, unitId], load)
         </p>
         <p v-if="active.channels.length">Posted on {{ active.channels.join(', ') }}.</p>
         <p v-if="active.description">{{ active.description }}</p>
-        <div v-if="changingRent" class="rate-edit">
+        <form v-if="changingRent" class="rate-edit" data-testid="rent-form" @submit.prevent="saveRent">
           <label for="rent-input">New asking rent per month, USD</label>
           <InputText id="rent-input" v-model="rentValue" data-testid="rent-input" inputmode="decimal" :invalid="!!rentError" :aria-invalid="!!rentError" :aria-describedby="rentError ? 'rent-err' : undefined" />
-          <Button label="Save rent" size="small" data-testid="rent-save" @click="saveRent" />
+          <Button type="submit" label="Save rent" size="small" data-testid="rent-save" :disabled="busy" />
           <Button label="Cancel" size="small" severity="secondary" @click="changingRent = false" />
           <small v-if="rentError" id="rent-err" role="alert">{{ rentError }}</small>
-        </div>
+        </form>
         <div class="top-actions">
           <Button v-if="!changingRent" label="Change rent" severity="secondary" data-testid="change-rent" @click="startRentChange" />
           <Button label="End listing" severity="secondary" data-testid="end-listing" @click="ending = true" />

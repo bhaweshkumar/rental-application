@@ -8,7 +8,7 @@ import Textarea from 'primevue/textarea'
 import { ApiError, createListing, type Listing } from '@/api/client'
 
 const props = defineProps<{ unitId: string }>()
-const emit = defineEmits<{ saved: [Listing]; cancel: [] }>()
+const emit = defineEmits<{ saved: [Listing]; cancel: []; conflict: [] }>()
 
 const form = reactive({ rent: '', available: '', channels: '', description: '' })
 const submitted = ref(false)
@@ -16,26 +16,33 @@ const saving = ref(false)
 const formError = ref('')
 
 const rent = () => (form.rent.trim() === '' ? NaN : Number(form.rent))
+const channelList = () => form.channels.split(',').map((c) => c.trim()).filter(Boolean)
 const errors = () => ({
-  rent: Number.isFinite(rent()) && rent() > 0 ? '' : 'Asking rent must be greater than zero.',
+  rent: Number.isFinite(rent()) && rent() > 0 && rent() <= 1e12 ? '' : 'Asking rent must be greater than zero.',
   available: form.available ? '' : 'Available date is required.',
+  channels: channelList().length > 20 || channelList().some((c) => c.length > 60) ? 'Use at most 20 sites, each at most 60 characters.' : '',
 })
 
 async function submit() {
   submitted.value = true
   formError.value = ''
   const e = errors()
-  if (e.rent || e.available) return
+  if (e.rent || e.available || e.channels) return
   saving.value = true
   try {
     emit('saved', await createListing(props.unitId, {
       asking_rent: rent(),
       available_on: form.available,
-      channels: form.channels.split(',').map((c) => c.trim()).filter(Boolean),
+      channels: channelList(),
       description: form.description.trim() || null,
     }))
   } catch (err) {
-    formError.value = err instanceof ApiError && err.status === 409 ? 'This unit already has an active listing, or is not available to list.' : 'Could not save. Check the values and try again.'
+    if (err instanceof ApiError && err.status === 409) {
+      formError.value = 'This unit already has an active listing, or is not available to list.'
+      emit('conflict') // the page refreshes so it shows what the other tab did
+    } else {
+      formError.value = 'Could not save. Check the values and try again.'
+    }
   } finally {
     saving.value = false
   }
@@ -57,7 +64,8 @@ async function submit() {
     </div>
     <div class="field">
       <label for="listing-channels">Posted on (optional, separate sites with commas)</label>
-      <InputText id="listing-channels" v-model="form.channels" data-testid="listing-channels" />
+      <InputText id="listing-channels" v-model="form.channels" data-testid="listing-channels" :invalid="submitted && !!errors().channels" :aria-invalid="submitted && !!errors().channels" :aria-describedby="submitted && errors().channels ? 'listing-channels-err' : undefined" />
+      <small v-if="submitted && errors().channels" id="listing-channels-err" role="alert">{{ errors().channels }}</small>
     </div>
     <div class="field">
       <label for="listing-description">Description (optional)</label>

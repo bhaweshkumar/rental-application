@@ -11,7 +11,7 @@ class Unit(SQLModel, table=True):
     __tablename__ = "units"
     __table_args__ = (
         CheckConstraint("status IN ('vacant','listed','leased','offline')", name="ck_units_status"),
-        Index("ux_units_property_label", "property_id", text("lower(label)"), unique=True),
+        Index("ux_units_property_label", "property_id", text("lower(label)"), unique=True, sqlite_where=text("archived = 0"), postgresql_where=text("archived = false")),  # an archived unit frees its label
         Index("ix_units_user_id", "user_id"),
     )
 

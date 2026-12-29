@@ -16,7 +16,7 @@ import { ApiError, createListing, endListing, getProperty, listUnitListings, set
 import UnitDetailView from '../UnitDetailView.vue'
 
 const unit = (o: Partial<Unit> = {}): Unit => ({ id: 'u1', property_id: 'p1', label: 'Unit 1', beds: 2, baths: 1, sq_ft: 900, status: 'vacant', target_rent: 1500, notes: null, archived: false, created_at: null, updated_at: null, ...o })
-const prop = (u: Unit): Property & { units: Unit[] } => ({ id: 'p1', deal_id: null, name: 'Maple', address: '1 Maple St', property_type: null, notes: null, archived: false, created_at: null, updated_at: null, units: [u] })
+const prop = (u: Unit, archived = false): Property & { units: Unit[] } => ({ id: 'p1', deal_id: null, name: 'Maple', address: '1 Maple St', property_type: null, notes: null, archived, created_at: null, updated_at: null, units: [u] })
 const listing = (o: Partial<Listing> = {}): Listing => ({ id: 'l1', unit_id: 'u1', asking_rent: 1500, available_on: '2026-12-01', channels: ['Zillow'], description: null, status: 'active', started_on: '2026-12-18', ended_on: null, end_reason: null, days_on_market: 10, rent_changes: [{ asking_rent: 1500, changed_on: '2026-12-18' }], ...o })
 
 async function open() {
@@ -148,5 +148,74 @@ describe('UnitDetailView (REQ-3104, REQ-3105, D11)', () => {
     w = await open()
     expect(w.get('[role=alert]').text()).toContain('Could not load')
     expect(w.find('[data-testid=unit-retry]').exists()).toBe(true)
+  })
+})
+
+describe('Final-review fixes', () => {
+  it('a unit of an archived property cannot be listed or taken offline, and says why', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit(), true))
+    vi.mocked(listUnitListings).mockResolvedValue({ items: [] })
+    const w = await open()
+    expect(w.find('[data-testid=new-listing]').exists()).toBe(false)
+    expect(w.find('[data-testid=unit-offline]').exists()).toBe(false)
+    expect(w.get('[data-testid=archived-banner]').text()).toContain('archived')
+  })
+
+  it('the error and not-found states still have an h1', async () => {
+    vi.mocked(getProperty).mockRejectedValue(new ApiError(0, 'NETWORK', 'down'))
+    const w = await open()
+    expect(w.find('h1').exists()).toBe(true)
+  })
+
+  it('a failed reload after creating a listing does not strand the page', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit()))
+    vi.mocked(listUnitListings).mockResolvedValueOnce({ items: [] }).mockRejectedValue(new ApiError(0, 'NETWORK', 'down'))
+    vi.mocked(createListing).mockResolvedValue(listing())
+    const w = await open()
+    await w.get('[data-testid=new-listing]').trigger('click')
+    await w.get('[data-testid=listing-rent]').setValue('1500')
+    await w.get('[data-testid=listing-available]').setValue('2026-12-01')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.get('[role=alert]').text()).toContain('Could not load')
+    expect(w.find('[data-testid=unit-retry]').exists()).toBe(true)
+  })
+
+  it('a 409 on create (another tab listed it) refreshes the page', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit()))
+    vi.mocked(listUnitListings).mockResolvedValue({ items: [] })
+    vi.mocked(createListing).mockRejectedValue(new ApiError(409, 'ACTIVE_LISTING_EXISTS', 'x', [{ code: 'ACTIVE_LISTING_EXISTS' }]))
+    const w = await open()
+    await w.get('[data-testid=new-listing]').trigger('click')
+    await w.get('[data-testid=listing-rent]').setValue('1500')
+    await w.get('[data-testid=listing-available]').setValue('2026-12-01')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(vi.mocked(getProperty).mock.calls.length).toBe(2)
+  })
+
+  it('a double click on Take offline sends one request', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit()))
+    vi.mocked(listUnitListings).mockResolvedValue({ items: [] })
+    vi.mocked(setUnitStatus).mockResolvedValue(unit({ status: 'offline' }))
+    const w = await open()
+    const btn = w.get('[data-testid=unit-offline]')
+    await btn.trigger('click')
+    await btn.trigger('click')
+    await flushPromises()
+    expect(setUnitStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('the rent editor submits on Enter (a real form) and a reload failure after save is reported honestly', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit({ status: 'listed' })))
+    vi.mocked(listUnitListings).mockResolvedValueOnce({ items: [listing()] }).mockRejectedValue(new ApiError(0, 'NETWORK', 'down'))
+    vi.mocked(updateListing).mockResolvedValue(listing({ asking_rent: 1450 }))
+    const w = await open()
+    await w.get('[data-testid=change-rent]').trigger('click')
+    await w.get('[data-testid=rent-input]').setValue('1450')
+    await w.get('[data-testid=rent-form]').trigger('submit')
+    await flushPromises()
+    expect(updateListing).toHaveBeenCalledWith('l1', { asking_rent: 1450 })
+    expect(w.text()).not.toContain('Could not change the asking rent')
   })
 })

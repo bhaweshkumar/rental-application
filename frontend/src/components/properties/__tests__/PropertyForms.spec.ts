@@ -63,7 +63,7 @@ describe('UnitForm (REQ-3102)', () => {
     await type(w, 'unit-sqft', '0')
     await type(w, 'unit-rent', 'abc')
     await w.get('form').trigger('submit')
-    expect(w.text()).toContain('Beds must be zero or more')
+    expect(w.text()).toContain('Beds must be a whole number')
     expect(w.text()).toContain('Square feet must be greater than zero')
     expect(w.text()).toContain('Target rent must be a number')
     expect(createUnit).not.toHaveBeenCalled()
@@ -89,5 +89,19 @@ describe('UnitForm (REQ-3102)', () => {
     await w.get('form').trigger('submit')
     await flushPromises()
     expect(w.text()).toContain('A unit with this label already exists')
+  })
+})
+
+describe('UnitForm upper limits (match the API)', () => {
+  it('rejects values above the API bounds', async () => {
+    const w = mnt(UnitForm, { propertyId: 'p1' })
+    await type(w, 'unit-label', 'U')
+    await type(w, 'unit-beds', '101')
+    await type(w, 'unit-baths', '101')
+    await type(w, 'unit-sqft', '10000001')
+    await type(w, 'unit-rent', '1e13')
+    await w.get('form').trigger('submit')
+    for (const t of ['Beds must be', 'Baths must be', 'Square feet must be', 'Target rent must be']) expect(w.text()).toContain(t)
+    expect(createUnit).not.toHaveBeenCalled()
   })
 })

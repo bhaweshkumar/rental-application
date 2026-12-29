@@ -26,11 +26,17 @@ class _Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def _blank_to_none(v: Optional[str]) -> Optional[str]:
+    return (v.strip() or None) if isinstance(v, str) else v
+
+
 class PropertyCreate(_Body):
     name: Text = Field(max_length=200)
     address: Text = Field(max_length=500)
     property_type: Optional[str] = Field(default=None, max_length=100)
     notes: Optional[str] = Field(default=None, max_length=2000)
+
+    _t = field_validator("property_type", "notes")(_blank_to_none)
 
 
 class PropertyPatch(_Body):
@@ -38,6 +44,8 @@ class PropertyPatch(_Body):
     address: Optional[Text] = Field(default=None, max_length=500)
     property_type: Optional[str] = Field(default=None, max_length=100)
     notes: Optional[str] = Field(default=None, max_length=2000)
+
+    _t = field_validator("property_type", "notes")(_blank_to_none)
 
     @field_validator("name", "address")
     @classmethod
@@ -173,6 +181,8 @@ def restore_property(property_id: str, db: Session = Depends(get_db), user: User
 def create_unit(property_id: str, body: UnitCreate, db: Session = Depends(get_db), user: User | LocalPrincipal = Depends(get_current_user)) -> dict:
     owner = owner_of(db, user)
     row = _property(db, owner, property_id)
+    if row.archived:
+        raise conflict({"code": "PROPERTY_ARCHIVED", "message": "Restore the property before adding units."})
     try:
         return _envelope(unit_out(repo.create_unit(db, user_id=owner, property_id=row.id, **body.model_dump())))
     except UnitLabelTaken:
@@ -195,7 +205,10 @@ def archive_unit(unit_id: str, db: Session = Depends(get_db), user: User | Local
     row = _unit(db, owner, unit_id)
     if repo.active_listing(db, user_id=owner, unit_id=row.id) is not None:
         raise conflict({"code": "ACTIVE_LISTING", "unit_ids": [row.id]})
-    return _envelope(unit_out(repo.update_unit(db, row=row, archived=True)))
+    if not repo.archive_unit_unless_listed(db, unit_id=row.id):
+        raise conflict({"code": "ACTIVE_LISTING", "unit_ids": [row.id]})
+    db.refresh(row)
+    return _envelope(unit_out(row))
 
 
 @router.post("/units/{unit_id}/status")
@@ -256,13 +269,14 @@ class EndBody(_Body):
     reason: str
 
 
-def listing_out(db: Session, row: Listing, today: date) -> dict:
+def listing_out(db: Session, row: Listing, today: date, changes: Optional[dict] = None) -> dict:
+    changes = changes if changes is not None else repo.rent_changes_for(db, listing_ids=[row.id])
     return {
         "id": row.id, "unit_id": row.unit_id, "asking_rent": row.asking_rent, "available_on": row.available_on.isoformat(),
         "channels": row.channels, "description": row.description, "status": row.status,
         "started_on": row.started_on.isoformat(), "ended_on": row.ended_on.isoformat() if row.ended_on else None,
         "end_reason": row.end_reason, "days_on_market": svc.days_on_market(row.started_on, row.ended_on, today),
-        "rent_changes": [{"asking_rent": c.asking_rent, "changed_on": c.changed_on.isoformat()} for c in repo.rent_changes(db, listing_id=row.id)],
+        "rent_changes": [{"asking_rent": c.asking_rent, "changed_on": c.changed_on.isoformat()} for c in changes.get(row.id, [])],
     }
 
 
@@ -294,7 +308,9 @@ def list_listings(unit_id: str, db: Session = Depends(get_db), user: User | Loca
     owner = owner_of(db, user)
     _unit(db, owner, unit_id)
     today = _today()
-    return _envelope({"items": [listing_out(db, r, today) for r in repo.list_listings(db, user_id=owner, unit_id=unit_id)]})
+    rows = repo.list_listings(db, user_id=owner, unit_id=unit_id)
+    changes = repo.rent_changes_for(db, listing_ids=[r.id for r in rows])  # one query, not one per listing
+    return _envelope({"items": [listing_out(db, r, today, changes) for r in rows]})
 
 
 @router.patch("/listings/{listing_id}")
@@ -302,17 +318,9 @@ def patch_listing(listing_id: str, body: ListingPatch, db: Session = Depends(get
     owner = owner_of(db, user)
     today = _today()
     fields = body.model_dump(exclude_unset=True)
+    rent = fields.pop("asking_rent", None)
     try:
-        row = repo.get_listing(db, user_id=owner, listing_id=listing_id)
-        if row is None:
-            raise svc.NotFound(listing_id)
-        if row.status != "active":
-            raise svc.ListingNotActive(listing_id)
-        rent = fields.pop("asking_rent", None)
-        if rent is not None and rent != row.asking_rent:
-            row = svc.change_asking_rent(db, user_id=owner, listing_id=listing_id, asking_rent=rent, today=today)
-        if fields:
-            row = repo.update_listing(db, row=row, **fields)
+        row = svc.update_listing(db, user_id=owner, listing_id=listing_id, asking_rent=rent, fields=fields, today=today)
     except (svc.NotFound, svc.InvalidInput, svc.ListingNotActive) as exc:
         raise _service_errors(exc)
     return _envelope(listing_out(db, row, today))
