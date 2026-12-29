@@ -18,3 +18,5 @@ Append-only. Format: `YYYY-MM-DD HH:MM | unit | event | detail`.
 - 2026-12-29 | H8 | Coder reported 33947c2; coordinator re-ran unit, type-check, lint; in-review
 - 2026-12-29 | H8 | Reviewer APPROVE (3 Minor: Pipeline highlight imprecise for quick/settings, no primary-nav assertion). Gate: unit 1071, type-check, lint, build green. Merged; closed
 - 2026-12-29 | H1 | Coder reported 16f6892; coordinator re-ran backend and frontend unit; in-review. Out-of-scope: schemas/evaluations.py validator (fix put in router)
+- 2026-12-29 | H1 | Reviewer APPROVE (5 Minor). Gate: backend 2117 passed, vitest 1061, type-check, lint green. Merged; closed. Ruling: blank-name fix stays in router; shared schema validators deferred to a cross-cutting unit (H3, H4 hit the same class: whitespace strings, bool-as-float); cost if wrong: gap remains for other schema consumers until then. Open: reviewer could not confirm audit claim that quick has name/address fields
+- 2026-12-29 | H2,H3,H4 | Coders reported (3fd2544, be5f52e, 06f26c8); in-review
