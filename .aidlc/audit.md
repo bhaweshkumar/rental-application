@@ -22,3 +22,4 @@ Append-only. Format: `YYYY-MM-DD HH:MM | unit | event | detail`.
 - 2026-12-29 | H2,H3,H4 | Coders reported (3fd2544, be5f52e, 06f26c8); in-review
 - 2026-12-29 | H3 | Reviewer APPROVE (3 Minor). Gate: backend 2117 passed/1 skipped/1 xfailed. Merged; closed. Gap: Comps, Sensitivity, ArvCompsHint not examined by audit; carry to a follow-up deep-audit unit
 - 2026-12-29 | H4 | Reviewer APPROVE (4 Minor: Reset not disabled during save, field error not cleared on edit, test mixes steps, no browser check). Gate: vitest 1063, type-check, lint, build green. Merged; closed. Gap: non-integration SettingsView not audited by anyone; carry to follow-up
+- 2026-12-29 | H2 | Reviewer CHANGES: (I) ActivityView no stale-response guard, (I) PUT on archived deal should 409 EVALUATION_ARCHIVED per slice-2 spec:224, audit wrongly says unclear, (I) SnapshotView same route-reuse bug unrecorded; (M) filter not reset, test weak. Fix pass 1 to fresh coder
