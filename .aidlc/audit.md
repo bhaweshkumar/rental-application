@@ -3,3 +3,5 @@
 Append-only. Format: `YYYY-MM-DD HH:MM | unit | event | detail`.
 2026-12-28 21:15 | L1-L5 | inception | spec docs/specs/phase-32-leasing-module-spec.md and briefs written; waiting for owner approval
 2026-12-28 22:13 | L1,L3 | assigned | owner approved spec; wave one, worktrees ../wt-rental-L1, ../wt-rental-L3
+2026-12-28 22:16 | L3 | in-review | coder done; coordinator reran vitest+type-check. Ruling: LeaseInput has no listing_id, spec D3 ends active listing by unit
+2026-12-28 22:19 | L3 | APPROVE+merged+closed into agents/p32-leasing | deferred minors: create/update bodies not asserted; createLease error mapping untested; limits constants left to L4. Ruling: units merge to integration branch agents/p32-leasing; main needs owner yes
