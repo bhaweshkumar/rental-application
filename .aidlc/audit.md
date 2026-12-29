@@ -12,3 +12,5 @@ Append-only. Format: `YYYY-MM-DD HH:MM | unit | event | detail`.
 2026-12-28 22:53 | L5 | APPROVE+merged+closed | coordinator reran full e2e in worktree: 196 passed; deferred minors: docs/README.md unchanged (no per-spec list), 'changed 1 time' copy-coupled, axe not in direct-create journey
 - 2026-12-29 | H1-H7 | Inception: backlog approved by human ("approve, commit the briefs, start wave one"); H5 needs-human, audit only
 - 2026-12-29 | H1,H2,H3,H4,H6 | Assigned wave one; worktrees ../wt-<id>, branches aidlc/<id> off agents/p33-hardening
+- 2026-12-29 | H6 | Coder reported 662f7d3; coordinator re-ran unit tests, type-check, lint (0 errors); in-review. Out-of-scope defect: workspaceNav.ts DEAL_ROUTES
+- 2026-12-29 | H6 | Reviewer APPROVE (3 Minor). Merged to agents/p33-hardening; closed. Ruling: workspaceNav gap + HomeView encode go to new unit H8 (out of H6 scope); cost if wrong: highlight gap stays until H8 lands. Minors deferred: audit doc omits 6 reviewed files, ShortcutHelp could use ModalDialog
