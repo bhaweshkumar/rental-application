@@ -647,3 +647,42 @@ export const createListing = (unitId: string, body: ListingInput) => request<Lis
 export const updateListing = (id: string, body: Partial<ListingInput>) => request<Listing>('PATCH', listing(id), body)
 export const endListing = (id: string, reason: ListingEndReason) => request<Listing>('POST', `${listing(id)}/end`, { reason })
 export const convertDealToProperty = (dealId: string) => request<Property & { units: Unit[] }>('POST', `/evaluations/${encodeURIComponent(dealId)}/convert-to-property`)
+
+// Phase 32 leasing (backend/app/routers/v1/leases.py). Plain dicts, so no OpenAPI response schemas.
+export type LeaseEndReason = 'completed' | 'terminated'
+export interface LeaseRentChange { old_rent: number; new_rent: number; changed_on: string }
+export interface Lease {
+  id: string
+  unit_id: string
+  tenant_name: string
+  tenant_email: string | null
+  tenant_phone: string | null
+  start_on: string // YYYY-MM-DD
+  end_on: string | null
+  month_to_month: boolean
+  monthly_rent: number // dollars per month
+  security_deposit: number // one-time dollars
+  status: 'active' | 'ended'
+  ended_on: string | null
+  end_reason: LeaseEndReason | null
+  notes: string | null
+  days_remaining: number | null
+  rent_changes: LeaseRentChange[]
+  created_at: string | null
+}
+export type LeaseInput = {
+  tenant_name: string
+  tenant_email?: string | null
+  tenant_phone?: string | null
+  start_on: string
+  end_on?: string | null
+  month_to_month?: boolean
+  monthly_rent: number
+  security_deposit?: number
+  notes?: string | null
+}
+const lease = (id: string) => `/leases/${encodeURIComponent(id)}`
+export const listUnitLeases = (unitId: string) => request<{ items: Lease[] }>('GET', `${unit(unitId)}/leases`)
+export const createLease = (unitId: string, body: LeaseInput) => request<Lease>('POST', `${unit(unitId)}/leases`, body)
+export const updateLease = (id: string, body: Partial<LeaseInput>) => request<Lease>('PATCH', lease(id), body)
+export const endLease = (id: string, reason: LeaseEndReason) => request<Lease>('POST', `${lease(id)}/end`, { reason })
