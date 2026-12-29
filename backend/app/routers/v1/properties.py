@@ -1,4 +1,5 @@
 """Property and unit routes (Phase 31, REQ-3101/3102). Record only: no public surface. Owner-scoped via the repository."""
+from datetime import date, datetime
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -7,6 +8,7 @@ from sqlmodel import Session
 
 from app.auth.dependencies import LocalPrincipal, get_current_user
 from app.database import get_db
+from app.models.db.listing import Listing
 from app.models.db.property import Property
 from app.models.db.unit import Unit
 from app.models.db.user import User
@@ -70,6 +72,11 @@ class UnitPatch(_UnitFields):
 
 class StatusBody(_Body):
     status: str
+
+
+def _today() -> date:
+    """Calendar date for listing start, end and rent changes (naive UTC date); tests patch this."""
+    return datetime.utcnow().date()
 
 
 def _iso(dt) -> Optional[str]:
@@ -202,3 +209,121 @@ def set_status(unit_id: str, body: StatusBody, db: Session = Depends(get_db), us
         raise not_found()
     except svc.InvalidState as exc:
         raise conflict({"code": "INVALID_STATE", "message": str(exc)})
+
+
+# ── listings (REQ-3104, REQ-3105) ───────────────────────────────────────────
+
+def _channels(v: list[str]) -> list[str]:
+    seen: dict[str, str] = {}
+    for raw in v:
+        c = raw.strip()
+        if len(c) > 60:
+            raise ValueError("channel names are at most 60 characters")
+        if c:
+            seen.setdefault(c.lower(), c)
+    return list(seen.values())
+
+
+class ListingCreate(_Body):
+    asking_rent: float = Field(gt=0, le=1e12, allow_inf_nan=False)
+    available_on: date
+    channels: list[str] = Field(default_factory=list, max_length=20)
+    description: Optional[str] = Field(default=None, max_length=4000)
+
+    _ch = field_validator("channels")(_channels)
+
+
+class ListingPatch(_Body):
+    asking_rent: Optional[float] = Field(default=None, gt=0, le=1e12, allow_inf_nan=False)
+    available_on: Optional[date] = None
+    channels: Optional[list[str]] = Field(default=None, max_length=20)
+    description: Optional[str] = Field(default=None, max_length=4000)
+
+    @field_validator("channels")
+    @classmethod
+    def _ch(cls, v):
+        return None if v is None else _channels(v)
+
+    @field_validator("asking_rent", "available_on")
+    @classmethod
+    def _not_null(cls, v):
+        if v is None:
+            raise ValueError("must not be null")
+        return v
+
+
+class EndBody(_Body):
+    reason: str
+
+
+def listing_out(db: Session, row: Listing, today: date) -> dict:
+    return {
+        "id": row.id, "unit_id": row.unit_id, "asking_rent": row.asking_rent, "available_on": row.available_on.isoformat(),
+        "channels": row.channels, "description": row.description, "status": row.status,
+        "started_on": row.started_on.isoformat(), "ended_on": row.ended_on.isoformat() if row.ended_on else None,
+        "end_reason": row.end_reason, "days_on_market": svc.days_on_market(row.started_on, row.ended_on, today),
+        "rent_changes": [{"asking_rent": c.asking_rent, "changed_on": c.changed_on.isoformat()} for c in repo.rent_changes(db, listing_id=row.id)],
+    }
+
+
+def _service_errors(exc: Exception) -> HTTPException:
+    if isinstance(exc, svc.NotFound):
+        return not_found()
+    if isinstance(exc, svc.InvalidInput):
+        return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    if isinstance(exc, svc.ListingConflict):
+        return conflict({"code": "ACTIVE_LISTING_EXISTS"})
+    if isinstance(exc, svc.ListingNotActive):
+        return conflict({"code": "LISTING_NOT_ACTIVE"})
+    return conflict({"code": "INVALID_STATE", "message": str(exc)})
+
+
+@router.post("/units/{unit_id}/listings", status_code=status.HTTP_201_CREATED)
+def create_listing(unit_id: str, body: ListingCreate, db: Session = Depends(get_db), user: User | LocalPrincipal = Depends(get_current_user)) -> dict:
+    owner = owner_of(db, user)
+    today = _today()
+    try:
+        row = svc.create_listing(db, user_id=owner, unit_id=unit_id, today=today, **body.model_dump())
+    except (svc.NotFound, svc.InvalidInput, svc.ListingConflict, svc.InvalidState) as exc:
+        raise _service_errors(exc)
+    return _envelope(listing_out(db, row, today))
+
+
+@router.get("/units/{unit_id}/listings")
+def list_listings(unit_id: str, db: Session = Depends(get_db), user: User | LocalPrincipal = Depends(get_current_user)) -> dict:
+    owner = owner_of(db, user)
+    _unit(db, owner, unit_id)
+    today = _today()
+    return _envelope({"items": [listing_out(db, r, today) for r in repo.list_listings(db, user_id=owner, unit_id=unit_id)]})
+
+
+@router.patch("/listings/{listing_id}")
+def patch_listing(listing_id: str, body: ListingPatch, db: Session = Depends(get_db), user: User | LocalPrincipal = Depends(get_current_user)) -> dict:
+    owner = owner_of(db, user)
+    today = _today()
+    fields = body.model_dump(exclude_unset=True)
+    try:
+        row = repo.get_listing(db, user_id=owner, listing_id=listing_id)
+        if row is None:
+            raise svc.NotFound(listing_id)
+        if row.status != "active":
+            raise svc.ListingNotActive(listing_id)
+        rent = fields.pop("asking_rent", None)
+        if rent is not None and rent != row.asking_rent:
+            row = svc.change_asking_rent(db, user_id=owner, listing_id=listing_id, asking_rent=rent, today=today)
+        if fields:
+            row = repo.update_listing(db, row=row, **fields)
+    except (svc.NotFound, svc.InvalidInput, svc.ListingNotActive) as exc:
+        raise _service_errors(exc)
+    return _envelope(listing_out(db, row, today))
+
+
+@router.post("/listings/{listing_id}/end")
+def end_listing(listing_id: str, body: EndBody, db: Session = Depends(get_db), user: User | LocalPrincipal = Depends(get_current_user)) -> dict:
+    owner = owner_of(db, user)
+    today = _today()
+    try:
+        row = svc.end_listing(db, user_id=owner, listing_id=listing_id, reason=body.reason, today=today)
+    except (svc.NotFound, svc.InvalidInput, svc.ListingNotActive) as exc:
+        raise _service_errors(exc)
+    return _envelope(listing_out(db, row, today))
