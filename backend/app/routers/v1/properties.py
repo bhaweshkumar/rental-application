@@ -168,6 +168,9 @@ def archive_property(property_id: str, db: Session = Depends(get_db), user: User
     blocking = repo.active_listing_unit_ids(db, user_id=owner, property_id=row.id)
     if blocking:  # D10: end the listing first
         raise conflict({"code": "ACTIVE_LISTING", "unit_ids": blocking})
+    leased = repo.active_lease_unit_ids(db, user_id=owner, property_id=row.id)
+    if leased:  # D8: end the lease first
+        raise conflict({"code": "ACTIVE_LEASE", "unit_ids": leased})
     return _envelope(property_out(repo.update_property(db, row=row, archived=True)))
 
 
@@ -203,9 +206,13 @@ def patch_unit(unit_id: str, body: UnitPatch, db: Session = Depends(get_db), use
 def archive_unit(unit_id: str, db: Session = Depends(get_db), user: User | LocalPrincipal = Depends(get_current_user)) -> dict:
     owner = owner_of(db, user)
     row = _unit(db, owner, unit_id)
+    if repo.has_active_lease(db, user_id=owner, unit_id=row.id):  # D8
+        raise conflict({"code": "ACTIVE_LEASE", "unit_ids": [row.id]})
     if repo.active_listing(db, user_id=owner, unit_id=row.id) is not None:
         raise conflict({"code": "ACTIVE_LISTING", "unit_ids": [row.id]})
     if not repo.archive_unit_unless_listed(db, unit_id=row.id):
+        if repo.has_active_lease(db, user_id=owner, unit_id=row.id):  # lost a race with create-lease
+            raise conflict({"code": "ACTIVE_LEASE", "unit_ids": [row.id]})
         raise conflict({"code": "ACTIVE_LISTING", "unit_ids": [row.id]})
     db.refresh(row)
     return _envelope(unit_out(row))

@@ -6,10 +6,11 @@ added here, in `_owned`, and nowhere else.
 from datetime import datetime
 from typing import Optional, Sequence
 
-from sqlalchemy import func, update
+from sqlalchemy import exists, func, update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from app.models.db.lease import Lease
 from app.models.db.listing import Listing, ListingRentChange
 from app.models.db.property import Property
 from app.models.db.unit import Unit
@@ -140,9 +141,18 @@ class PropertyRepository:
             out[r.listing_id].append(r)
         return out
 
+    def active_lease_unit_ids(self, db: Session, *, user_id: str, property_id: str) -> list[str]:
+        stmt = select(Lease.unit_id).join(Unit, Unit.id == Lease.unit_id).where(
+            Unit.property_id == property_id, Lease.user_id == user_id, Lease.status == "active")
+        return list(db.exec(stmt).all())
+
+    def has_active_lease(self, db: Session, *, user_id: str, unit_id: str) -> bool:
+        return db.exec(_owned(select(Lease.id).where(Lease.unit_id == unit_id, Lease.status == "active"), Lease, user_id)).first() is not None
+
     def archive_unit_unless_listed(self, db: Session, *, unit_id: str) -> bool:
-        """Conditional archive: a unit with an active listing (status 'listed') is never archived, even under a race."""
-        res = db.exec(update(Unit).where(Unit.id == unit_id, Unit.status != "listed").values(archived=True, updated_at=datetime.utcnow()))
+        """Conditional archive: a unit with an active listing (status 'listed') or active lease is never archived, even under a race."""
+        res = db.exec(update(Unit).where(Unit.id == unit_id, Unit.status != "listed",
+                                                  ~exists().where(Lease.unit_id == Unit.id, Lease.status == "active")).values(archived=True, updated_at=datetime.utcnow()))
         db.commit()
         return res.rowcount == 1
 

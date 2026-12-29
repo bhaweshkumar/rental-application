@@ -17,6 +17,7 @@ from app.routers.v1.providers import router as providers_router
 from app.routers.v1.tasks import router as tasks_router
 from app.routers.v1.scenarios import router as scenarios_router
 from app.routers.v1.properties import router as properties_router
+from app.routers.v1.leases import router as leases_router
 from app.routers.v1.webhooks import router as webhooks_router
 
 api_v1_router = APIRouter()
@@ -29,6 +30,7 @@ api_v1_router.include_router(evaluations_router)
 api_v1_router.include_router(actuals_router)
 api_v1_router.include_router(scenarios_router)
 api_v1_router.include_router(properties_router)
+api_v1_router.include_router(leases_router)
 api_v1_router.include_router(imports_router)
 api_v1_router.include_router(providers_router)
 api_v1_router.include_router(tasks_router)
