@@ -30,6 +30,8 @@ describe('workspace routes (REQ-801)', () => {
     ['/app/reports', 'reports'],
     ['/app/reports/d1', 'report'],
     ['/app/listings', 'module-listings'],
+    ['/app/listings/p1', 'property-detail'],
+    ['/app/listings/p1/units/u1', 'unit-detail'],
     ['/app/leasing', 'module-leasing'],
     ['/app/stays', 'module-stays'],
     ['/app/rent', 'module-rent-ledger'],
@@ -42,6 +44,14 @@ describe('workspace routes (REQ-801)', () => {
     const router = make()
     await router.push(path)
     expect(router.currentRoute.value.name).toBe(name)
+  })
+
+  it('Listings is a live section, not the placeholder (Phase 31)', () => {
+    const router = make()
+    for (const path of ['/app/listings', '/app/listings/p1', '/app/listings/p1/units/u1']) {
+      expect(router.resolve(path).meta.section).toBe('listings')
+    }
+    expect(router.resolve('/app/listings/p1/units/u1').params).toEqual({ propertyId: 'p1', unitId: 'u1' })
   })
 
   it('rejects an invalid step on the new path', async () => {

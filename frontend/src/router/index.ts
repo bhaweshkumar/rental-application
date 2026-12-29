@@ -6,7 +6,7 @@ import { legacyRedirectRoutes } from './legacyRedirects'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    section?: 'home' | 'deals' | 'reports' | 'settings'
+    section?: 'home' | 'deals' | 'reports' | 'listings' | 'settings'
     title?: string
   }
 }
@@ -48,6 +48,10 @@ export const routes: RouteRecordRaw[] = [
   { path: '/app/inbox', name: 'module-inbox', component: () => import('@/views/InboxView.vue'), meta: { title: 'Inbox' } },
   // Phase 27 (REQ-2806): Market is live; the route name stays module-deals-market.
   { path: '/app/market', name: 'module-deals-market', component: () => import('@/views/MarketView.vue'), meta: { section: 'deals', title: 'Market' } },
+  // Phase 31: Listings is live. module-listings keeps its route name (D12 pattern, as Inbox and Market).
+  { path: '/app/listings', name: 'module-listings', component: () => import('@/views/PropertiesView.vue'), meta: { section: 'listings', title: 'Listings' } },
+  { path: '/app/listings/:propertyId', name: 'property-detail', component: () => import('@/views/PropertyDetailView.vue'), meta: { section: 'listings', title: 'Property' } },
+  { path: '/app/listings/:propertyId/units/:unitId', name: 'unit-detail', component: () => import('@/views/UnitDetailView.vue'), meta: { section: 'listings', title: 'Unit' } },
   // REQ-809: planned modules open one shared placeholder until their own spec ships.
   ...PLANNED_ENTRIES.map((e) => ({
     path: e.path,

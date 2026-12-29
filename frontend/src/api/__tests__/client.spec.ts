@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, createEvaluation, importPropertyCsv, getEvaluation, listEvaluations, updateEvaluation } from '../client'
+import { ApiError, archiveProperty, convertDealToProperty, createListing, createProperty, createUnit, endListing, listProperties, listUnitListings, setUnitStatus, updateListing, updateProperty, updateUnit, createEvaluation, importPropertyCsv, getEvaluation, listEvaluations, updateEvaluation } from '../client'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -82,5 +82,39 @@ describe('api client', () => {
   it('rejects a non-JSON success response', async () => {
     mockFetch(async () => new Response('ok', { status: 200 }))
     expect(await failure(listEvaluations())).toMatchObject({ code: 'INVALID_RESPONSE' })
+  })
+
+  it('property, unit and listing calls hit the Phase 31 routes', async () => {
+    const fetchMock = mockFetch(async () => json({ success: true, data: {}, error: null }))
+    await listProperties({ archived: true, offset: 50, limit: 25 })
+    await listProperties()
+    await createProperty({ name: 'A', address: 'B' })
+    await updateProperty('p 1', { name: 'C' })
+    await archiveProperty('p1')
+    await createUnit('p1', { label: 'U1' })
+    await updateUnit('u1', { beds: 2 })
+    await setUnitStatus('u1', 'offline')
+    await createListing('u1', { asking_rent: 1500, available_on: '2026-12-01', channels: [], description: null })
+    await updateListing('l1', { asking_rent: 1450 })
+    await endListing('l1', 'rented')
+    await listUnitListings('u1')
+    await convertDealToProperty('d1')
+    expect(fetchMock.mock.calls.map((c) => `${c[1].method} ${c[0]}`)).toEqual([
+      'GET /api/v1/properties?archived=true&offset=50&limit=25',
+      'GET /api/v1/properties',
+      'POST /api/v1/properties',
+      'PATCH /api/v1/properties/p%201',
+      'POST /api/v1/properties/p1/archive',
+      'POST /api/v1/properties/p1/units',
+      'PATCH /api/v1/units/u1',
+      'POST /api/v1/units/u1/status',
+      'POST /api/v1/units/u1/listings',
+      'PATCH /api/v1/listings/l1',
+      'POST /api/v1/listings/l1/end',
+      'GET /api/v1/units/u1/listings',
+      'POST /api/v1/evaluations/d1/convert-to-property',
+    ])
+    expect(JSON.parse(String(fetchMock.mock.calls[7]![1].body))).toEqual({ status: 'offline' })
+    expect(JSON.parse(String(fetchMock.mock.calls[10]![1].body))).toEqual({ reason: 'rented' })
   })
 })

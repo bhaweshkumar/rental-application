@@ -2,7 +2,7 @@
 // permission system (organizations and roles are roadmap C14).
 export type NavStatus = 'live' | 'planned' | 'hidden'
 export type NavIconName = 'home' | 'deals' | 'portfolio' | 'inbox' | 'reports' | 'listings' | 'leasing' | 'stays' | 'rent' | 'maintenance' | 'sales' | 'settings'
-export type NavSection = 'home' | 'deals' | 'reports' | 'settings'
+export type NavSection = 'home' | 'deals' | 'reports' | 'listings' | 'settings'
 
 export interface NavEntry {
   id: string
@@ -40,7 +40,7 @@ export const NAV: readonly NavEntry[] = [
   { id: 'portfolio', label: 'Portfolio', path: '/app/portfolio', status: 'planned', icon: 'portfolio', routes: ['module-portfolio'] },
   { id: 'inbox', label: 'Inbox', path: '/app/inbox', status: 'live', icon: 'inbox', routes: ['module-inbox'] },
   { id: 'reports', label: 'Reports', path: '/app/reports', status: 'live', icon: 'reports', section: 'reports', routes: ['reports', 'report'] },
-  { id: 'listings', label: 'Listings', path: '/app/listings', status: 'planned', icon: 'listings', routes: ['module-listings'] },
+  { id: 'listings', label: 'Listings', path: '/app/listings', status: 'live', icon: 'listings', section: 'listings', routes: ['module-listings', 'property-detail', 'unit-detail'] },
   { id: 'leasing', label: 'Leasing', path: '/app/leasing', status: 'planned', icon: 'leasing', routes: ['module-leasing'] },
   { id: 'stays', label: 'Stays', path: '/app/stays', status: 'planned', icon: 'stays', routes: ['module-stays'] },
   { id: 'rent-ledger', label: 'Rent & Ledger', path: '/app/rent', status: 'planned', icon: 'rent', routes: ['module-rent-ledger'] },

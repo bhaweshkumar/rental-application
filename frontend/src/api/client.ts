@@ -574,3 +574,76 @@ export const patchInspectionItem = (id: string, itemId: string, body: { state?: 
 export const addInspectionItem = (id: string, label: string) => request<Inspection>('POST', `${dealPath(id)}/inspection/items`, { label })
 export const deleteInspectionItem = (id: string, itemId: string) =>
   request<void>('DELETE', `${dealPath(id)}/inspection/items/${encodeURIComponent(itemId)}`)
+
+// Phase 31 properties, units and listings (backend/app/routers/v1/properties.py). Plain dicts, so no OpenAPI response schemas.
+export type UnitStatus = 'vacant' | 'listed' | 'leased' | 'offline'
+export type ListingEndReason = 'rented' | 'withdrawn' | 'expired'
+export interface Unit {
+  id: string
+  property_id: string
+  label: string
+  beds: number | null
+  baths: number | null
+  sq_ft: number | null
+  status: UnitStatus
+  target_rent: number | null // dollars per month
+  notes: string | null
+  archived: boolean
+  created_at: string | null
+  updated_at: string | null
+}
+export interface Property {
+  id: string
+  deal_id: string | null
+  name: string
+  address: string
+  property_type: string | null
+  notes: string | null
+  archived: boolean
+  created_at: string | null
+  updated_at: string | null
+  units?: Unit[] // present on get and convert only
+}
+export interface ListingRentChange { asking_rent: number; changed_on: string }
+export interface Listing {
+  id: string
+  unit_id: string
+  asking_rent: number // dollars per month; an owner-entered value, not an estimate
+  available_on: string // YYYY-MM-DD
+  channels: string[]
+  description: string | null
+  status: 'active' | 'ended'
+  started_on: string
+  ended_on: string | null
+  end_reason: ListingEndReason | null
+  days_on_market: number
+  rent_changes: ListingRentChange[]
+}
+export type PropertyInput = { name: string; address: string; property_type?: string | null; notes?: string | null }
+export type UnitInput = { label?: string; beds?: number | null; baths?: number | null; sq_ft?: number | null; target_rent?: number | null; notes?: string | null }
+export type ListingInput = { asking_rent: number; available_on: string; channels: string[]; description: string | null }
+const property = (id: string) => `/properties/${encodeURIComponent(id)}`
+const unit = (id: string) => `/units/${encodeURIComponent(id)}`
+const listing = (id: string) => `/listings/${encodeURIComponent(id)}`
+export const listProperties = (q: { archived?: boolean; offset?: number; limit?: number } = {}) => {
+  const params = new URLSearchParams()
+  if (q.archived !== undefined) params.set('archived', String(q.archived))
+  if (q.offset !== undefined) params.set('offset', String(q.offset))
+  if (q.limit !== undefined) params.set('limit', String(q.limit))
+  const qs = params.toString()
+  return request<{ items: Property[]; total: number }>('GET', `/properties${qs ? `?${qs}` : ''}`)
+}
+export const getProperty = (id: string) => request<Property & { units: Unit[] }>('GET', property(id))
+export const createProperty = (body: PropertyInput) => request<Property>('POST', '/properties', body)
+export const updateProperty = (id: string, body: Partial<PropertyInput>) => request<Property>('PATCH', property(id), body)
+export const archiveProperty = (id: string) => request<Property>('POST', `${property(id)}/archive`)
+export const restoreProperty = (id: string) => request<Property>('POST', `${property(id)}/restore`)
+export const createUnit = (propertyId: string, body: UnitInput & { label: string }) => request<Unit>('POST', `${property(propertyId)}/units`, body)
+export const updateUnit = (id: string, body: UnitInput) => request<Unit>('PATCH', unit(id), body)
+export const archiveUnit = (id: string) => request<Unit>('POST', `${unit(id)}/archive`)
+export const setUnitStatus = (id: string, status: UnitStatus) => request<Unit>('POST', `${unit(id)}/status`, { status })
+export const listUnitListings = (unitId: string) => request<{ items: Listing[] }>('GET', `${unit(unitId)}/listings`)
+export const createListing = (unitId: string, body: ListingInput) => request<Listing>('POST', `${unit(unitId)}/listings`, body)
+export const updateListing = (id: string, body: Partial<ListingInput>) => request<Listing>('PATCH', listing(id), body)
+export const endListing = (id: string, reason: ListingEndReason) => request<Listing>('POST', `${listing(id)}/end`, { reason })
+export const convertDealToProperty = (dealId: string) => request<Property & { units: Unit[] }>('POST', `/evaluations/${encodeURIComponent(dealId)}/convert-to-property`)
