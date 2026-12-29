@@ -327,3 +327,20 @@ def end_listing(listing_id: str, body: EndBody, db: Session = Depends(get_db), u
     except (svc.NotFound, svc.InvalidInput, svc.ListingNotActive) as exc:
         raise _service_errors(exc)
     return _envelope(listing_out(db, row, today))
+
+
+@router.post("/evaluations/{deal_id}/convert-to-property", status_code=status.HTTP_201_CREATED)
+def convert_to_property(deal_id: str, db: Session = Depends(get_db), user: User | LocalPrincipal = Depends(get_current_user)) -> dict:
+    owner = owner_of(db, user)
+    try:
+        prop = svc.convert_deal(db, user_id=owner, deal_id=deal_id)
+    except svc.NotFound:
+        raise not_found()
+    except svc.AlreadyConverted as exc:
+        raise conflict({"code": "ALREADY_CONVERTED", "property_id": exc.property_id})
+    except svc.DealNotClosed:
+        raise conflict({"code": "DEAL_NOT_CLOSED", "message": "Only a closed deal can be converted."})
+    except svc.TooManyUnits as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            detail={"code": "TOO_MANY_UNITS", "message": f"{exc.args[0]} units exceeds the limit of {svc.MAX_CONVERTED_UNITS}."})
+    return _envelope(property_out(prop) | {"units": [unit_out(u) for u in repo.list_units(db, user_id=owner, property_id=prop.id)]})

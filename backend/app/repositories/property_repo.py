@@ -34,11 +34,14 @@ def _save(db: Session, row):
 class PropertyRepository:
     # properties
     def create_property(self, db: Session, *, user_id: str, name: str, address: str, deal_id: Optional[str] = None,
-                        property_type: Optional[str] = None, notes: Optional[str] = None) -> Property:
+                        property_type: Optional[str] = None, notes: Optional[str] = None, commit: bool = True) -> Property:
         row = Property(user_id=user_id, name=name, address=address, deal_id=deal_id, property_type=property_type, notes=notes)
         db.add(row)
-        db.commit()
-        db.refresh(row)
+        if commit:
+            db.commit()
+            db.refresh(row)
+        else:
+            db.flush()  # assigns nothing new (ids are client-side) but surfaces the deal_id unique index now
         return row
 
     def get_property(self, db: Session, *, user_id: str, property_id: str) -> Optional[Property]:
@@ -57,9 +60,12 @@ class PropertyRepository:
         return _save(db, row)
 
     # units
-    def create_unit(self, db: Session, *, user_id: str, property_id: str, label: str, **fields) -> Unit:
+    def create_unit(self, db: Session, *, user_id: str, property_id: str, label: str, commit: bool = True, **fields) -> Unit:
+        """commit=False only adds the row (caller owns the transaction, as in deal conversion)."""
         row = Unit(user_id=user_id, property_id=property_id, label=label, **fields)
         db.add(row)
+        if not commit:
+            return row
         try:
             db.commit()
         except IntegrityError:  # ux_units_property_label won
