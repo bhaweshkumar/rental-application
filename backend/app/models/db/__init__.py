@@ -18,6 +18,7 @@ from .inspection import InspectionChecklist, InspectionItem
 from .property import Property
 from .unit import Unit
 from .listing import Listing, ListingRentChange
+from .lease import Lease, LeaseRentChange
 
 __all__ = [
     "User",
@@ -45,4 +46,6 @@ __all__ = [
     "Unit",
     "Listing",
     "ListingRentChange",
+    "Lease",
+    "LeaseRentChange",
 ]

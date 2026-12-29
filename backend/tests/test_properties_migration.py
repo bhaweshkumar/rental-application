@@ -20,9 +20,9 @@ def _config(path: Path | None = None) -> Config:
     return config
 
 
-def test_head_is_0008_chained_to_0007():
+def test_0008_chained_to_0007():
     script = ScriptDirectory.from_config(_config())
-    assert script.get_heads() == ["0008"]
+    assert script.get_heads() == ["0009"]
     assert script.get_revision("0008").down_revision == "0007"
 
 
