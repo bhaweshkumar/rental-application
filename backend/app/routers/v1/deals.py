@@ -434,6 +434,9 @@ def update_deal(
 ) -> dict:
     owner_id = _deal_owner_id(db, current_user)
     reject_if_evaluation(db, deal_id, owner_id)
+    current = deal_repo.get_by_id_for_user(db, deal_id=deal_id, user_id=owner_id)
+    if current is not None and current.archived:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "EVALUATION_ARCHIVED"})
     updates = {}
     if request.address is not None:
         updates["address"] = request.address

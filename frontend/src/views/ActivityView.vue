@@ -26,16 +26,19 @@ const LABELS: Record<ActivityItem['event_type'], string> = {
 }
 
 async function load(offset = 0) {
+  const forId = id.value
   loading.value = true
   error.value = ''
   try {
-    const page = await listActivity(id.value, offset)
+    const page = await listActivity(forId, offset)
+    if (forId !== id.value) return // stale: the route moved to another deal
     items.value = offset === 0 ? page.items : [...items.value, ...page.items]
     next.value = page.next_offset
   } catch (e) {
+    if (forId !== id.value) return
     error.value = e instanceof ApiError ? e.message : 'Could not load activity.'
   } finally {
-    loading.value = false
+    if (forId === id.value) loading.value = false
   }
 }
 
@@ -57,6 +60,8 @@ onMounted(() => load())
 watch(() => route.params.id, (v) => {
   id.value = String(v)
   items.value = []
+  next.value = null
+  filter.value = ''
   void load()
 })
 </script>
