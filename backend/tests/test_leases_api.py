@@ -247,3 +247,60 @@ def test_archive_ok_after_lease_ended(client, prop, unit):
     client.post(f"{LS}/{lid}/end", json={"reason": "completed"})
     assert client.post(f"{U}/{unit}/archive").status_code == 200
     assert client.post(f"{P}/{prop}/archive").status_code == 200
+
+
+def test_other_owner_gets_404_and_nothing_changes(client, prop, unit, engine):
+    from app.models.db.unit import Unit
+    lid = mk(client, unit).json()["data"]["id"]
+    with Session(engine) as s:  # the unit and lease now belong to another owner
+        for m, i in ((Unit, unit), (Lease, lid)):
+            row = s.get(m, i)
+            row.user_id = "someone-else"
+            s.add(row)
+        s.commit()
+    assert mk(client, unit, tenant_name="Eve").status_code == 404
+    assert client.get(f"{U}/{unit}/leases").status_code == 404
+    assert client.patch(f"{LS}/{lid}", json={"monthly_rent": 9999, "notes": "x"}).status_code == 404
+    assert client.post(f"{LS}/{lid}/end", json={"reason": "completed"}).status_code == 404
+    with Session(engine) as s:
+        rows = s.exec(select(Lease)).all()
+        assert [(r.id, r.status, r.monthly_rent, r.notes) for r in rows] == [(lid, "active", 1500, None)]
+        assert s.get(Unit, unit).status == "leased"
+
+
+def test_update_loses_race_409_no_changes(client, prop, unit, monkeypatch, engine):
+    """Lease ended between the lookup and the conditional touch: 409, no rent-change row, no field changes."""
+    from sqlalchemy import update
+    from app.models.db.lease import LeaseRentChange
+    from app.services import lease_service
+    lid = mk(client, unit).json()["data"]["id"]
+    real = lease_service._lease
+    def racy(db, uid, lease_id):
+        row = real(db, uid, lease_id)
+        db.exec(update(Lease).where(Lease.id == lease_id).values(status="ended", ended_on=TODAY, end_reason="completed"))
+        db.commit()
+        return row
+    monkeypatch.setattr(lease_service, "_lease", racy)
+    r = client.patch(f"{LS}/{lid}", json={"monthly_rent": 1700, "notes": "x"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "LEASE_NOT_ACTIVE"
+    with Session(engine) as s:
+        row = s.get(Lease, lid)
+        assert (row.monthly_rent, row.notes) == (1500, None)
+        assert s.exec(select(LeaseRentChange)).all() == []
+
+
+def test_archive_unit_loses_race_to_create_lease_409(client, prop, unit, monkeypatch):
+    """has_active_lease says no, then a lease exists: the conditional UPDATE must refuse and report ACTIVE_LEASE."""
+    from app.routers.v1 import properties as props_mod
+    real = props_mod.repo.has_active_lease
+    calls = []
+    def late(db, **kw):
+        if not calls:
+            calls.append(1)
+            mk(client, unit)  # lease created after the pre-check would have run
+            return False
+        return real(db, **kw)
+    monkeypatch.setattr(props_mod.repo, "has_active_lease", late)
+    r = client.post(f"{U}/{unit}/archive")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "ACTIVE_LEASE"
+    assert client.get(f"{P}/{prop}").json()["data"]["units"][0]["archived"] is False
