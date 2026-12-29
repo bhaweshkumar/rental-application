@@ -8,7 +8,7 @@ import CommandPalette from '../CommandPalette.vue'
 
 vi.mock('@/api/client', async (orig) => ({
   ...(await orig<typeof import('@/api/client')>()),
-  listEvaluations: vi.fn().mockResolvedValue({ items: [{ id: 'a/b?c', name: 'Odd id', address: null, current_step: 'income', complete: false, updated_at: null, revision: 1, archived: false }], counts: { total: 1, incomplete: 1 } }),
+  listEvaluations: vi.fn<typeof import('@/api/client').listEvaluations>().mockResolvedValue({ items: [{ id: 'a/b?c', name: 'Odd id', address: null, current_step: 'income', complete: false, updated_at: null, revision: 1, archived: false }], counts: { total: 1, incomplete: 1 } }),
 }))
 
 afterEach(() => {
