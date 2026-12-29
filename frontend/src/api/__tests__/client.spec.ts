@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, archiveProperty, convertDealToProperty, createListing, createProperty, createUnit, endListing, listProperties, listUnitListings, setUnitStatus, updateListing, updateProperty, updateUnit, createEvaluation, importPropertyCsv, getEvaluation, listEvaluations, updateEvaluation } from '../client'
+import { ApiError, archiveProperty, convertDealToProperty, createListing, createProperty, createUnit, endLease, createLease, updateLease, listUnitLeases, endListing, listProperties, listUnitListings, setUnitStatus, updateListing, updateProperty, updateUnit, createEvaluation, importPropertyCsv, getEvaluation, listEvaluations, updateEvaluation } from '../client'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -116,5 +116,27 @@ describe('api client', () => {
     ])
     expect(JSON.parse(String(fetchMock.mock.calls[7]![1].body))).toEqual({ status: 'offline' })
     expect(JSON.parse(String(fetchMock.mock.calls[10]![1].body))).toEqual({ reason: 'rented' })
+  })
+
+  it('lease calls hit the Phase 32 routes', async () => {
+    const fetchMock = mockFetch(async () => json({ success: true, data: {}, error: null }))
+    await createLease('u1', { tenant_name: 'T', start_on: '2027-01-01', monthly_rent: 1500 })
+    await listUnitLeases('u1')
+    await updateLease('l 1', { monthly_rent: 1600 })
+    await endLease('l1', 'terminated')
+    expect(fetchMock.mock.calls.map((c) => `${c[1].method} ${c[0]}`)).toEqual([
+      'POST /api/v1/units/u1/leases',
+      'GET /api/v1/units/u1/leases',
+      'PATCH /api/v1/leases/l%201',
+      'POST /api/v1/leases/l1/end',
+    ])
+    expect(JSON.parse(String(fetchMock.mock.calls[3]![1].body))).toEqual({ reason: 'terminated' })
+  })
+
+  it('maps lease error codes from the envelope', async () => {
+    mockFetch(async () =>
+      json({ success: false, data: null, error: { code: 'LEASE_NOT_ACTIVE', message: 'LEASE_NOT_ACTIVE', detail: [] } }, 409),
+    )
+    expect(await failure(endLease('l1', 'completed'))).toMatchObject({ status: 409, code: 'LEASE_NOT_ACTIVE' })
   })
 })
