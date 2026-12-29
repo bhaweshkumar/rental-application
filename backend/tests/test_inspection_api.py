@@ -93,3 +93,11 @@ def test_delete_checklist_and_other_user_404(client, h):
     assert client.delete(f"/api/v1/deals/{d}/inspection", headers=h).status_code == 204
     assert client.delete(f"/api/v1/deals/{d}/inspection", headers=h).status_code == 404
     assert _create(client, h, d).status_code == 201
+
+
+def test_whitespace_only_label_rejected(client, h):
+    d = _deal(client, h)
+    _create(client, h, d)
+    r = client.post(f"/api/v1/deals/{d}/inspection/items", headers=h, json={"label": "   "})
+    assert r.status_code == 422
+    assert len(client.get(f"/api/v1/deals/{d}/inspection", headers=h).json()["data"]["items"]) == 25
