@@ -42,7 +42,7 @@ def test_upgrade_downgrade_reupgrade(tmp_path, monkeypatch):
         raise AssertionError("case-insensitive unique index did not fire")
     except Exception as exc:  # IntegrityError
         assert "UNIQUE" in str(exc).upper()
-    command.downgrade(config, "-1")
+    command.downgrade(config, "0006")
     assert "deal_scenarios" not in inspect(engine).get_table_names()
     with engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM sqlite_master WHERE name LIKE '%deal_scenarios%'")).scalar() == 0
