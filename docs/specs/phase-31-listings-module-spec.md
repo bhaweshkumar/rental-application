@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft (awaiting approval). Platform track: P1, first module after the Phase 30 UX overhaul. Roadmap: `docs/plans/2026-12-25-platform-roadmap.md`.
+Approved 2026-12-28 (user approval; archive-block and manual-leased rulings below). Platform track: P1, first module after the Phase 30 UX overhaul. Roadmap: `docs/plans/2026-12-25-platform-roadmap.md`.
 
 ## Problem and Goals
 
@@ -45,25 +45,29 @@ Success: an owner can convert a deal into a property, see its units, record a li
 - **D3 [Assumption]** A deal converts at most once per property. A deal keeps its decisions and snapshots untouched. The property stores the deal id as a reference.
 - **D4 [Assumption]** Single-family deals create one unit. Multifamily deals create one unit per row of the deal's unit mix, expanded by count.
 - **D5 [Assumption]** Unit status is `vacant`, `listed`, `leased`, `offline`. Listing creation sets `listed`, ending a listing sets `vacant` (or `leased` only when Leasing exists). Until Leasing ships, an ended-as-rented listing sets `leased` by the owner's explicit choice.
-- **D6 [Assumption]** Money is stored as integer cents with a currency fixed to USD for now, matching the roadmap's cents adapter note. [Assumption: confirm the existing deal model's money representation during the plan.]
+- **D6 [Decision, supersedes the cents assumption]** [Evidence] Existing deal money is dollars as `float` (`Money` in `backend/app/models/schemas/evaluations.py`, `monthly_rent` in `domain.py`). Listing and unit money therefore uses the same `Money` type in dollars, USD only. Cents are a later platform-wide change, not this phase.
+- **D10 [Decision]** Archiving a property is blocked while any of its units has an active listing (user, 2026-12-28). The API returns 409 with the unit ids; the owner ends the listing first.
+- **D11 [Decision]** Ending a listing as `rented` lets the owner set the unit to `leased` manually (user, 2026-12-28). Leasing later takes over that transition.
+- **D12 [Evidence-based ruling]** A multifamily unit-mix row holds only label, count, monthly rent and vacancy, not beds, baths or square feet. Conversion copies label and monthly rent (as target rent) and leaves beds, baths and square feet empty (nullable). Single-family copies `sq_ft` from the deal's property details and leaves beds and baths empty.
+- **D13 [Ruling]** Conversion requires deal status `closed`, matching the spec's "closed deal" scenario. Properties can also be created by hand with no deal.
 - **D7 [Assumption]** UI follows the Phase 30 design system (PrimeVue controls, `DataToolbar`, `EmptyState`, tokens). Native selects stay per the 30d amendment.
 
 ## Functional Requirements
 
 ### REQ-3101: Property registry
 
-- Behavior: create, read, update and archive properties. Fields: name, address, property type, optional originating deal id, notes. Archive hides a property from lists but keeps its records.
+- Behavior: create, read, update and archive properties. Fields: name, address, property type, optional originating deal id, notes. Archive hides a property from lists but keeps its records, and is blocked while a unit has an active listing (D10).
 - Acceptance criteria: API and UI cover each action. Archived properties are excluded from default lists and shown with a filter. Validation rejects an empty name or address.
 
 ### REQ-3102: Unit registry
 
-- Behavior: units belong to one property. Fields: label, beds, baths, square feet, status, target rent (optional), notes. Units can be added, edited and archived.
-- Acceptance criteria: a unit cannot exist without a property. Negative or zero beds, baths or square feet are rejected, with beds allowed to be zero (studio). Unit labels are unique within a property.
+- Behavior: units belong to one property. Fields: label, beds, baths, square feet (all optional), status, target rent (optional, dollars), notes. Units can be added, edited and archived.
+- Acceptance criteria: a unit cannot exist without a property. When given, beds and baths must be zero or more (zero beds is a studio) and square feet must be greater than zero. Unit labels are unique within a property.
 
 ### REQ-3103: Convert a deal to a property
 
 - Behavior: from a deal, "Convert to property" creates a property and its units (D3, D4) and links it back to the deal.
-- Acceptance criteria: single-family creates one unit. Multifamily creates units equal to the sum of unit-mix counts, copying beds, baths and square feet. Converting the same deal twice is blocked with a clear message that links to the existing property. The deal record and its snapshots are unchanged after conversion.
+- Acceptance criteria: the deal must be `closed` (D13). Single-family creates one unit. Multifamily creates units equal to the sum of unit-mix counts, copying label and monthly rent per D12; labels get a numeric suffix per unit (for example "2BR 1", "2BR 2"). Converting the same deal twice is blocked with a clear message that links to the existing property. The deal record and its snapshots are unchanged after conversion.
 
 ### REQ-3104: Listings
 
@@ -124,8 +128,8 @@ Success: an owner can convert a deal into a property, see its units, record a li
 | --- | --- | --- |
 | Unit status will be shared with Leasing | A later module may need different transitions | Keep transitions in one service, document them as the contract |
 | No owner column yet | A later multi-owner migration touches every table | NFR-3102 single access point; additive migration later |
-| Money representation differs from existing deals | Mixed units cause rounding bugs | Resolve in the plan before the first migration (D6) |
-| Archiving a property with an active listing | Orphaned active listing | Block archive until the listing is ended, or end it explicitly. Decision needed. |
+| Money stays float dollars like deals | Rounding in later ledger work | Cents move is a later platform change (D6) |
+| Archiving a property with an active listing | Orphaned active listing | Blocked (D10) |
 | Free-text channels | Messy data for later syndication | Accept for now; revisit if a feed is ever added |
 
-**Confidence:** Medium. The data shape follows the roadmap and the agreed option, but D5, D6 and the archive rule are unconfirmed.
+**Confidence:** High on scope and data shape (decisions confirmed, money verified in code); Medium on screen detail, which the plan settles.
