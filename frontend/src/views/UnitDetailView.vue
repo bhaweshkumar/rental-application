@@ -7,7 +7,9 @@ import DataTable from 'primevue/datatable'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 
-import { ApiError, endListing, getProperty, listUnitListings, setUnitStatus, updateListing, type Listing, type ListingEndReason, type Property, type Unit, type UnitStatus } from '@/api/client'
+import { ApiError, endLease, endListing, getProperty, listUnitLeases, listUnitListings, setUnitStatus, updateListing, type Lease, type LeaseEndReason, type Listing, type ListingEndReason, type Property, type Unit, type UnitStatus } from '@/api/client'
+import EndLeaseDialog from '@/components/leases/EndLeaseDialog.vue'
+import LeaseForm from '@/components/leases/LeaseForm.vue'
 import EndListingDialog from '@/components/properties/EndListingDialog.vue'
 import ListingForm from '@/components/properties/ListingForm.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -21,6 +23,10 @@ const unitId = computed(() => String(route.params.unitId))
 const property = ref<Property | null>(null)
 const unit = ref<Unit | null>(null)
 const listings = ref<Listing[]>([])
+const leases = ref<Lease[]>([])
+const leaseForm = ref<'' | 'new' | 'edit'>('')
+const endingLease = ref(false)
+const leasePrompt = ref(false)
 const loading = ref(true)
 const error = ref('')
 const notFound = ref(false)
@@ -28,6 +34,7 @@ const actionError = ref('')
 const creating = ref(false)
 const ending = ref(false)
 const endBusy = ref(false)
+const leaseBusy = ref(false)
 const changingRent = ref(false)
 const rentValue = ref('')
 const rentError = ref('')
@@ -41,10 +48,14 @@ const STATUS_CHIP: Record<UnitStatus, string> = { vacant: 'chip-warning', listed
 const REASON_LABELS: Record<ListingEndReason, string> = { rented: 'Rented', withdrawn: 'Withdrawn', expired: 'Expired' }
 
 const active = computed(() => listings.value.find((l) => l.status === 'active') ?? null)
+const activeLease = computed(() => leases.value.find((l) => l.status === 'active') ?? null)
+const canLease = computed(() => (unit.value?.status === 'vacant' || unit.value?.status === 'listed') && !unit.value.archived && !activeLease.value && !propertyArchived.value)
 const canList = computed(() => unit.value?.status === 'vacant' && !unit.value.archived && !active.value && !propertyArchived.value)
 
 async function loadListings() {
-  listings.value = (await listUnitListings(unitId.value)).items
+  const [a, b] = await Promise.all([listUnitListings(unitId.value), listUnitLeases(unitId.value)])
+  listings.value = a.items
+  leases.value = b.items
 }
 
 // Reload listings after a successful write; a failure here must not be reported as a failed write.
@@ -60,7 +71,8 @@ async function load() {
   loading.value = true
   error.value = ''
   notFound.value = false
-  creating.value = ending.value = changingRent.value = false
+  creating.value = ending.value = changingRent.value = endingLease.value = leasePrompt.value = false
+  leaseForm.value = ''
   actionError.value = ''
   try {
     const p = await getProperty(propertyId.value)
@@ -108,6 +120,7 @@ async function confirmEnd(reason: ListingEndReason) {
     await endListing(active.value.id, reason)
     setStatus(reason === 'rented' ? 'leased' : 'vacant')
     ending.value = false
+    leasePrompt.value = reason === 'rented'
     void focusTitle()
     await refreshListings()
   } catch (e) {
@@ -117,6 +130,38 @@ async function confirmEnd(reason: ListingEndReason) {
     actionError.value = msg
   } finally {
     endBusy.value = false
+  }
+}
+
+async function leaseSaved() {
+  leaseForm.value = ''
+  leasePrompt.value = false
+  void focusTitle()
+  await load() // unit and listing status may have changed with the lease
+}
+
+async function leaseConflict() {
+  leaseForm.value = ''
+  await load()
+}
+
+async function confirmEndLease(reason: LeaseEndReason) {
+  if (!activeLease.value || leaseBusy.value) return
+  leaseBusy.value = true
+  actionError.value = ''
+  try {
+    await endLease(activeLease.value.id, reason)
+    endingLease.value = false
+    setStatus('vacant')
+    void focusTitle()
+    await refreshListings()
+  } catch (e) {
+    endingLease.value = false
+    const msg = e instanceof ApiError && e.status === 409 ? 'This lease has already ended. The page was refreshed.' : 'Could not end the lease.'
+    await load()
+    actionError.value = msg
+  } finally {
+    leaseBusy.value = false
   }
 }
 
@@ -189,7 +234,50 @@ watch([propertyId, unitId], load)
       <Button v-if="unit.status === 'vacant' && !active && !propertyArchived" label="Take offline" severity="secondary" data-testid="unit-offline" :disabled="busy" @click="changeStatus('offline')" />
       <Button v-if="(unit.status === 'offline' || unit.status === 'leased') && !propertyArchived" label="Mark vacant" severity="secondary" data-testid="unit-vacant" :disabled="busy" @click="changeStatus('vacant')" />
     </div>
+    <Message v-if="leasePrompt && !leaseForm" severity="info" data-testid="lease-prompt">
+      Listing ended as rented. Record the lease for this unit?
+      <Button label="Create lease" size="small" data-testid="lease-prompt-create" @click="leaseForm = 'new'" />
+    </Message>
     <ListingForm v-if="creating" :unit-id="unit.id" @saved="listingCreated" @conflict="listingConflict" @cancel="creating = false" />
+
+    <PageSection id="lease" title="Lease">
+      <div v-if="activeLease" data-testid="active-lease">
+        <p><strong>{{ activeLease.tenant_name }}</strong><template v-if="activeLease.tenant_email"> · {{ activeLease.tenant_email }}</template><template v-if="activeLease.tenant_phone"> · {{ activeLease.tenant_phone }}</template></p>
+        <p>
+          {{ formatCurrency(activeLease.monthly_rent) }} per month, deposit {{ formatCurrency(activeLease.security_deposit) }}.
+          {{ activeLease.start_on }} to {{ activeLease.month_to_month ? 'month-to-month' : activeLease.end_on }}.
+          <template v-if="activeLease.days_remaining !== null">{{ activeLease.days_remaining }} {{ activeLease.days_remaining === 1 ? 'day' : 'days' }} remaining.</template>
+        </p>
+        <p v-if="activeLease.notes">{{ activeLease.notes }}</p>
+        <div v-if="!propertyArchived && !leaseForm" class="top-actions">
+          <Button label="Edit lease" severity="secondary" data-testid="edit-lease" @click="leaseForm = 'edit'" />
+          <Button label="Change rent" severity="secondary" data-testid="change-lease-rent" @click="leaseForm = 'edit'" />
+          <Button label="End lease" severity="secondary" data-testid="end-lease" @click="endingLease = true" />
+        </div>
+      </div>
+      <p v-else>No active lease.</p>
+      <div v-if="canLease && !leaseForm" class="top-actions">
+        <Button label="New lease" data-testid="new-lease" @click="leaseForm = 'new'" />
+      </div>
+      <LeaseForm v-if="leaseForm === 'new'" :unit-id="unit.id" @saved="leaseSaved" @conflict="leaseConflict" @cancel="leaseForm = ''; focusTitle()" />
+      <LeaseForm v-else-if="leaseForm === 'edit' && activeLease" :unit-id="unit.id" :lease="activeLease" @saved="leaseSaved" @conflict="leaseConflict" @cancel="leaseForm = ''; focusTitle()" />
+      <DataTable v-if="leases.length" :value="leases" data-key="id" data-testid="lease-history" :pt="{ table: { 'aria-label': 'Lease history' } }">
+        <Column header="Tenant" field="tenant_name" />
+        <Column header="Rent">
+          <template #body="{ data: x }">
+            {{ formatCurrency(x.monthly_rent) }}
+            <span v-if="x.rent_changes.length" class="muted"> (changed {{ x.rent_changes.length }} {{ x.rent_changes.length === 1 ? 'time' : 'times' }})</span>
+          </template>
+        </Column>
+        <Column header="Term">
+          <template #body="{ data: x }">{{ x.start_on }} to {{ x.month_to_month ? 'month-to-month' : x.end_on }}</template>
+        </Column>
+        <Column header="Outcome">
+          <template #body="{ data: x }">{{ x.status === 'active' ? 'Active' : `${x.end_reason === 'terminated' ? 'Terminated' : 'Completed'} on ${x.ended_on}` }}</template>
+        </Column>
+      </DataTable>
+      <p class="muted">Lease records are for tracking. They are not a legal lease and not legal advice.</p>
+    </PageSection>
 
     <PageSection v-if="active" id="active" title="Active listing">
       <div data-testid="active-listing">
@@ -229,6 +317,7 @@ watch([propertyId, unitId], load)
         </Column>
       </DataTable>
     </PageSection>
+    <EndLeaseDialog :open="endingLease" :busy="leaseBusy" @confirm="confirmEndLease" @close="endingLease = false; focusTitle()" />
     <EndListingDialog :open="ending" :busy="endBusy" @confirm="confirmEnd" @close="ending = false" />
   </template>
 </template>

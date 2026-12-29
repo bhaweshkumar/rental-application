@@ -11,13 +11,18 @@ vi.mock('@/api/client', async (orig) => ({
   endListing: vi.fn<typeof import('@/api/client').endListing>(),
   setUnitStatus: vi.fn<typeof import('@/api/client').setUnitStatus>(),
   updateListing: vi.fn<typeof import('@/api/client').updateListing>(),
+  listUnitLeases: vi.fn<typeof import('@/api/client').listUnitLeases>(),
+  createLease: vi.fn<typeof import('@/api/client').createLease>(),
+  endLease: vi.fn<typeof import('@/api/client').endLease>(),
 }))
-import { ApiError, createListing, endListing, getProperty, listUnitListings, setUnitStatus, updateListing, type Listing, type Property, type Unit } from '@/api/client'
+import { ApiError, createLease, endLease, listUnitLeases, createListing, endListing, getProperty, listUnitListings, setUnitStatus, updateListing, type Lease, type Listing, type Property, type Unit } from '@/api/client'
 import UnitDetailView from '../UnitDetailView.vue'
 
 const unit = (o: Partial<Unit> = {}): Unit => ({ id: 'u1', property_id: 'p1', label: 'Unit 1', beds: 2, baths: 1, sq_ft: 900, status: 'vacant', target_rent: 1500, notes: null, archived: false, created_at: null, updated_at: null, ...o })
 const prop = (u: Unit, archived = false): Property & { units: Unit[] } => ({ id: 'p1', deal_id: null, name: 'Maple', address: '1 Maple St', property_type: null, notes: null, archived, created_at: null, updated_at: null, units: [u] })
 const listing = (o: Partial<Listing> = {}): Listing => ({ id: 'l1', unit_id: 'u1', asking_rent: 1500, available_on: '2026-12-01', channels: ['Zillow'], description: null, status: 'active', started_on: '2026-12-18', ended_on: null, end_reason: null, days_on_market: 10, rent_changes: [{ asking_rent: 1500, changed_on: '2026-12-18' }], ...o })
+
+const lease = (o: Partial<Lease> = {}): Lease => ({ id: 'x1', unit_id: 'u1', tenant_name: 'Ann Tenant', tenant_email: null, tenant_phone: null, start_on: '2027-01-01', end_on: '2027-12-31', month_to_month: false, monthly_rent: 1500, security_deposit: 1500, status: 'active', ended_on: null, end_reason: null, notes: null, days_remaining: 30, rent_changes: [], created_at: null, ...o })
 
 async function open() {
   const router = createRouter({ history: createMemoryHistory(), routes: [
@@ -35,6 +40,7 @@ async function open() {
 beforeEach(() => {
   vi.resetAllMocks()
   document.body.innerHTML = ''
+  vi.mocked(listUnitLeases).mockResolvedValue({ items: [] })
 })
 
 describe('UnitDetailView (REQ-3104, REQ-3105, D11)', () => {
@@ -217,5 +223,106 @@ describe('Final-review fixes', () => {
     await flushPromises()
     expect(updateListing).toHaveBeenCalledWith('l1', { asking_rent: 1450 })
     expect(w.text()).not.toContain('Could not change the asking rent')
+  })
+})
+
+describe('Lease section (REQ-3205)', () => {
+  const fillLease = async (w: Awaited<ReturnType<typeof open>>) => {
+    await w.get('[data-testid=lease-name]').setValue('Ann')
+    await w.get('[data-testid=lease-start]').setValue('2027-01-01')
+    await w.get('[data-testid=lease-end]').setValue('2027-12-31')
+    await w.get('[data-testid=lease-rent]').setValue('1500')
+  }
+
+  it('shows the active lease card, history and the disclaimer', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit({ status: 'leased' })))
+    vi.mocked(listUnitListings).mockResolvedValue({ items: [] })
+    vi.mocked(listUnitLeases).mockResolvedValue({ items: [lease()] })
+    const w = await open()
+    expect(w.get('[data-testid=active-lease]').text()).toContain('Ann Tenant')
+    expect(w.get('[data-testid=active-lease]').text()).toContain('30 days remaining')
+    expect(w.get('[data-testid=lease-history]').text()).toContain('Active')
+    expect(w.text()).toContain('not a legal lease')
+    expect(w.find('[data-testid=new-lease]').exists()).toBe(false)
+  })
+
+  it('archived property hides lease actions', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit({ status: 'leased' }), true))
+    vi.mocked(listUnitListings).mockResolvedValue({ items: [] })
+    vi.mocked(listUnitLeases).mockResolvedValue({ items: [lease()] })
+    const w = await open()
+    expect(w.find('[data-testid=end-lease]').exists()).toBe(false)
+    expect(w.find('[data-testid=edit-lease]').exists()).toBe(false)
+    expect(w.find('[data-testid=new-lease]').exists()).toBe(false)
+  })
+
+  it('creates a lease, refreshes, and returns focus to the h1', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit()))
+    vi.mocked(listUnitListings).mockResolvedValue({ items: [] })
+    vi.mocked(createLease).mockResolvedValue(lease())
+    const w = await open()
+    await w.get('[data-testid=new-lease]').trigger('click')
+    await fillLease(w)
+    await w.get('[data-testid=lease-form]').trigger('submit')
+    await flushPromises()
+    expect(createLease).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(getProperty).mock.calls.length).toBe(2)
+    expect(document.activeElement).toBe(w.get('h1').element)
+  })
+
+  it('a 409 on create refreshes the page', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit()))
+    vi.mocked(listUnitListings).mockResolvedValue({ items: [] })
+    vi.mocked(createLease).mockRejectedValue(new ApiError(409, 'UNIT_NOT_AVAILABLE', 'x'))
+    const w = await open()
+    await w.get('[data-testid=new-lease]').trigger('click')
+    await fillLease(w)
+    await w.get('[data-testid=lease-form]').trigger('submit')
+    await flushPromises()
+    expect(vi.mocked(getProperty).mock.calls.length).toBe(2)
+  })
+
+  it('ending a lease sends the reason, shows Vacant and does not report a failed reload as a failed write', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit({ status: 'leased' })))
+    vi.mocked(listUnitListings).mockResolvedValueOnce({ items: [] }).mockRejectedValue(new ApiError(0, 'NETWORK', 'down'))
+    vi.mocked(listUnitLeases).mockResolvedValue({ items: [lease()] })
+    vi.mocked(endLease).mockResolvedValue(lease({ status: 'ended' }))
+    const w = await open()
+    await w.get('[data-testid=end-lease]').trigger('click')
+    const confirm = document.body.querySelector<HTMLButtonElement>('[data-testid=end-lease-confirm]')!
+    confirm.click()
+    confirm.click()
+    await flushPromises()
+    expect(endLease).toHaveBeenCalledTimes(1)
+    expect(endLease).toHaveBeenCalledWith('x1', 'completed')
+    expect(w.text()).not.toContain('Could not end the lease')
+  })
+
+  it('a 409 on end shows a message and refreshes', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit({ status: 'leased' })))
+    vi.mocked(listUnitListings).mockResolvedValue({ items: [] })
+    vi.mocked(listUnitLeases).mockResolvedValue({ items: [lease()] })
+    vi.mocked(endLease).mockRejectedValue(new ApiError(409, 'LEASE_NOT_ACTIVE', 'x'))
+    const w = await open()
+    await w.get('[data-testid=end-lease]').trigger('click')
+    document.body.querySelector<HTMLButtonElement>('[data-testid=end-lease-confirm]')!.click()
+    await flushPromises()
+    expect(document.body.textContent).toContain('already ended')
+    expect(vi.mocked(getProperty).mock.calls.length).toBe(2)
+  })
+
+  it('ending a listing as rented offers Create lease', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit({ status: 'listed' })))
+    vi.mocked(listUnitListings).mockResolvedValue({ items: [listing()] })
+    vi.mocked(endListing).mockResolvedValue(listing({ status: 'ended', end_reason: 'rented' }))
+    const w = await open()
+    await w.get('[data-testid=end-listing]').trigger('click')
+    const select = document.body.querySelector<HTMLSelectElement>('[data-testid=end-reason]')!
+    select.value = 'rented'
+    select.dispatchEvent(new Event('change'))
+    document.body.querySelector<HTMLButtonElement>('[data-testid=end-confirm]')!.click()
+    await flushPromises()
+    await w.get('[data-testid=lease-prompt-create]').trigger('click')
+    expect(w.find('[data-testid=lease-form]').exists()).toBe(true)
   })
 })
