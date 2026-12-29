@@ -174,7 +174,10 @@ def create_evaluation(
     strategy = request.strategy or "ltr"
     _require_enabled(strategy)
     owner_id = _deal_owner_id(db, current_user)
-    profile = svc.build_new_profile(request.name, request.address)
+    name, address = request.name.strip(), request.address.strip()
+    if not name or not address:  # min_length passes whitespace-only text
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "name and address must not be blank")
+    profile = svc.build_new_profile(name, address)
     return _envelope(_detail(_create_deal(db, owner_id, profile, strategy), db, current_user))
 
 
