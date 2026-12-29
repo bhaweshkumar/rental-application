@@ -401,3 +401,11 @@ def test_legacy_profile_without_flags_echoes_null():
     fin = svc.detail_inputs_view(p)["financing"]
     assert all(fin[k] is None for k in _FIN)
     assert svc.inputs_view(p)["financing"]["interest_rate_pct"] == 7.5  # snapshot view unchanged
+
+
+def test_h1_create_rejects_blank_name_or_address(client):
+    h = _user(client)
+    for body in ({"name": "   ", "address": "1 A St"}, {"name": "A", "address": "   "}):
+        assert client.post("/api/v1/evaluations", headers=h, json=body).status_code == 422, body
+    d = client.post("/api/v1/evaluations", headers=h, json={"name": "  A  ", "address": " 1 A St "}).json()["data"]
+    assert d["name"] == "A"
