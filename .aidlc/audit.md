@@ -15,3 +15,5 @@ Append-only. Format: `YYYY-MM-DD HH:MM | unit | event | detail`.
 - 2026-12-29 | H6 | Coder reported 662f7d3; coordinator re-ran unit tests, type-check, lint (0 errors); in-review. Out-of-scope defect: workspaceNav.ts DEAL_ROUTES
 - 2026-12-29 | H6 | Reviewer APPROVE (3 Minor). Merged to agents/p33-hardening; closed. Ruling: workspaceNav gap + HomeView encode go to new unit H8 (out of H6 scope); cost if wrong: highlight gap stays until H8 lands. Minors deferred: audit doc omits 6 reviewed files, ShortcutHelp could use ModalDialog
 - 2026-12-29 | H8 | Assigned; worktree ../wt-H8
+- 2026-12-29 | H8 | Coder reported 33947c2; coordinator re-ran unit, type-check, lint; in-review
+- 2026-12-29 | H8 | Reviewer APPROVE (3 Minor: Pipeline highlight imprecise for quick/settings, no primary-nav assertion). Gate: unit 1071, type-check, lint, build green. Merged; closed
