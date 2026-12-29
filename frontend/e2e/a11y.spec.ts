@@ -313,6 +313,25 @@ test.describe('axe at 320px and 1280px', () => {
     })
   }
 
+  // Phase 32: unit detail with an active lease, and with the lease edit form open.
+  for (const width of [320, 1280]) {
+    test(`unit detail with an active lease at ${width}px`, async ({ page, request }) => {
+      const p = (await (await request.post('/api/v1/properties', { data: { name: `A11y lease ${width}`, address: '8 Elm St' } })).json()).data
+      const u = (await (await request.post(`/api/v1/properties/${p.id}/units`, { data: { label: 'L1' } })).json()).data
+      const lease = await request.post(`/api/v1/units/${u.id}/leases`, { data: { tenant_name: 'Pat Tenant', start_on: '2026-12-01', end_on: '2027-11-30', monthly_rent: 1400, security_deposit: 1000 } })
+      expect(lease.ok()).toBe(true)
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(`/app/listings/${p.id}/units/${u.id}`)
+      await expect(page.getByTestId('active-lease')).toContainText('Pat Tenant')
+      await scan(page)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+      await page.getByTestId('edit-lease').click()
+      await expect(page.getByTestId('lease-form')).toBeVisible()
+      await scan(page)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+    })
+  }
+
   for (const width of [320, 1280]) {
     for (const [name, path] of [['home', '/app'], ['deals', '/app/deals'], ['compare', '/app/deals/compare'], ['settings', '/app/settings/integrations'], ['market', '/app/market'], ['inbox', '/app/inbox'], ['listings', '/app/listings'], ['property detail', 'PROP:'], ['unit detail', 'UNIT:'], ['property step', 'STEP:property'], ['analysis', 'STEP:analysis']]) {
       test(`${name} at ${width}px`, async ({ page }) => {

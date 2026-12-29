@@ -54,6 +54,7 @@
 - [Phase 29 Attachments and inspection](phase-29-attachments-and-inspection-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 30 Design system and screen restyle](phase-30-design-system-spec.md): approved 2026-12-28; slices 30a to 30d built and merged
 - [Phase 31 Listings module](phase-31-listings-module-spec.md): approved 2026-12-28; built on branch agents/p31-listings (Tasks 1 to 9). Property, Unit and Listing records, record only, no public surface
+- [Phase 32 Leasing module](phase-32-leasing-module-spec.md): approved 2026-12-28; built on branch aidlc/L5 (units L1 to L5, AI-DLC). Lease record on a unit with rent history, record only, not a legal lease
 - [Phase 8 Flip strategy](phase-8-flip-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
   (REQ-901 to REQ-912); spec 2 of 4 for Flip, Wholesale and STR; built on the Phase 6
   foundation and the Phase 7 `/app` route tree; not yet implemented.
