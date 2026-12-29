@@ -11,7 +11,7 @@ Only the coordinator edits this file. States: todo, assigned, in-review, changes
 | L5 | E2E journey, a11y, docs | closed | L2, L4 | aidlc/L5 | |
 | H1 | Deals list, new analysis, quick verdict, import, compare | closed | - | aidlc/H1 |  |
 | H2 | Evaluation steps, decision, history, snapshot, activity | in-review | - | aidlc/H2 |  |
-| H3 | Deal tools: comps, sensitivity, scenarios, market, inspection, attachments, actuals | in-review | - | aidlc/H3 |  |
+| H3 | Deal tools: comps, sensitivity, scenarios, market, inspection, attachments, actuals | closed | - | aidlc/H3 |  |
 | H4 | Settings and Deal settings (criteria defaults) | in-review | - | aidlc/H4 |  |
 | H5 | Integrations, providers, webhooks (audit only) | todo | - | aidlc/H5 | needs-human (audit only) |
 | H6 | Reports, navigation, shell, sub-menus, command palette | closed | - | aidlc/H6 |  |
