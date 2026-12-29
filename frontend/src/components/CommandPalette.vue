@@ -40,7 +40,7 @@ const options = computed<Option[]>(() => {
     : store.items
         .filter((i) => !i.archived && match(i.name))
         .slice(0, MAX_EVALUATIONS)
-        .map((i) => ({ id: `eval-${i.id}`, label: i.name, run: go(`/app/deals/${i.id}/${i.current_step}`) }))
+        .map((i) => ({ id: `eval-${i.id}`, label: i.name, run: go(`/app/deals/${encodeURIComponent(i.id)}/${i.current_step}`) }))
   return [...commands.filter((c) => match(c.label)), ...evaluations]
 })
 
