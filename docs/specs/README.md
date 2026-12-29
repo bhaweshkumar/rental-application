@@ -52,7 +52,8 @@
 - [Phase 27 Market data adapters](phase-27-market-data-adapters-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 28 Scenarios and financing extras](phase-28-scenarios-and-financing-extras-spec.md): implemented, pending acceptance (e2e partly run)
 - [Phase 29 Attachments and inspection](phase-29-attachments-and-inspection-spec.md): implemented, pending acceptance (e2e partly run)
-- [Phase 30 Design system and screen restyle](phase-30-design-system-spec.md): approved 2026-12-28; slices 30a to 30d built (30d awaiting merge)
+- [Phase 30 Design system and screen restyle](phase-30-design-system-spec.md): approved 2026-12-28; slices 30a to 30d built and merged
+- [Phase 31 Listings module](phase-31-listings-module-spec.md): draft 2026-12-28; Property, Unit and Listing records, record only, no public surface
 - [Phase 8 Flip strategy](phase-8-flip-strategy-spec.md): implemented, pending acceptance (e2e not run); approved 2026-12-27
   (REQ-901 to REQ-912); spec 2 of 4 for Flip, Wholesale and STR; built on the Phase 6
   foundation and the Phase 7 `/app` route tree; not yet implemented.
