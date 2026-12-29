@@ -266,10 +266,14 @@ test.describe('axe', () => {
 // Phase 10 (REQ-1109): the same axe scan at a narrow and a wide viewport, plus no page-level horizontal scroll.
 test.describe('axe at 320px and 1280px', () => {
   let id = ''
+  let propId = ''
+  let unitId = ''
 
   test.beforeAll(async ({ request }) => {
     const res = await request.post('/api/v1/evaluations', { data: { name: 'A11y viewport', address: '4 Oak St' } })
     id = (await res.json()).data.id
+    propId = (await (await request.post('/api/v1/properties', { data: { name: 'A11y property', address: '7 Elm St' } })).json()).data.id
+    unitId = (await (await request.post(`/api/v1/properties/${propId}/units`, { data: { label: 'A1', beds: 2 } })).json()).data.id
     const put = await request.put(`/api/v1/evaluations/${id}`, { data: { expected_revision: 1, inputs: FILLED } })
     expect(put.ok()).toBeTruthy()
   })
@@ -310,10 +314,11 @@ test.describe('axe at 320px and 1280px', () => {
   }
 
   for (const width of [320, 1280]) {
-    for (const [name, path] of [['home', '/app'], ['deals', '/app/deals'], ['compare', '/app/deals/compare'], ['settings', '/app/settings/integrations'], ['market', '/app/market'], ['inbox', '/app/inbox'], ['property step', 'STEP:property'], ['analysis', 'STEP:analysis']]) {
+    for (const [name, path] of [['home', '/app'], ['deals', '/app/deals'], ['compare', '/app/deals/compare'], ['settings', '/app/settings/integrations'], ['market', '/app/market'], ['inbox', '/app/inbox'], ['listings', '/app/listings'], ['property detail', 'PROP:'], ['unit detail', 'UNIT:'], ['property step', 'STEP:property'], ['analysis', 'STEP:analysis']]) {
       test(`${name} at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 })
-        await page.goto(path!.startsWith('STEP:') ? `/app/deals/${id}/${path!.slice(5)}` : path!)
+        const target = path!.startsWith('STEP:') ? `/app/deals/${id}/${path!.slice(5)}` : path === 'PROP:' ? `/app/listings/${propId}` : path === 'UNIT:' ? `/app/listings/${propId}/units/${unitId}` : path!
+        await page.goto(target)
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
         await scan(page)
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)

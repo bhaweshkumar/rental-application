@@ -9,7 +9,7 @@ import DataToolbar from '@/components/ui/DataToolbar.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Message from 'primevue/message'
 
-import { ApiError, PIPELINE_STATUSES, type EvaluationSummary, type PipelineStatus } from '@/api/client'
+import { ApiError, PIPELINE_STATUSES, convertDealToProperty, type EvaluationSummary, type PipelineStatus } from '@/api/client'
 import { useUndoToast } from '@/composables/useUndoToast'
 import { statusLabel } from '@/format'
 import { STRATEGY_LABELS } from '@/steps'
@@ -55,6 +55,22 @@ async function duplicate(id: string) {
 }
 
 const statusOf = (i: EvaluationSummary): PipelineStatus => i.status ?? 'analysis'
+
+// Phase 31 (REQ-3103): a closed deal becomes a property. An already-converted deal opens its property.
+async function convert(item: EvaluationSummary) {
+  actionError.value = null
+  busyId.value = item.id
+  try {
+    const p = await convertDealToProperty(item.id)
+    await router.push({ name: 'property-detail', params: { propertyId: p.id } })
+  } catch (e) {
+    const existing = e instanceof ApiError && e.code === 'ALREADY_CONVERTED' ? (e.detail[0] as { property_id?: string } | undefined)?.property_id : undefined
+    if (existing) await router.push({ name: 'property-detail', params: { propertyId: existing } })
+    else actionError.value = e instanceof ApiError ? e.message : 'Could not convert this deal.'
+  } finally {
+    busyId.value = null
+  }
+}
 // REQ-1302: search and Strategy filter apply across all sections and combine with the New filter.
 const search = ref('')
 const strategyFilter = ref('')
@@ -471,6 +487,16 @@ async function setArchived(id: string, name: string, value: boolean) {
                 :loading="busyId === item.id"
                 :disabled="busyId !== null"
                 @click="duplicate(item.id)"
+              />
+              <Button
+                v-if="!store.archived && statusOf(item) === 'closed'"
+                label="Convert to property"
+                size="small"
+                severity="secondary"
+                :data-testid="`convert-${item.id}`"
+                :aria-label="`Convert ${item.name} to a property`"
+                :disabled="busyId !== null"
+                @click="convert(item)"
               />
               <Button
                 :label="store.archived ? 'Unarchive' : 'Archive'"
