@@ -26,7 +26,6 @@ const listings = ref<Listing[]>([])
 const leases = ref<Lease[]>([])
 const leaseForm = ref<'' | 'new' | 'edit'>('')
 const endingLease = ref(false)
-const leasePrompt = ref(false)
 const loading = ref(true)
 const error = ref('')
 const notFound = ref(false)
@@ -71,7 +70,7 @@ async function load() {
   loading.value = true
   error.value = ''
   notFound.value = false
-  creating.value = ending.value = changingRent.value = endingLease.value = leasePrompt.value = false
+  creating.value = ending.value = changingRent.value = endingLease.value = false
   leaseForm.value = ''
   actionError.value = ''
   try {
@@ -120,7 +119,6 @@ async function confirmEnd(reason: ListingEndReason) {
     await endListing(active.value.id, reason)
     setStatus(reason === 'rented' ? 'leased' : 'vacant')
     ending.value = false
-    leasePrompt.value = reason === 'rented'
     void focusTitle()
     await refreshListings()
   } catch (e) {
@@ -133,11 +131,17 @@ async function confirmEnd(reason: ListingEndReason) {
   }
 }
 
-async function leaseSaved() {
+async function leaseSaved(saved: Lease) {
+  const created = leaseForm.value === 'new'
   leaseForm.value = ''
-  leasePrompt.value = false
+  if (created) setStatus('leased')
+  leases.value = [saved, ...leases.value.filter((l) => l.id !== saved.id)]
   void focusTitle()
-  await load() // unit and listing status may have changed with the lease
+  try {
+    await loadListings()
+  } catch {
+    // the lease is saved; keep the local state rather than report a failed write
+  }
 }
 
 async function leaseConflict() {
@@ -234,10 +238,6 @@ watch([propertyId, unitId], load)
       <Button v-if="unit.status === 'vacant' && !active && !propertyArchived" label="Take offline" severity="secondary" data-testid="unit-offline" :disabled="busy" @click="changeStatus('offline')" />
       <Button v-if="(unit.status === 'offline' || unit.status === 'leased') && !propertyArchived" label="Mark vacant" severity="secondary" data-testid="unit-vacant" :disabled="busy" @click="changeStatus('vacant')" />
     </div>
-    <Message v-if="leasePrompt && !leaseForm" severity="info" data-testid="lease-prompt">
-      Listing ended as rented. Record the lease for this unit?
-      <Button label="Create lease" size="small" data-testid="lease-prompt-create" @click="leaseForm = 'new'" />
-    </Message>
     <ListingForm v-if="creating" :unit-id="unit.id" @saved="listingCreated" @conflict="listingConflict" @cancel="creating = false" />
 
     <PageSection id="lease" title="Lease">
@@ -296,6 +296,7 @@ watch([propertyId, unitId], load)
         </form>
         <div class="top-actions">
           <Button v-if="!changingRent" label="Change rent" severity="secondary" data-testid="change-rent" @click="startRentChange" />
+          <Button v-if="canLease && !leaseForm" label="Create lease from this listing" severity="secondary" data-testid="lease-from-listing" @click="leaseForm = 'new'" />
           <Button label="End listing" severity="secondary" data-testid="end-listing" @click="ending = true" />
         </div>
       </div>
