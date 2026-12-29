@@ -49,6 +49,7 @@ function parse(f: (typeof FIELDS)[number]): { ok: boolean; value: number | null 
 }
 
 async function save() {
+  if (saving.value) return
   status.value = ''
   errors.value = { monthly_cash_flow_target: '', dscr_target: '' }
   const cf = parse(FIELDS[0]!)
@@ -74,6 +75,7 @@ async function save() {
 const resetField = (k: Key) => {
   text.value[k] = ''
   errors.value[k] = ''
+  status.value = ''
 }
 </script>
 
@@ -97,6 +99,7 @@ const resetField = (k: Key) => {
         <InputText
           :id="`ds-${f.key}`"
           v-model="text[f.key]"
+          @input="status = ''"
           inputmode="decimal"
           autocomplete="off"
           :placeholder="f.builtIn(state)"
