@@ -17,3 +17,4 @@ Append-only. Format: `YYYY-MM-DD HH:MM | unit | event | detail`.
 - 2026-12-29 | H8 | Assigned; worktree ../wt-H8
 - 2026-12-29 | H8 | Coder reported 33947c2; coordinator re-ran unit, type-check, lint; in-review
 - 2026-12-29 | H8 | Reviewer APPROVE (3 Minor: Pipeline highlight imprecise for quick/settings, no primary-nav assertion). Gate: unit 1071, type-check, lint, build green. Merged; closed
+- 2026-12-29 | H1 | Coder reported 16f6892; coordinator re-ran backend and frontend unit; in-review. Out-of-scope: schemas/evaluations.py validator (fix put in router)
