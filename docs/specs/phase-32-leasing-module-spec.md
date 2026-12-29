@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft (awaiting owner approval, 2026-12-28)
+Approved (2026-12-28)
 
 ## Problem and Goals
 
