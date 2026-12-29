@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
@@ -13,7 +13,7 @@ import { formatTimestamp, statusLabel } from '@/format'
 import { matchesText, sortTime } from '@/tableUtils'
 
 const route = useRoute()
-const id = String(route.params.id)
+const id = ref(String(route.params.id))
 const items = ref<ActivityItem[]>([])
 const next = ref<number | null>(null)
 const loading = ref(true)
@@ -26,25 +26,28 @@ const LABELS: Record<ActivityItem['event_type'], string> = {
 }
 
 async function load(offset = 0) {
+  const forId = id.value
   loading.value = true
   error.value = ''
   try {
-    const page = await listActivity(id, offset)
+    const page = await listActivity(forId, offset)
+    if (forId !== id.value) return // stale: the route moved to another deal
     items.value = offset === 0 ? page.items : [...items.value, ...page.items]
     next.value = page.next_offset
   } catch (e) {
+    if (forId !== id.value) return
     error.value = e instanceof ApiError ? e.message : 'Could not load activity.'
   } finally {
-    loading.value = false
+    if (forId === id.value) loading.value = false
   }
 }
 
 // Status changes have no record page; the other events link to their snapshot or decision.
 const linkFor = (e: ActivityItem) =>
   e.source_record_id && e.event_type === 'analysis_saved'
-    ? { name: 'deal-snapshot', params: { id, kind: 'analysis', recordId: e.source_record_id } }
+    ? { name: 'deal-snapshot', params: { id: id.value, kind: 'analysis', recordId: e.source_record_id } }
     : e.source_record_id && e.event_type === 'decision_recorded'
-      ? { name: 'deal-snapshot', params: { id, kind: 'decision', recordId: e.source_record_id } }
+      ? { name: 'deal-snapshot', params: { id: id.value, kind: 'decision', recordId: e.source_record_id } }
       : null
 
 const eventText = (e: ActivityItem) =>
@@ -54,6 +57,13 @@ const filter = ref('')
 const rows = computed(() => items.value.map((e) => ({ ...e, ts: sortTime(e.created_at), eventText: eventText(e), link: linkFor(e) })).filter((r) => matchesText(filter.value, r.eventText)))
 
 onMounted(() => load())
+watch(() => route.params.id, (v) => {
+  id.value = String(v)
+  items.value = []
+  next.value = null
+  filter.value = ''
+  void load()
+})
 </script>
 
 <template>

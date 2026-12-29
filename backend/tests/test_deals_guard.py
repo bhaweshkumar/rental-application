@@ -3,7 +3,7 @@ import uuid
 
 import pytest
 
-from tests.test_evaluation_decisions_api import FILLED, _create, _put, _user  # noqa: F401
+from tests.test_evaluation_decisions_api import FILLED, _create, _decide, _put, _save, _user  # noqa: F401
 
 
 @pytest.fixture(name="h")
@@ -47,3 +47,26 @@ def test_plain_deal_still_accepts_status_change(client, h):
                                                                         "operation_id": str(uuid.uuid4())})
 
     assert r.status_code != 409
+
+
+def test_archived_evaluation_put_save_decide_return_409(client, h):
+    eid = _evaluation(client, h)
+    client.post(f"/api/v1/evaluations/{eid}/archive", headers=h)
+    rs = [
+        _put(client, h, eid, 2, FILLED),
+        _save(client, h, eid, 2),
+        _decide(client, h, eid, 2, "investigate_further"),
+    ]
+    for r in rs:
+        assert r.status_code == 409, r.text
+        assert r.json()["error"]["detail"][0]["code"] == "EVALUATION_ARCHIVED"
+
+
+def test_archived_plain_deal_put_returns_409(client, h):
+    d = client.post("/api/v1/deals", headers=h, json={"address": "9 Pine St", "asset_type": "sfh", "deal_data": {}})
+    assert d.status_code == 200, d.text
+    did = d.json()["data"]["id"]
+    assert client.post(f"/api/v1/deals/{did}/archive", headers=h).status_code == 200
+    r = client.put(f"/api/v1/deals/{did}", headers=h, json={"expected_revision": 1, "address": "10 Pine St"})
+    assert r.status_code == 409
+    assert r.json()["error"]["detail"][0]["code"] == "EVALUATION_ARCHIVED"

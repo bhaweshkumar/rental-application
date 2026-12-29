@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import EvaluationTabs from '@/components/EvaluationTabs.vue'
@@ -7,24 +7,38 @@ import { ApiError, getAnalysis, getDecision, type AnalysisDetail, type DecisionS
 import { assessmentLabel, DECISION_LABELS, formatCurrency, formatNumber, formatPercent, formatRatio, formatTimestamp, WARNING_LABELS } from '@/format'
 
 const route = useRoute()
-const id = String(route.params.id)
-const kind = String(route.params.kind)
-const recordId = String(route.params.recordId)
+const id = computed(() => String(route.params.id))
+const kind = computed(() => String(route.params.kind))
+const recordId = computed(() => String(route.params.recordId))
 const loading = ref(true)
 const error = ref('')
 const analysis = ref<AnalysisDetail | null>(null)
 const decision = ref<(DecisionSummary & { payload: Record<string, unknown> | null }) | null>(null)
 
-onMounted(async () => {
+// Reloads when any route param changes (the component is reused); a response for a superseded key is dropped.
+async function load() {
+  const key = `${id.value}/${kind.value}/${recordId.value}`
+  const stale = () => key !== `${id.value}/${kind.value}/${recordId.value}`
+  loading.value = true
+  error.value = ''
+  analysis.value = null
+  decision.value = null
   try {
-    if (kind === 'decision') decision.value = await getDecision(id, recordId)
-    else analysis.value = await getAnalysis(id, recordId)
+    if (kind.value === 'decision') {
+      const d = await getDecision(id.value, recordId.value)
+      if (!stale()) decision.value = d
+    } else {
+      const a = await getAnalysis(id.value, recordId.value)
+      if (!stale()) analysis.value = a
+    }
   } catch (e) {
+    if (stale()) return
     error.value = e instanceof ApiError && e.status === 404 ? 'This record is unavailable.' : 'Could not load this record.'
   } finally {
-    loading.value = false
+    if (!stale()) loading.value = false
   }
-})
+}
+watch(() => [route.params.id, route.params.kind, route.params.recordId], load, { immediate: true })
 
 interface EvalPayload {
   status: string
@@ -140,8 +154,8 @@ const METRIC_LABELS: Record<string, string> = {
   cap_rate: 'Cap rate', cash_on_cash: 'Cash-on-cash return', dscr: 'DSCR', total_cash_required: 'Total cash required',
 }
 // D11: the report opens the analysis itself, or the one a decision recorded; no id means no link.
-const reportSnapshotId = computed(() => (kind === 'decision' ? decision.value?.snapshot_id : recordId))
-const title = computed(() => (kind === 'decision' ? `Decision: ${DECISION_LABELS[decision.value?.decision_type ?? ''] ?? ''}` : 'Saved analysis'))
+const reportSnapshotId = computed(() => (kind.value === 'decision' ? decision.value?.snapshot_id : recordId.value))
+const title = computed(() => (kind.value === 'decision' ? `Decision: ${DECISION_LABELS[decision.value?.decision_type ?? ''] ?? ''}` : 'Saved analysis'))
 </script>
 
 <template>
