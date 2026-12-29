@@ -15,7 +15,7 @@ Phase 31 records properties, units, and listings. A unit that is rented has no r
 - A lease on a unit: tenant name and contact, term (fixed dates or month-to-month), monthly rent with change history, security deposit, notes.
 - Create a lease directly on a vacant unit, or from an active listing (which ends as rented in the same step).
 - End a lease (completed or terminated), which frees the unit.
-- A lease section on the unit detail screen, and a prompt when ending a listing as rented.
+- A lease section on the unit detail screen, and a Create lease from this listing action on an active listing.
 
 ### Out of scope
 
@@ -35,6 +35,7 @@ Single owner (local mode, owner id via `_deal_owner_id`). Scenarios: rent out a 
 - D6: Term: `month_to_month` true means `end_on` is null; otherwise `end_on` is required and after `start_on`. Expiry is displayed (`days_remaining`) and never ends a lease automatically.
 - D7: Rent changes mirror listing rent history: a change appends a row (old, new, changed_on); edits are last-write-wins.
 - D8: Archiving a property or unit is blocked while it has an active lease (409).
+- D10 (ruling, 2026-12-28): found by L4 review: a post-end prompt would always return 409, so the entry point is the active listing, not the ended one. Cost if wrong: a unit ended as rented by hand has no lease record until the owner marks it vacant and creates one.
 - D9: Manual unit status change to `leased` stays blocked; `leased` is set only by creating a lease (or ending a listing as rented, as in Phase 31).
 
 ## API Contract (binding for parallel units)
@@ -76,7 +77,7 @@ Limits: tenant_name 1 to 200 chars (trimmed); email at most 254; phone at most 4
 
 ### REQ-3205: Lease screens
 
-- Behavior: lease card on unit detail (tenant, term, rent, deposit, days remaining, history), New lease and Edit forms, End lease dialog with confirmation, Change rent; a Create lease prompt after ending a listing as rented.
+- Behavior: lease card on unit detail (tenant, term, rent, deposit, days remaining, history), New lease and Edit forms, End lease dialog with confirmation, Change rent; a "Create lease from this listing" button on the active-listing card (the backend ends the listing as rented in the same step). Ending a listing manually as rented (Phase 31) shows no lease prompt, because the unit is then `leased` and D3 blocks creation.
 - Acceptance criteria: Phase 30 design system only (tokens, shared components); form limits match the API; failed reload after a successful write is not reported as a failed write; double clicks send one request; h1 present in every state; axe clean at 320 and 1280 px.
 
 ### REQ-3206: Journey and docs

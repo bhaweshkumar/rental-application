@@ -5,3 +5,4 @@ Append-only. Format: `YYYY-MM-DD HH:MM | unit | event | detail`.
 2026-12-28 22:13 | L1,L3 | assigned | owner approved spec; wave one, worktrees ../wt-rental-L1, ../wt-rental-L3
 2026-12-28 22:16 | L3 | in-review | coder done; coordinator reran vitest+type-check. Ruling: LeaseInput has no listing_id, spec D3 ends active listing by unit
 2026-12-28 22:19 | L3 | APPROVE+merged+closed into agents/p32-leasing | deferred minors: create/update bodies not asserted; createLease error mapping untested; limits constants left to L4. Ruling: units merge to integration branch agents/p32-leasing; main needs owner yes
+2026-12-28 22:22 | L4 | in-review | Ruling D10: create-lease entry is a button on the active listing card, not a prompt after ending rented (would 409)
