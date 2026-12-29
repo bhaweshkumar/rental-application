@@ -11,7 +11,7 @@ import { useEvaluationsStore } from '@/stores/evaluations'
 
 const store = useEvaluationsStore()
 onMounted(() => store.load())
-const stepPath = (id: string, step: string) => `/app/deals/${id}/${step}`
+const stepPath = (id: string, step: string) => `/app/deals/${encodeURIComponent(id)}/${step}`
 </script>
 
 <template>
