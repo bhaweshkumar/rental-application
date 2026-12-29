@@ -16,4 +16,4 @@ Only the coordinator edits this file. States: todo, assigned, in-review, changes
 | H5 | Integrations, providers, webhooks (audit only) | todo | - | aidlc/H5 | needs-human (audit only) |
 | H6 | Reports, navigation, shell, sub-menus, command palette | closed | - | aidlc/H6 |  |
 | H7 | E2E walkthrough of every Deals and Settings route | todo | H1,H2,H3,H4,H6 | aidlc/H7 |  |
-| H8 | Sub-menu highlight and HomeView link encoding | todo | H6 | aidlc/H8 | from H6 review |
+| H8 | Sub-menu highlight and HomeView link encoding | assigned | H6 | aidlc/H8 | from H6 review |

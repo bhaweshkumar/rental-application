@@ -14,3 +14,4 @@ Append-only. Format: `YYYY-MM-DD HH:MM | unit | event | detail`.
 - 2026-12-29 | H1,H2,H3,H4,H6 | Assigned wave one; worktrees ../wt-<id>, branches aidlc/<id> off agents/p33-hardening
 - 2026-12-29 | H6 | Coder reported 662f7d3; coordinator re-ran unit tests, type-check, lint (0 errors); in-review. Out-of-scope defect: workspaceNav.ts DEAL_ROUTES
 - 2026-12-29 | H6 | Reviewer APPROVE (3 Minor). Merged to agents/p33-hardening; closed. Ruling: workspaceNav gap + HomeView encode go to new unit H8 (out of H6 scope); cost if wrong: highlight gap stays until H8 lands. Minors deferred: audit doc omits 6 reviewed files, ShortcutHelp could use ModalDialog
+- 2026-12-29 | H8 | Assigned; worktree ../wt-H8
