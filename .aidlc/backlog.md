@@ -4,3 +4,8 @@ Only the coordinator edits this file. States: todo, assigned, in-review, changes
 
 | ID | Title | Status | Depends on | Branch | Notes |
 |----|-------|--------|------------|--------|-------|
+| L1 | Lease model and migration 0009 | todo | - | | |
+| L2 | Lease repo, service, router | todo | L1 | | |
+| L3 | Frontend client types and calls | todo | - | | |
+| L4 | Lease screens on unit detail | todo | L3 | | |
+| L5 | E2E journey, a11y, docs | todo | L2, L4 | | |
