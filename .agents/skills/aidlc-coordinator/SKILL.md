@@ -20,7 +20,7 @@ Repeat until no unit is `todo`/`assigned`/`in-review`/`changes`:
 1. Pick `todo` units whose dependencies are `closed`, excluding `needs-human`. Reject any pair with overlapping scope files (defer one).
 2. For each, create a worktree and branch (`git worktree add ../wt-<id> -b aidlc/<id>`), set `assigned`, log it, and spawn `aidlc-coder` with the brief path and worktree path. Spawn independent units in one message, in parallel.
 3. On the coder's report, set `in-review`. Re-run the unit's test command yourself in the worktree; do not trust the report alone.
-4. Spawn `aidlc-reviewer` with the brief and branch. Pass the diff and test output only, not the coder's reasoning.
+4. Spawn `aidlc-reviewer` with the brief and branch. Tell it to diff with the merge-base (`git diff main...aidlc/<id>`), because `main` moves when other units merge or the backlog is committed. Pass the diff and test output only, not the coder's reasoning.
 5. `APPROVE`: set `approved`. `CHANGES`: set `changes`, give the findings to a fresh `aidlc-coder` for one fix pass, then re-review. A second `CHANGES` sets `needs-human`; stop that unit.
 6. Log every step to `.aidlc/audit.md` (date, unit, event, verdict, evidence).
 
