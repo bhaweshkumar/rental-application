@@ -17,6 +17,12 @@ const PATHS: Record<NavIconName | 'chevron', string> = {
   maintenance: 'M3 21l9-9M13 4l7 7-3 3-7-7z',
   sales: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',
+  pipeline: 'M4 5h16M4 12h10M4 19h6',
+  plus: 'M12 5v14M5 12h14',
+  compare: 'M8 4v16M16 4v16M4 8l4-4 4 4M12 16l4 4 4-4',
+  import: 'M12 3v12M7 10l5 5 5-5M4 20h16',
+  market: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  panel: 'M3 5h18v14H3zM9 5v14M15 10l-2 2 2 2',
   chevron: 'M9 6l6 6-6 6',
 }
 </script>

@@ -38,12 +38,19 @@ describe('navigation icons and hierarchy (REQ-1104 amendment)', () => {
     }
   })
 
-  it('renders no icon on sub-entries and indents them', async () => {
+  it('gives every sub-entry a decorative icon and indents them (REQ-1104, Phase 34)', async () => {
+    const children = NAV.flatMap((e) => e.children ?? [])
+    expect(children.length).toBeGreaterThan(0)
+    expect(children.every((c) => c.icon)).toBe(true)
     const w = await shell('/app/deals')
     const sub = w.get('ul.sub')
     expect(sub.classes()).toContain('sub-indent')
-    expect(sub.findAll('svg')).toHaveLength(0)
-    expect(sub.findAll('a').every((a) => a.classes().includes('sub-item'))).toBe(true)
+    const links = sub.findAll('a')
+    expect(links).toHaveLength(children.length)
+    for (const a of links) {
+      expect(a.classes()).toContain('sub-item')
+      expect(a.get('svg').attributes('aria-hidden')).toBe('true')
+    }
   })
 
   it('shows a decorative chevron on a parent and keeps its accessible name', async () => {

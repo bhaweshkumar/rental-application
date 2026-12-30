@@ -84,6 +84,7 @@ const crumbs = computed<Crumb[]>(() => {
                 :class="{ active: isCurrent(child) }"
                 :aria-current="current(child, true)"
               >
+                <NavIcon v-if="child.icon" :name="child.icon" />
                 {{ child.label }}
                 <span v-if="child.status === 'planned'" class="soon">Coming soon</span>
               </RouterLink>
