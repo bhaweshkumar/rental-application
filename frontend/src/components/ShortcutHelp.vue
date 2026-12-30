@@ -6,7 +6,7 @@ const close = () => (helpOpen.value = false)
 </script>
 
 <template>
-  <ModalDialog :open="helpOpen" title="Keyboard shortcuts" data-testid="shortcut-help" @close="close">
+  <ModalDialog :open="helpOpen" title="Keyboard shortcuts" data-testid="shortcut-help" dismiss-on-backdrop @close="close">
     <div>
       <dl>
         <template v-for="c in NAV_COMMANDS" :key="c.to">

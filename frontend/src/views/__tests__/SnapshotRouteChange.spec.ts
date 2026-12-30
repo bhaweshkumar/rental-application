@@ -34,15 +34,17 @@ describe('SnapshotView route reuse', () => {
     w.unmount()
   })
 
-  it('keeps the old record on screen, with no Loading flash, while the next one loads', async () => {
+  it('hides the old record and its report link, showing Loading, while the next one loads', async () => {
     route.params.recordId = 'r1'
     vi.mocked(getAnalysis).mockResolvedValueOnce(rec('A') as never)
     const w = mountIt()
     await flushPromises()
     vi.mocked(getAnalysis).mockImplementationOnce(() => new Promise(() => {}))
+    expect(w.find('[data-testid="open-report"]').exists()).toBe(true)
     route.params.recordId = 'r3'
     await flushPromises()
-    expect(w.text()).not.toContain('Loading')
-    expect(w.text()).toContain('Recorded')
+    expect(w.find('[data-testid="open-report"]').exists()).toBe(false)
+    expect(w.text()).not.toContain('Recorded')
+    expect(w.text()).toContain('Loading')
   })
 })

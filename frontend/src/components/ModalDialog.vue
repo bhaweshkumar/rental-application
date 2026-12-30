@@ -3,7 +3,7 @@ import { nextTick, ref, toRef, watch } from 'vue'
 
 import { useFocusReturn } from '@/composables/useFocusReturn'
 
-const props = defineProps<{ open: boolean; title: string }>()
+const props = defineProps<{ open: boolean; title: string; dismissOnBackdrop?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const panel = ref<HTMLElement | null>(null)
 const titleId = `dlg-${Math.random().toString(36).slice(2)}`
@@ -33,7 +33,7 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div v-if="open" class="backdrop">
+  <div v-if="open" class="backdrop" @click.self="dismissOnBackdrop && emit('close')">
     <div ref="panel" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1" class="panel" @keydown="onKey">
       <h2 :id="titleId">{{ title }}</h2>
       <slot />

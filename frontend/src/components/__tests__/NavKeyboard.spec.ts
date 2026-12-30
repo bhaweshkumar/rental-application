@@ -71,9 +71,20 @@ describe('sidebar chord (REQ-1106)', () => {
   it('shortcut help is a ModalDialog that closes on Escape', async () => {
     helpOpen.value = true
     await flushPromises()
-    const dlg = document.querySelector('[data-testid="shortcut-help"] [role="dialog"], [role="dialog"]')!
+    const dlg = document.querySelector('[data-testid="shortcut-help"] [role="dialog"]')!
     expect(dlg.textContent).toContain('Keyboard shortcuts')
     dlg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(helpOpen.value).toBe(false)
+  })
+
+  it('shortcut help closes on a backdrop click but not a panel click', async () => {
+    helpOpen.value = true
+    await flushPromises()
+    document.querySelector<HTMLElement>('[data-testid="shortcut-help"] [role="dialog"]')!.click()
+    await flushPromises()
+    expect(helpOpen.value).toBe(true)
+    document.querySelector<HTMLElement>('[data-testid="shortcut-help"]')!.click()
     await flushPromises()
     expect(helpOpen.value).toBe(false)
   })

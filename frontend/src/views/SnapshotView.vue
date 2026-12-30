@@ -21,17 +21,18 @@ async function load() {
   const stale = () => key !== `${id.value}/${kind.value}/${recordId.value}`
   loading.value = true
   error.value = ''
+  analysis.value = null
+  decision.value = null
   try {
     if (kind.value === 'decision') {
       const d = await getDecision(id.value, recordId.value)
-      if (!stale()) { decision.value = d; analysis.value = null }
+      if (!stale()) decision.value = d
     } else {
       const a = await getAnalysis(id.value, recordId.value)
-      if (!stale()) { analysis.value = a; decision.value = null }
+      if (!stale()) analysis.value = a
     }
   } catch (e) {
     if (stale()) return
-    analysis.value = decision.value = null
     error.value = e instanceof ApiError && e.status === 404 ? 'This record is unavailable.' : 'Could not load this record.'
   } finally {
     if (!stale()) loading.value = false
@@ -160,7 +161,7 @@ const title = computed(() => (kind.value === 'decision' ? `Decision: ${DECISION_
 <template>
   <h1 tabindex="-1">{{ title }}</h1>
   <EvaluationTabs current="history" :id="id" />
-  <p v-if="loading && !payload" role="status">Loading…</p>
+  <p v-if="loading" role="status">Loading…</p>
   <p v-else-if="error" role="alert">{{ error }}</p>
   <template v-else-if="payload">
     <p>
