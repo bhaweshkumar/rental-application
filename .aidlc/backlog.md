@@ -28,4 +28,4 @@ Only the coordinator edits this file. States: todo, assigned, in-review, changes
 | F9 | Money/Pct fields reject bool (StrictFloat) across Flip/Wholesale/Str/Multifamily/Expense/Financing inputs; check generated client types and frontend payloads first | closed | F1 | aidlc/F9 | from F1 review |
 | M1A | Leasing hub backend endpoints | closed | - | aidlc/M1A | Track M, M1 |
 | M1B | Leasing hub screen and nav | closed | - | aidlc/M1B | Track M, M1 |
-| M1C | Leasing hub journey, scan, docs | assigned | M1A, M1B | aidlc/M1C | Track M, M1 |
+| M1C | Leasing hub journey, scan, docs | closed | M1A, M1B | aidlc/M1C | Track M, M1 |

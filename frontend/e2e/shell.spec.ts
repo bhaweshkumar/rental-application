@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const PLANNED = ['Portfolio', 'Leasing', 'Stays', 'Rent & Ledger', 'Maintenance', 'Sales']
+const PLANNED = ['Portfolio', 'Stays', 'Rent & Ledger', 'Maintenance', 'Sales']
 
 test('old bookmarks redirect to the workspace routes and keep the query', async ({ page }) => {
   await page.goto('/')
