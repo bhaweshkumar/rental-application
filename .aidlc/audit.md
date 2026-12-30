@@ -29,3 +29,5 @@ Append-only. Format: `YYYY-MM-DD HH:MM | unit | event | detail`.
 
 - 2026-12-29 H5: assigned (user asked to run; audit only, no code changes, no secret reads). Integration branch agents/h5-audit.
 - 2026-12-29 | H5 | Reviewer APPROVE (5 Minor: audit cites line numbers against 1d7fcb3 not tip a5a1cc6; latin-1 header secret compare unexercised; no-logging claim from grep only; rentcast.py and lead_intake_service.py not read line by line; criterion 2 vacuous, audit only). Coordinator re-ran backend 107 passed, vitest SettingsView 14 passed; full suites not run (doc-only diff). Merged to agents/h5-audit; closed. Findings D1-D3 (Medium, SettingsView) recorded, not fixed.
+
+- 2026-12-29 Inception: user approved Track F (F1-F8) and module scope 'record-keeping only', order M1..M6. F5, F6 wait for sign-off. Wave one: F1,F2,F3,F4,F7,F8. Integration branch agents/p35-findings. Ruling: Track M specs drafted one at a time, each needing user approval before coding.
