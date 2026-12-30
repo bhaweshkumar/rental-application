@@ -28,6 +28,18 @@ const mobile = ref(false)
 const rail = computed(() => collapsed.value && !mobile.value)
 const tipOff = ref(false)
 let mq: MediaQueryList | undefined
+const NAV_KEYS = ['ArrowDown', 'ArrowUp', 'Home', 'End']
+// Escape dismisses rail tooltips; arrows, Home and End move focus between the visible nav controls.
+function onNavKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') tipOff.value = true
+  if (!NAV_KEYS.includes(e.key)) return
+  const items = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('a.nav-item, button')]
+  const i = items.indexOf(e.target as HTMLElement)
+  if (i < 0) return
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? Math.min(i + 1, items.length - 1) : Math.max(i - 1, 0)
+  e.preventDefault()
+  items[next]?.focus()
+}
 const syncMobile = () => (mobile.value = mq?.matches ?? false)
 
 const route = useRoute()
@@ -95,7 +107,7 @@ const crumbs = computed<Crumb[]>(() => {
       class="nav"
       :class="{ open: menuOpen, 'tip-dismissed': tipOff }"
       aria-label="Primary"
-      @keydown.esc="tipOff = true"
+      @keydown="onNavKey"
       @mouseover="tipOff = false"
       @focusin="tipOff = false"
     >

@@ -27,8 +27,10 @@ const close = () => (helpOpen.value = false)
         <dd><kbd>?</kbd></dd>
         <dt>Command palette</dt>
         <dd><kbd>Cmd+K</kbd> or <kbd>Ctrl+K</kbd></dd>
+        <dt>Toggle sidebar</dt>
+        <dd><kbd>Cmd+B</kbd> or <kbd>Ctrl+B</kbd></dd>
       </dl>
-      <p>Single-key shortcuts can be turned off in Settings. Cmd or Ctrl+K always works.</p>
+      <p>Single-key shortcuts can be turned off in Settings. Cmd or Ctrl+K and Cmd or Ctrl+B always work.</p>
       <button ref="closeButton" type="button" @click="close">Close</button>
     </div>
   </div>

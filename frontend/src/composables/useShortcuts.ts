@@ -1,6 +1,8 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+import { toggleSidebar } from '@/composables/useNavState'
+
 export const SHORTCUTS_KEY = 'rental.shortcuts'
 export const G_TIMEOUT_MS = 1500
 
@@ -54,6 +56,13 @@ export function useShortcuts() {
       e.preventDefault()
       helpOpen.value = false
       paletteOpen.value = !paletteOpen.value
+      return
+    }
+    // Cmd/Ctrl+B (REQ-1106) is also a modifier chord; it must not steal the key from a field or dialog.
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b') {
+      if (typing(e.target) || dialogOpen()) return
+      e.preventDefault()
+      toggleSidebar()
       return
     }
     if (!shortcutsEnabled.value || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return
