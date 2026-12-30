@@ -222,6 +222,7 @@ describe('collapsible sidebar and sub-menus (Phase 34)', () => {
     expect(btn.attributes('aria-controls')).toBe(list.attributes('id'))
     await btn.trigger('click')
     expect(btn.attributes('aria-expanded')).toBe('false')
+    expect(btn.attributes('aria-controls')).toBeUndefined()
     expect(w.find('ul.sub').exists()).toBe(false)
     expect(w.vm.$route.path).toBe('/app/deals/compare')
     expect(primary(w).findAll('[aria-current="page"]').map((el) => el.text())).toEqual(['Deals'])
