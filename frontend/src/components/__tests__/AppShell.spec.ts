@@ -39,7 +39,7 @@ describe('AppShell navigation (REQ-803)', () => {
     expect(primary(w).findAll('.nav-row > a').map((a) => a.text().replace(' Coming soon', ''))).toEqual([
       'Home', 'Deals', 'Portfolio', 'Inbox', 'Reports', 'Listings', 'Leasing', 'Stays', 'Rent & Ledger', 'Maintenance', 'Sales', 'Settings',
     ])
-    expect(primary(w).findAll('.soon')).toHaveLength(6)
+    expect(primary(w).findAll('.soon')).toHaveLength(5)
     expect(primary(w).find('a[href="/app/rent"]').exists()).toBe(true)
     expect(w.findAll('[aria-disabled="true"]')).toHaveLength(0)
   })
@@ -51,10 +51,17 @@ describe('AppShell navigation (REQ-803)', () => {
     expect(link.attributes('aria-current')).toBe('page')
   })
 
-  it('marks the open planned module as the current page', async () => {
+  it('Leasing is live: no "Coming soon" and current (Phase 35)', async () => {
     const w = await shell('/app/leasing')
-    expect(primary(w).findAll('[aria-current="page"]').map((el) => el.text())).toEqual(['Leasing Coming soon'])
-    expect(crumbText(w)).toEqual(['Home', 'Leasing'])
+    const link = primary(w).find('a[href="/app/leasing"]')
+    expect(link.text()).toBe('Leasing')
+    expect(link.attributes('aria-current')).toBe('page')
+  })
+
+  it('marks the open planned module as the current page', async () => {
+    const w = await shell('/app/stays')
+    expect(primary(w).findAll('[aria-current="page"]').map((el) => el.text())).toEqual(['Stays Coming soon'])
+    expect(crumbText(w)).toEqual(['Home', 'Stays'])
   })
 
   it('shows the Deals sub-entries by default on any route (Phase 34 REQ-1103)', async () => {

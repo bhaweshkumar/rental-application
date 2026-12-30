@@ -6,7 +6,7 @@ import { legacyRedirectRoutes } from './legacyRedirects'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    section?: 'home' | 'deals' | 'reports' | 'listings' | 'settings'
+    section?: 'home' | 'deals' | 'reports' | 'listings' | 'leasing' | 'settings'
     title?: string
   }
 }
@@ -52,6 +52,8 @@ export const routes: RouteRecordRaw[] = [
   { path: '/app/listings', name: 'module-listings', component: () => import('@/views/PropertiesView.vue'), meta: { section: 'listings', title: 'Listings' } },
   { path: '/app/listings/:propertyId', name: 'property-detail', component: () => import('@/views/PropertyDetailView.vue'), meta: { section: 'listings', title: 'Property' } },
   { path: '/app/listings/:propertyId/units/:unitId', name: 'unit-detail', component: () => import('@/views/UnitDetailView.vue'), meta: { section: 'listings', title: 'Unit' } },
+  // Phase 35: Leasing is live; module-leasing keeps its route name.
+  { path: '/app/leasing', name: 'module-leasing', component: () => import('@/views/LeasingView.vue'), meta: { section: 'leasing', title: 'Leasing' } },
   // REQ-809: planned modules open one shared placeholder until their own spec ships.
   ...PLANNED_ENTRIES.map((e) => ({
     path: e.path,
