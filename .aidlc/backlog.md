@@ -25,4 +25,4 @@ Only the coordinator edits this file. States: todo, assigned, in-review, changes
 | F8 | Test debt from hardening reviews | assigned | - | aidlc/F8 | Track F |
 | F5 | Integrations UI polish (secrets: needs sign-off) | needs-human | - | aidlc/F5 | Track F (secrets; waits for sign-off) |
 | F6 | Webhook backend hardening (secrets: needs sign-off) | needs-human | - | aidlc/F6 | Track F (secrets; waits for sign-off) |
-| F9 | Money/Pct fields reject bool (StrictFloat) across Flip/Wholesale/Str/Multifamily/Expense/Financing inputs; check generated client types and frontend payloads first | todo | F1 | aidlc/F9 | from F1 review |
+| F9 | Money/Pct fields reject bool (StrictFloat) across Flip/Wholesale/Str/Multifamily/Expense/Financing inputs; check generated client types and frontend payloads first | assigned | F1 | aidlc/F9 | from F1 review |
