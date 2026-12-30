@@ -107,7 +107,11 @@ Rulings I made, open to correction:
   that it cannot be shown again), a Delete button, and a note that the app does
   not expose itself publicly. My Properties rows with a lead show a "Lead" tag.
   The Property step shows a read-only "Lead details" block. All controls have
-  accessible names and focus handling.
+  accessible names and focus handling. Rotate (when a secret exists) and Delete ask
+  for confirmation in a dialog before acting, because they stop the old secret at
+  once (Phase 33 audit H5 D3). A failed consent save reverts the checkbox, and
+  removing the key or turning consent off clears the shown test and lookup
+  results (D1, D2).
 
 ## Financial and data constraints
 

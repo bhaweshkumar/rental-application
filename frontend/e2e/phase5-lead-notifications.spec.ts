@@ -1,13 +1,20 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 // Phase 5e lead notifications (docs/specs/phase-5-lead-notifications-spec.md, REQ-541 to REQ-548).
 // Written but NOT executed in the authoring session: the owner's servers occupy :8000 and :5173, and
 // Playwright reuses them. Run after stopping them: NODE_USE_SYSTEM_CA=1 npm run test:e2e
 const tag = () => Math.random().toString(36).slice(2, 8)
 
+
+// Rotating an existing secret asks first (H5 D3); a first Generate does not.
+async function generateSecret(page: Page) {
+  await page.getByTestId('webhook-generate').click()
+  if (await page.getByTestId('webhook-confirm').isVisible()) await page.getByTestId('webhook-confirm').click()
+}
+
 test('badge counts new leads, opening one clears it, Mark all seen clears the rest', async ({ page, request }) => {
   await page.goto('/app/settings/integrations')
-  await page.getByTestId('webhook-generate').click()
+  await generateSecret(page)
   const secret = (await page.getByTestId('webhook-secret').textContent()) ?? ''
   const post = (address: string) =>
     request.post('http://localhost:8000/api/v1/webhooks/leads', { data: { address, contact_name: 'Dummy Seller' }, headers: { 'X-Webhook-Secret': secret } })

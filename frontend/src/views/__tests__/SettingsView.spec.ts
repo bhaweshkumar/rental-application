@@ -161,6 +161,7 @@ describe('SettingsView', () => {
       expect(w.find('[data-testid=webhook-secret]').exists()).toBe(false)
       m.deleteWebhookSecret.mockResolvedValue(hookOff)
       await w.get('[data-testid=webhook-delete]').trigger('click')
+      await w.get('[data-testid=webhook-confirm]').trigger('click')
       await flushPromises()
       expect(w.get('[data-testid=webhook-state]').text()).toContain('off')
       expect(w.find('[data-testid=webhook-delete]').exists()).toBe(false)
@@ -170,12 +171,14 @@ describe('SettingsView', () => {
       const w = await view(off, { ...hookOff, configured: true, key_hint: 'wxyz' })
       m.generateWebhookSecret.mockResolvedValue({ ...hookOff, configured: true, key_hint: 'wxyz', secret: 'dummy-secret-abcdwxyz' })
       await w.get('[data-testid=webhook-generate]').trigger('click')
+      await w.get('[data-testid=webhook-confirm]').trigger('click')
       await flushPromises()
       const vm = w.vm as unknown as { hook: Record<string, unknown> }
       expect(JSON.stringify(vm.hook)).not.toContain('dummy-secret')
       expect(vm.hook).not.toHaveProperty('secret')
       m.deleteWebhookSecret.mockResolvedValue(hookOff)
       await w.get('[data-testid=webhook-delete]').trigger('click')
+      await w.get('[data-testid=webhook-confirm]').trigger('click')
       await flushPromises()
       expect(w.find('[data-testid=webhook-secret]').exists()).toBe(false)
       expect(w.text()).not.toContain('dummy-secret')
@@ -197,9 +200,94 @@ describe('SettingsView', () => {
       await flushPromises()
       m.deleteWebhookSecret.mockResolvedValue(hookOff)
       await w.get('[data-testid=webhook-delete]').trigger('click')
+      await w.get('[data-testid=webhook-confirm]').trigger('click')
       await flushPromises()
       expect(document.activeElement).toBe(w.get('[data-testid=webhook-generate]').element)
       w.unmount()
+    })
+  })
+
+  describe('H5 hardening (Phase 33 audit D1 to D3)', () => {
+    it('D1: reverts the consent checkbox when the save fails', async () => {
+      m.setProviderConsent.mockRejectedValue(new ApiError(500, 'X', 'boom'))
+      const w = await view(saved)
+      const box = w.get('input[data-testid=consent]')
+      await box.setValue(true)
+      await flushPromises()
+      expect((box.element as HTMLInputElement).checked).toBe(false)
+      expect(w.find('[role=alert]').exists()).toBe(true)
+    })
+
+    async function withResults() {
+      m.testProvider.mockResolvedValue({ ok: true, code: null })
+      m.lookupProvider.mockResolvedValue({
+        property: { status: 'unavailable', code: 'not_found', message: 'x' },
+        rent: { status: 'unavailable', code: 'not_found', message: 'x' },
+        value: { status: 'unavailable', code: 'not_found', message: 'x' },
+      })
+      const w = await view(ready)
+      await w.get('[data-testid=test-connection]').trigger('click')
+      await w.get('input[data-testid=lookup-address]').setValue('1 Test Way')
+      await w.get('form[data-testid=lookup-form]').trigger('submit')
+      await flushPromises()
+      expect(w.find('[data-testid=test-result]').exists()).toBe(true)
+      expect(w.find('[data-testid=lookup-result]').exists()).toBe(true)
+      return w
+    }
+
+    it('D2: removing the key clears the test and lookup results', async () => {
+      const w = await withResults()
+      m.removeProviderKey.mockResolvedValue(off)
+      await w.get('[data-testid=remove-key]').trigger('click')
+      await flushPromises()
+      expect(w.find('[data-testid=test-result]').exists()).toBe(false)
+      expect(w.find('[data-testid=lookup-result]').exists()).toBe(false)
+    })
+
+    it('D2: turning consent off clears the test and lookup results', async () => {
+      const w = await withResults()
+      m.setProviderConsent.mockResolvedValue(saved)
+      await w.get('input[data-testid=consent]').setValue(false)
+      await flushPromises()
+      expect(w.find('[data-testid=test-result]').exists()).toBe(false)
+      expect(w.find('[data-testid=lookup-result]').exists()).toBe(false)
+    })
+
+    const dialog = (w: Awaited<ReturnType<typeof view>>) => w.find('[role=dialog]')
+
+    it('D3: Delete asks first; Cancel changes nothing, Confirm deletes', async () => {
+      const w = await view(off, { ...hookOff, configured: true, key_hint: 'wxyz' })
+      m.deleteWebhookSecret.mockResolvedValue(hookOff)
+      await w.get('[data-testid=webhook-delete]').trigger('click')
+      expect(dialog(w).exists()).toBe(true)
+      expect(dialog(w).text()).toContain('Lead intake stops')
+      expect(m.deleteWebhookSecret).not.toHaveBeenCalled()
+      await w.get('[data-testid=webhook-cancel]').trigger('click')
+      expect(dialog(w).exists()).toBe(false)
+      expect(m.deleteWebhookSecret).not.toHaveBeenCalled()
+      await w.get('[data-testid=webhook-delete]').trigger('click')
+      await w.get('[data-testid=webhook-confirm]').trigger('click')
+      await flushPromises()
+      expect(m.deleteWebhookSecret).toHaveBeenCalledTimes(1)
+      expect(dialog(w).exists()).toBe(false)
+    })
+
+    it('D3: Rotate asks first when a secret exists; Generate with none does not', async () => {
+      const first = await view()
+      m.generateWebhookSecret.mockResolvedValue({ ...hookOff, configured: true, key_hint: 'wxyz', secret: 'dummy-secret-abcdwxyz' })
+      await first.get('[data-testid=webhook-generate]').trigger('click')
+      await flushPromises()
+      expect(dialog(first).exists()).toBe(false)
+      expect(m.generateWebhookSecret).toHaveBeenCalledTimes(1)
+
+      m.generateWebhookSecret.mockClear()
+      const w = await view(off, { ...hookOff, configured: true, key_hint: 'wxyz' })
+      await w.get('[data-testid=webhook-generate]').trigger('click')
+      expect(dialog(w).text()).toContain('old secret stops working')
+      expect(m.generateWebhookSecret).not.toHaveBeenCalled()
+      await w.get('[data-testid=webhook-confirm]').trigger('click')
+      await flushPromises()
+      expect(m.generateWebhookSecret).toHaveBeenCalledTimes(1)
     })
   })
 })

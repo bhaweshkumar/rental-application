@@ -2,6 +2,7 @@
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 
+import ModalDialog from '@/components/ModalDialog.vue'
 import PageSection from '@/components/ui/PageSection.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
@@ -32,6 +33,12 @@ const keyInput = ref('')
 const testResult = ref('')
 const address = ref('')
 const result = ref<LookupResult | null>(null)
+const confirming = ref<'rotate' | 'delete' | null>(null)
+// Results describe the key and consent that produced them; drop them when either changes.
+const clearResults = () => {
+  result.value = null
+  testResult.value = ''
+}
 const busy = ref(false)
 const hook = ref<WebhookState | null>(null)
 const newSecret = ref('') // shown once, never stored
@@ -91,19 +98,25 @@ async function run(fn: () => Promise<void>) {
 const save = () =>
   run(async () => {
     state.value = await saveProviderKey(keyInput.value)
+    clearResults()
     keyInput.value = ''
     announce.value = 'API key saved.'
   })
 const remove = () =>
   run(async () => {
     state.value = await removeProviderKey()
+    clearResults()
     announce.value = 'API key removed.'
   })
-const toggleConsent = (e: Event) =>
-  run(async () => {
-    state.value = await setProviderConsent((e.target as HTMLInputElement).checked)
+const toggleConsent = async (e: Event) => {
+  const box = e.target as HTMLInputElement
+  await run(async () => {
+    state.value = await setProviderConsent(box.checked)
+    if (!state.value.consent) clearResults()
     announce.value = state.value.consent ? 'Sending addresses to RentCast is allowed.' : 'Sending addresses to RentCast is off.'
   })
+  box.checked = !!state.value?.consent // a failed save must not leave the box disagreeing with the server
+}
 const test = () =>
   run(async () => {
     const r = await testProvider()
@@ -137,6 +150,14 @@ const removeSecret = async () => {
   })
   await nextTick()
   genBtn.value?.$el.focus() // the Delete button is gone; buttons are enabled again only after run()
+}
+const askRotate = () => (hook.value?.configured ? (confirming.value = 'rotate') : generate())
+async function confirmed() {
+  const action = confirming.value
+  confirming.value = null
+  await nextTick()
+  if (action === 'rotate') await generate()
+  else if (action === 'delete') await removeSecret()
 }
 const copy = async () => {
   try {
@@ -253,9 +274,17 @@ const PROP_ROWS = [
         <Button type="button" label="Copy secret" severity="secondary" data-testid="webhook-copy" @click="copy" />
         <span v-if="copied" role="status">{{ copied }}</span>
       </div>
-      <Button ref="genBtn" type="button" :label="hook.configured ? 'Rotate secret' : 'Generate secret'" data-testid="webhook-generate" :disabled="busy" @click="generate" />
-      <Button v-if="hook.configured" type="button" label="Delete secret" severity="danger" data-testid="webhook-delete" :disabled="busy" @click="removeSecret" />
+      <Button ref="genBtn" type="button" :label="hook.configured ? 'Rotate secret' : 'Generate secret'" data-testid="webhook-generate" :disabled="busy" @click="askRotate" />
+      <Button v-if="hook.configured" type="button" label="Delete secret" severity="danger" data-testid="webhook-delete" :disabled="busy" @click="confirming = 'delete'" />
       <p>This app does not expose itself publicly. It listens on this computer only. To receive leads from a service such as Zapier or Make.com you must open your own tunnel, and then the secret is the only protection. Rotating the secret stops the old one at once.</p>
+      <ModalDialog :open="confirming !== null" :title="confirming === 'delete' ? 'Delete webhook secret?' : 'Rotate webhook secret?'" @close="confirming = null">
+        <p v-if="confirming === 'delete'">Lead intake stops at once, and every service using this secret will be rejected until you generate a new one. This cannot be undone.</p>
+        <p v-else>The old secret stops working at once. Update every service that sends leads to use the new one. This cannot be undone.</p>
+        <div class="actions">
+          <Button type="button" :label="confirming === 'delete' ? 'Yes, delete secret' : 'Yes, rotate secret'" severity="danger" data-testid="webhook-confirm" @click="confirmed" />
+          <Button type="button" label="Cancel" severity="secondary" data-testid="webhook-cancel" @click="confirming = null" />
+        </div>
+      </ModalDialog>
     </PageSection>
   </template>
 </template>
@@ -266,5 +295,6 @@ form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; ma
 form label { flex-basis: 100%; font-size: var(--text-sm); font-weight: 500; }
 form :deep(.p-inputtext) { flex: 1 1 16rem; min-width: 0; }
 .shortcut-toggle input { width: 1.5rem; height: 1.5rem; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
