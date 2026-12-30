@@ -26,11 +26,12 @@ const submitted = ref(false)
 const saving = ref(false)
 const formError = ref('')
 
-const num = (s: string) => (s.trim() === '' ? NaN : Number(s))
+// plain decimals only: Number() alone accepts '0x10', '1e3' and 'Infinity'
+const num = (s: string) => (/^(\d+\.?\d*|\.\d+)$/.test(s.trim()) ? Number(s) : NaN)
 const errors = () => ({
   name: form.name.trim() && form.name.trim().length <= 200 ? '' : 'Tenant name is required, at most 200 characters.',
-  email: form.email.length <= 254 ? '' : 'Email must be at most 254 characters.',
-  phone: form.phone.length <= 40 ? '' : 'Phone must be at most 40 characters.',
+  email: form.email.trim().length <= 254 ? '' : 'Email must be at most 254 characters.',
+  phone: form.phone.trim().length <= 40 ? '' : 'Phone must be at most 40 characters.',
   start: form.start ? '' : 'Start date is required.',
   end: form.mtm || (form.end && form.end > form.start) ? '' : 'End date is required and must be after the start date.',
   rent: num(form.rent) > 0 && num(form.rent) <= 1e12 ? '' : 'Monthly rent must be greater than zero and at most 1,000,000,000,000.',

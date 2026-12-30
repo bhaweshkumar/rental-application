@@ -270,6 +270,20 @@ describe('Lease section (REQ-3205)', () => {
     expect(document.activeElement).toBe(w.get('h1').element)
   })
 
+  it('shows no stale active listing when the listing reload fails after a lease create', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit({ status: 'listed' })))
+    vi.mocked(listUnitListings).mockResolvedValueOnce({ items: [listing()] }).mockRejectedValue(new ApiError(0, 'NETWORK', 'down'))
+    vi.mocked(createLease).mockResolvedValue(lease())
+    const w = await open()
+    expect(w.text()).toContain('Active listing')
+    await w.get('[data-testid=new-lease]').trigger('click')
+    await fillLease(w)
+    await w.get('[data-testid=lease-form]').trigger('submit')
+    await flushPromises()
+    expect(w.text()).not.toContain('Active listing')
+    expect(w.find('[data-testid=unit-retry]').exists()).toBe(true)
+  })
+
   it('a 409 on create refreshes the page', async () => {
     vi.mocked(getProperty).mockResolvedValue(prop(unit()))
     vi.mocked(listUnitListings).mockResolvedValue({ items: [] })
@@ -280,6 +294,19 @@ describe('Lease section (REQ-3205)', () => {
     await w.get('[data-testid=lease-form]').trigger('submit')
     await flushPromises()
     expect(vi.mocked(getProperty).mock.calls.length).toBe(2)
+  })
+
+  it('ending a lease marks the unit Vacant and clears the active lease', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit({ status: 'leased' })))
+    vi.mocked(listUnitListings).mockResolvedValue({ items: [] })
+    vi.mocked(listUnitLeases).mockResolvedValueOnce({ items: [lease()] }).mockResolvedValue({ items: [lease({ status: 'ended', ended_on: '2027-01-02', end_reason: 'completed' })] })
+    vi.mocked(endLease).mockResolvedValue(lease({ status: 'ended' }))
+    const w = await open()
+    await w.get('[data-testid=end-lease]').trigger('click')
+    document.body.querySelector<HTMLButtonElement>('[data-testid=end-lease-confirm]')!.click()
+    await flushPromises()
+    expect(w.get('[data-testid=unit-status]').text()).toBe('Vacant')
+    expect(w.find('[data-testid=active-lease]').exists()).toBe(false)
   })
 
   it('ending a lease sends the reason, shows Vacant and does not report a failed reload as a failed write', async () => {
@@ -341,7 +368,7 @@ describe('Lease section (REQ-3205)', () => {
     expect(w.find('[data-testid=lease-prompt]').exists()).toBe(false)
   })
 
-  it('a failed reload after saving a lease keeps the saved lease and shows no error', async () => {
+  it('a failed reload after saving a lease is not reported as a failed save', async () => {
     vi.mocked(getProperty).mockResolvedValue(prop(unit()))
     vi.mocked(listUnitListings).mockResolvedValueOnce({ items: [] }).mockRejectedValue(new ApiError(0, 'NETWORK', 'down'))
     vi.mocked(createLease).mockResolvedValue(lease())
@@ -350,8 +377,6 @@ describe('Lease section (REQ-3205)', () => {
     await fillLease(w)
     await w.get('[data-testid=lease-form]').trigger('submit')
     await flushPromises()
-    expect(w.find('[role=alert]').exists()).toBe(false)
     expect(w.text()).not.toContain('Could not save')
-    expect(w.get('[data-testid=active-lease]').text()).toContain('Ann Tenant')
   })
 })

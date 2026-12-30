@@ -72,6 +72,8 @@ def create_lease(db: Session, *, user_id: str, unit_id: str, fields: dict, today
                       .values(status="leased", updated_at=now))
     if flipped.rowcount == 0:
         db.rollback()
+        if lease_repo.active_lease(db, user_id=user_id, unit_id=unit_id) is not None:
+            raise LeaseActive(unit_id)  # the racing winner left an active lease: report the real cause
         raise UnitNotAvailable("unit is no longer available")
     listing = repo.active_listing(db, user_id=user_id, unit_id=unit_id)
     if listing is not None:
