@@ -19,6 +19,7 @@ from app.repositories.deal_repo import deal_repo
 from app.routers.v1.deals import _deal_owner_id, _envelope
 from app.services.attachments import service, store
 from app.services.attachments.limits import MAX_DEAL_BYTES, MAX_FILE_BYTES, MAX_FILES_PER_DEAL, MAX_ITEM_PHOTOS
+from app.models.schemas.types import non_blank_str
 from app.services.attachments.strip import JPEG, PDF, PNG, ParseError, sniff, strip_jpeg, strip_png
 
 router = APIRouter(prefix="/deals/{deal_id}", tags=["attachments"])
@@ -243,7 +244,7 @@ class ItemPatch(BaseModel):
 
 
 class ItemCreate(BaseModel):
-    label: str = Field(min_length=1, max_length=200)
+    label: non_blank_str(200)
     group_name: str = Field(default="Custom", min_length=1, max_length=40)
 
 
@@ -322,11 +323,9 @@ def add_item(
 ) -> dict:
     deal, _ = _deal(db, deal_id, user, write=True)
     cl = _checklist(db, deal)
-    if not body.label.strip():
-        raise HTTPException(status_code=422, detail="label must not be blank")
     last = db.exec(select(InspectionItem.position).where(InspectionItem.checklist_id == cl.id).order_by(InspectionItem.position.desc())).first()
     db.add(InspectionItem(
-        checklist_id=cl.id, group_name=body.group_name.strip() or "Custom", label=body.label.strip(),
+        checklist_id=cl.id, group_name=body.group_name.strip() or "Custom", label=body.label,
         position=(last if last is not None else -1) + 1, is_custom=True,
     ))
     service.touch(db, cl)

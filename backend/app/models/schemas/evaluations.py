@@ -8,6 +8,7 @@ from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.models.schemas.types import StrictFloat, non_blank_str
 from app.constants import ASSET_TYPE_OPTIONS, MARKET_PHASE_OPTIONS, US_STATES
 
 STEPS = ("property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "str", "multifamily", "analysis", "decision")
@@ -29,8 +30,8 @@ StrategyName = Literal["ltr", "flip", "wholesale", "str", "multifamily"]
 
 
 class EvaluationCreate(_Strict):
-    name: str = Field(min_length=1, max_length=120)
-    address: str = Field(min_length=1, max_length=300)
+    name: non_blank_str(120)
+    address: non_blank_str(300)
     strategy: Optional[StrategyName] = None  # None reads as ltr; optional keeps the generated client type optional
 
 
@@ -40,7 +41,7 @@ class EvaluationStatusUpdate(_Strict):
 
 
 class PropertyInputs(_Strict):
-    address: Optional[str] = Field(default=None, min_length=1, max_length=300)
+    address: Optional[non_blank_str(300)] = None
     asset_type: Optional[str] = None
     state: Optional[str] = None
     sq_ft: Optional[int] = Field(default=None, ge=0, le=10_000_000)
@@ -115,8 +116,8 @@ class ExpenseInputs(_Strict):
 class CriteriaInputs(_Strict):
     """Investor benchmarks. Explicit 0 is valid; explicit null reverts to the default."""
 
-    monthly_cash_flow_target: Optional[Money] = None
-    dscr_target: Optional[Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]] = None
+    monthly_cash_flow_target: Optional[Annotated[StrictFloat, Field(ge=0, le=1e12)]] = None
+    dscr_target: Optional[Annotated[StrictFloat, Field(ge=0, le=100)]] = None
 
 
 class ValueAddInputs(_Strict):
@@ -428,7 +429,7 @@ class CompAdjustment(_Strict):
 
 class CompItem(_Strict):
     id: Optional[str] = Field(default=None, max_length=36)
-    address: str = Field(min_length=1, max_length=300)
+    address: non_blank_str(300)
     sale_price: Annotated[float, Field(gt=0, le=1e12, allow_inf_nan=False)]
     sq_ft: int = Field(gt=0, le=10_000_000)
     sold_date: date
@@ -436,13 +437,6 @@ class CompItem(_Strict):
     condition: Optional[CompCondition] = None
     adjustments: list[CompAdjustment] = Field(default_factory=list, max_length=8)
     notes: Optional[str] = Field(default=None, max_length=500)
-
-    @field_validator("address")
-    @classmethod
-    def _address_not_blank(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("must not be blank")
-        return v.strip()
 
     @field_validator("sold_date")
     @classmethod
