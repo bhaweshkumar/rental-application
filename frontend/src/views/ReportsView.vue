@@ -65,7 +65,7 @@ onMounted(load)
 <style scoped>
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 /* The wrapper scrolls on its own, so the page never scrolls sideways. */
-.table-wrap { max-width: 100%; overflow-x: auto; }
+.table-wrap { position: relative; max-width: 100%; overflow-x: auto; } /* relative: keeps absolutely positioned sr-only text inside the scroll clip */
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: var(--space-3); border-bottom: var(--border); }
 thead th { background: var(--p-surface-50); font-size: var(--text-sm); }
