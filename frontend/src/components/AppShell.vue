@@ -8,6 +8,7 @@ import ShortcutHelp from '@/components/ShortcutHelp.vue'
 import TopBar from '@/components/TopBar.vue'
 import UndoToast from '@/components/UndoToast.vue'
 import { dealLabel } from '@/composables/useDealLabel'
+import { collapsed, isOpen, openSection, toggleSection, toggleSidebar } from '@/composables/useNavState'
 import { useShortcuts } from '@/composables/useShortcuts'
 import { isStep, stepLabel } from '@/steps'
 import { useEvaluationStore } from '@/stores/evaluation'
@@ -15,19 +16,48 @@ import { useLeadNotificationsStore } from '@/stores/leadNotifications'
 import { NAV, type NavEntry } from '@/workspaceNav'
 
 const entries = NAV.filter((e) => e.status !== 'hidden')
+const GROUPS = [
+  { id: 'workspace', label: 'Workspace' },
+  { id: 'modules', label: 'Modules' },
+  { id: 'account', label: 'Account' },
+] as const
+const groups = GROUPS.map((g) => ({ ...g, items: entries.filter((e) => e.group === g.id) })).filter((g) => g.items.length > 0)
+
+// The rail is a desktop layout; the mobile drawer always shows the full menu.
+const mobile = ref(false)
+const rail = computed(() => collapsed.value && !mobile.value)
+const tipOff = ref(false)
+let mq: MediaQueryList | undefined
+const syncMobile = () => (mobile.value = mq?.matches ?? false)
 
 const route = useRoute()
 useShortcuts()
 const leads = useLeadNotificationsStore()
 const evaluation = useEvaluationStore()
-onMounted(leads.start)
-onBeforeUnmount(leads.stop)
+onMounted(() => {
+  leads.start()
+  mq = window.matchMedia?.('(max-width: 768px)')
+  syncMobile()
+  mq?.addEventListener('change', syncMobile)
+})
+onBeforeUnmount(() => {
+  leads.stop()
+  mq?.removeEventListener('change', syncMobile)
+})
 const badge = computed(() => (leads.unread > 99 ? '99+' : String(leads.unread)))
 // Only the Deals section link carries the unread-lead badge and its accessible name.
 const linkName = (item: NavEntry) =>
   item.id === 'deals' && leads.unread > 0 ? `Deals, ${leads.unread} new ${leads.unread === 1 ? 'lead' : 'leads'}` : undefined
 const menuOpen = ref(false)
 watch(() => route.fullPath, () => (menuOpen.value = false))
+// Entering a section from elsewhere reopens it; moving inside a closed section leaves it closed.
+watch(
+  () => route.meta.section,
+  (now, prev) => {
+    const parent = entries.find((e) => e.children && now && e.section === now)
+    if (parent && now !== prev) openSection(parent.id)
+  },
+)
 
 const inSection = (item: NavEntry) => item.section !== undefined && route.meta.section === item.section
 const isCurrent = (item: NavEntry) => item.routes?.includes(String(route.name)) ?? false
@@ -57,41 +87,79 @@ const crumbs = computed<Crumb[]>(() => {
 
 <template>
   <a class="skip-link" href="#main">Skip to main content</a>
-  <div class="shell">
+  <div class="shell" :class="{ rail }">
     <TopBar :menu-open="menuOpen" @toggle-menu="menuOpen = !menuOpen" />
 
-    <nav id="primary-nav" class="nav" :class="{ open: menuOpen }" aria-label="Primary">
-      <ul>
-        <li v-for="item in entries" :key="item.id">
-          <RouterLink
-            :to="item.path"
-            class="nav-item"
-            :class="{ active: inSection(item) || isCurrent(item), parent: item.children, expanded: item.children && inSection(item) }"
-            :aria-current="current(item)"
-            :aria-label="linkName(item)"
-          >
-            <NavIcon v-if="item.icon" :name="item.icon" />
-            {{ item.label }}
-            <span v-if="linkName(item)" class="lead-badge" data-testid="lead-badge" aria-hidden="true">{{ badge }}</span>
-            <span v-if="item.status === 'planned'" class="soon">Coming soon</span>
-            <NavIcon v-if="item.children" name="chevron" class="chevron" />
-          </RouterLink>
-          <ul v-if="item.children && inSection(item)" class="sub sub-indent" :aria-label="`${item.label} pages`">
-            <li v-for="child in item.children" :key="child.id">
+    <nav
+      id="primary-nav"
+      class="nav"
+      :class="{ open: menuOpen, 'tip-dismissed': tipOff }"
+      aria-label="Primary"
+      @keydown.esc="tipOff = true"
+      @mouseover="tipOff = false"
+      @focusin="tipOff = false"
+    >
+      <button
+        type="button"
+        class="rail-toggle"
+        data-testid="sidebar-toggle"
+        :aria-label="rail ? 'Expand sidebar' : 'Collapse sidebar'"
+        :aria-expanded="!rail"
+        aria-controls="primary-nav"
+        :data-tip="rail ? 'Expand sidebar' : undefined"
+        @click="toggleSidebar"
+      >
+        <NavIcon name="panel" class="panel-icon" />
+        <span class="toggle-text" aria-hidden="true">Collapse</span>
+      </button>
+      <template v-for="g in groups" :key="g.id">
+        <p :id="`nav-group-${g.id}`" class="nav-group">{{ g.label }}</p>
+        <ul :aria-labelledby="`nav-group-${g.id}`">
+          <li v-for="item in g.items" :key="item.id">
+            <div class="nav-row">
               <RouterLink
-                :to="child.path"
-                class="nav-item sub-item"
-                :class="{ active: isCurrent(child) }"
-                :aria-current="current(child, true)"
+                :to="item.path"
+                class="nav-item"
+                :class="{ active: inSection(item) || isCurrent(item), parent: item.children, expanded: item.children && isOpen(item.id) }"
+                :aria-current="current(item)"
+                :aria-label="linkName(item)"
+                :data-tip="rail ? item.label : undefined"
               >
-                <NavIcon v-if="child.icon" :name="child.icon" />
-                {{ child.label }}
-                <span v-if="child.status === 'planned'" class="soon">Coming soon</span>
+                <NavIcon v-if="item.icon" :name="item.icon" />
+                <span class="label">{{ item.label }}</span>
+                <span v-if="linkName(item)" class="lead-badge" data-testid="lead-badge" aria-hidden="true">{{ badge }}</span>
+                <span v-if="item.status === 'planned'" class="soon"> Coming soon</span>
               </RouterLink>
-            </li>
-          </ul>
-        </li>
-      </ul>
+              <button
+                v-if="item.children && !rail"
+                type="button"
+                class="section-toggle"
+                :class="{ open: isOpen(item.id) }"
+                :aria-label="`${item.label} pages`"
+                :aria-expanded="isOpen(item.id)"
+                :aria-controls="`nav-sub-${item.id}`"
+                @click="toggleSection(item.id)"
+              >
+                <NavIcon name="chevron" class="chevron" />
+              </button>
+            </div>
+            <ul v-if="item.children && !rail && isOpen(item.id)" :id="`nav-sub-${item.id}`" class="sub sub-indent" :aria-label="`${item.label} pages`">
+              <li v-for="child in item.children" :key="child.id">
+                <RouterLink
+                  :to="child.path"
+                  class="nav-item sub-item"
+                  :class="{ active: isCurrent(child) }"
+                  :aria-current="current(child, true)"
+                >
+                  <NavIcon v-if="child.icon" :name="child.icon" />
+                  <span class="label">{{ child.label }}</span>
+                  <span v-if="child.status === 'planned'" class="soon"> Coming soon</span>
+                </RouterLink>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </template>
     </nav>
 
     <p class="sr-only" role="status" aria-live="polite" data-testid="lead-announcement">{{ leads.announcement }}</p>
@@ -170,26 +238,155 @@ a.nav-item:hover {
   color: var(--p-primary-color);
   font-weight: 600;
 }
-/* An open parent keeps its tint while its children show. */
-.nav-item.expanded {
-  background: var(--p-primary-50);
-}
 .nav-item[aria-current] {
   box-shadow: inset 0 0 0 var(--border-width) var(--p-primary-color);
 }
 .nav-item[aria-current]:focus-visible {
   box-shadow: var(--focus-inner), inset 0 0 0 var(--border-width) var(--p-primary-color);
 }
-.chevron {
-  margin-left: auto;
+.nav-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
-.expanded .chevron {
+.nav-row > .nav-item {
+  flex: 1;
+  min-width: 0;
+}
+.section-toggle,
+.rail-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--p-surface-800);
+  cursor: pointer;
+}
+.section-toggle {
+  width: var(--nav-row-height);
+  height: var(--nav-row-height);
+}
+.section-toggle:hover,
+.rail-toggle:hover {
+  background: var(--color-hover);
+}
+.section-toggle.open .chevron {
   transform: rotate(90deg);
 }
+.rail-toggle {
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--nav-row-height);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.nav-group {
+  margin: var(--space-4) 0 var(--space-1);
+  padding: 0 var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.rail-toggle + .nav-group {
+  margin-top: 0;
+}
+.nav-item {
+  position: relative;
+}
+.nav-item.active:not(.sub-item)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: var(--space-2);
+  bottom: var(--space-2);
+  width: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--p-primary-color);
+}
 @media (prefers-reduced-motion: no-preference) {
-  .chevron {
+  .chevron,
+  .panel-icon {
     transition: transform var(--motion-slow) var(--ease);
   }
+  .shell {
+    transition: grid-template-columns var(--motion-slow) var(--ease);
+  }
+}
+
+/* Collapsed rail (REQ-1102): icons only; labels stay in the accessibility tree. */
+.shell.rail {
+  grid-template-columns: var(--sidebar-rail-width) minmax(0, 1fr);
+}
+.rail .nav {
+  padding-inline: var(--space-2);
+  overflow: visible;
+}
+.rail .label,
+.rail .toggle-text,
+.rail .soon {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.rail .nav-group {
+  display: none;
+}
+.rail .nav ul ~ ul {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--border);
+}
+.rail .nav-item,
+.rail .rail-toggle {
+  justify-content: center;
+  padding-inline: 0;
+}
+.rail .panel-icon {
+  transform: rotate(180deg);
+}
+.rail .lead-badge {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-2);
+  min-width: 0;
+  width: var(--space-2);
+  height: var(--space-2);
+  padding: 0;
+  overflow: hidden;
+  text-indent: 100%;
+  white-space: nowrap;
+}
+.rail [data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: calc(100% + var(--space-2));
+  top: 50%;
+  transform: translateY(-50%);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  background: var(--p-surface-900);
+  color: var(--p-surface-0);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+.rail [data-tip]:hover::after,
+.rail [data-tip]:focus-visible::after {
+  opacity: 1;
+}
+.tip-dismissed [data-tip]::after {
+  display: none;
 }
 .lead-badge {
   display: inline-block;
@@ -261,6 +458,9 @@ main:focus {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'top' 'nav' 'content';
     grid-template-rows: auto auto 1fr;
+  }
+  .rail-toggle {
+    display: none;
   }
   .nav {
     display: none;

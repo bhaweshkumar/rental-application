@@ -10,10 +10,13 @@ vi.mock('@/api/client', async (orig) => ({
 }))
 import { getLeadNotifications } from '@/api/client'
 import { routes } from '@/router'
+import { loadNavState, toggleSection } from '@/composables/useNavState'
 import { NAV } from '@/workspaceNav'
 import AppShell from '../AppShell.vue'
 
 async function shell(path: string, unread = 0) {
+  localStorage.clear()
+  loadNavState()
   vi.mocked(getLeadNotifications).mockResolvedValue({ unread })
   const router = createRouter({ history: createMemoryHistory(), routes: routes.map((r) => ('component' in r ? { ...r, component: { template: '<p>v</p>' } } : r)) as RouteRecordRaw[] })
   await router.push(path)
@@ -31,7 +34,7 @@ describe('navigation icons and hierarchy (REQ-1104 amendment)', () => {
     const top = NAV.filter((e) => e.status !== 'hidden')
     expect(top.every((e) => e.icon)).toBe(true)
     for (const e of top) {
-      const svg = w.get(`#primary-nav > ul > li > a[href="${e.path}"]`).get('svg')
+      const svg = w.get(`#primary-nav > ul > li > .nav-row > a[href="${e.path}"]`).get('svg')
       expect(svg.attributes('aria-hidden')).toBe('true')
       expect(svg.attributes('focusable')).toBe('false')
       expect(svg.attributes('stroke')).toBe('currentColor')
@@ -56,9 +59,13 @@ describe('navigation icons and hierarchy (REQ-1104 amendment)', () => {
   it('shows a decorative chevron on a parent and keeps its accessible name', async () => {
     const w = await shell('/app/deals', 2)
     const deals = w.get('a.parent')
-    expect(deals.get('svg.chevron').attributes('aria-hidden')).toBe('true')
+    expect(w.get('button[aria-label="Deals pages"] svg.chevron').attributes('aria-hidden')).toBe('true')
     expect(deals.classes()).toContain('expanded')
     expect(deals.attributes('aria-label')).toBe('Deals, 2 new leads')
-    expect((await shell('/app')).get('a.parent').classes()).not.toContain('expanded')
+    const outside = await shell('/app')
+    expect(outside.get('a.parent').classes()).toContain('expanded')
+    toggleSection('deals')
+    await outside.vm.$nextTick()
+    expect(outside.get('a.parent').classes()).not.toContain('expanded')
   })
 })

@@ -62,6 +62,7 @@
 
   /* Layout sizes */
   --sidebar-width: 16rem;
+  --sidebar-rail-width: 4rem;
   --topbar-height: 3rem;
   --content-max-width: 80rem;
   --drawer-width: 20rem;

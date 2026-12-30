@@ -10,12 +10,15 @@ vi.mock('@/api/client', async (orig) => ({
 }))
 import { getLeadNotifications } from '@/api/client'
 import { routes } from '@/router'
+import { loadNavState } from '@/composables/useNavState'
 import { useEvaluationStore } from '@/stores/evaluation'
 import AppShell from '../AppShell.vue'
 
 const Stub = { template: '<p>view</p>' }
 
 async function shell(path: string, slots = {}, unread = 0, deal?: { id: string; name: string }) {
+  localStorage.clear()
+  loadNavState()
   vi.mocked(getLeadNotifications).mockResolvedValue({ unread })
   const router = createRouter({ history: createMemoryHistory(), routes: routes.map((r) => ('component' in r ? { ...r, component: Stub } : r)) as RouteRecordRaw[] })
   await router.push(path)
@@ -33,7 +36,7 @@ const crumbText = (w: Awaited<ReturnType<typeof shell>>) => w.findAll('nav[aria-
 describe('AppShell navigation (REQ-803)', () => {
   it('renders every module as a link; planned ones say "Coming soon"', async () => {
     const w = await shell('/app')
-    expect(primary(w).findAll('a').map((a) => a.text().replace(' Coming soon', ''))).toEqual([
+    expect(primary(w).findAll('.nav-row > a').map((a) => a.text().replace(' Coming soon', ''))).toEqual([
       'Home', 'Deals', 'Portfolio', 'Inbox', 'Reports', 'Listings', 'Leasing', 'Stays', 'Rent & Ledger', 'Maintenance', 'Sales', 'Settings',
     ])
     expect(primary(w).findAll('.soon')).toHaveLength(6)
@@ -54,8 +57,8 @@ describe('AppShell navigation (REQ-803)', () => {
     expect(crumbText(w)).toEqual(['Home', 'Leasing'])
   })
 
-  it('shows the Deals sub-entries only on a Deals route', async () => {
-    expect(primary(await shell('/app')).text()).not.toContain('Pipeline')
+  it('shows the Deals sub-entries by default on any route (Phase 34 REQ-1103)', async () => {
+    expect(primary(await shell('/app')).text()).toContain('Pipeline')
     const w = await shell('/app/deals/compare')
     const sub = w.get('ul.sub')
     expect(sub.findAll('a').map((a) => a.text())).toEqual(['Pipeline', 'New analysis', 'Compare', 'Import', 'Market'])
@@ -175,5 +178,77 @@ describe('AppShell lead badge', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('collapsible sidebar and sub-menus (Phase 34)', () => {
+  const sidebarBtn = (w: Awaited<ReturnType<typeof shell>>) => w.get('button[data-testid="sidebar-toggle"]')
+
+  it('toggles the rail with an accessible name and aria-expanded (REQ-1101)', async () => {
+    const w = await shell('/app')
+    expect(sidebarBtn(w).attributes('aria-label')).toBe('Collapse sidebar')
+    expect(sidebarBtn(w).attributes('aria-expanded')).toBe('true')
+    expect(w.get('.shell').classes()).not.toContain('rail')
+    await sidebarBtn(w).trigger('click')
+    expect(sidebarBtn(w).attributes('aria-label')).toBe('Expand sidebar')
+    expect(sidebarBtn(w).attributes('aria-expanded')).toBe('false')
+    expect(w.get('.shell').classes()).toContain('rail')
+    expect(JSON.parse(localStorage.getItem('rental.nav')!).collapsed).toBe(true)
+  })
+
+  it('keeps every link name, the lead badge and tooltips in the rail (REQ-1102)', async () => {
+    const w = await shell('/app', {}, 2)
+    await sidebarBtn(w).trigger('click')
+    const deals = primary(w).get('a[href="/app/deals"].parent')
+    expect(deals.attributes('aria-label')).toBe('Deals, 2 new leads')
+    expect(w.find('[data-testid="lead-badge"]').exists()).toBe(true)
+    expect(deals.attributes('data-tip')).toBe('Deals')
+    const rent = primary(w).get('a[href="/app/rent"]')
+    expect(rent.text()).toContain('Rent & Ledger')
+    expect(rent.text()).toContain('Coming soon')
+    expect(w.find('ul.sub').exists()).toBe(false)
+    await primary(w).trigger('keydown', { key: 'Escape' })
+    expect(primary(w).classes()).toContain('tip-dismissed')
+    await deals.trigger('mouseover')
+    expect(primary(w).classes()).not.toContain('tip-dismissed')
+  })
+
+  it('toggles a section without navigating and keeps the section marked (REQ-1103)', async () => {
+    const w = await shell('/app/deals/compare')
+    const btn = w.get('button[aria-label="Deals pages"]')
+    expect(btn.attributes('aria-expanded')).toBe('true')
+    const list = w.get('ul.sub')
+    expect(btn.attributes('aria-controls')).toBe(list.attributes('id'))
+    await btn.trigger('click')
+    expect(btn.attributes('aria-expanded')).toBe('false')
+    expect(w.find('ul.sub').exists()).toBe(false)
+    expect(w.vm.$route.path).toBe('/app/deals/compare')
+    expect(primary(w).findAll('[aria-current="page"]').map((el) => el.text())).toEqual(['Deals'])
+    await btn.trigger('click')
+    expect(w.find('ul.sub').exists()).toBe(true)
+  })
+
+  it('restores a closed section after reload and reopens it on entry from elsewhere', async () => {
+    const w = await shell('/app')
+    await w.get('button[aria-label="Deals pages"]').trigger('click')
+    expect(JSON.parse(localStorage.getItem('rental.nav')!).closed).toEqual(['deals'])
+    await w.vm.$router.push('/app/deals/compare')
+    await flushPromises()
+    expect(w.find('ul.sub').exists()).toBe(true)
+  })
+
+  it('stays closed when moving inside the closed section', async () => {
+    const w = await shell('/app/deals')
+    await w.get('button[aria-label="Deals pages"]').trigger('click')
+    await w.vm.$router.push('/app/deals/compare')
+    await flushPromises()
+    expect(w.find('ul.sub').exists()).toBe(false)
+  })
+
+  it('groups entries under non-link headings and hides nothing from links (REQ-1105)', async () => {
+    const w = await shell('/app')
+    const heads = primary(w).findAll('.nav-group')
+    expect(heads.map((h) => h.text())).toEqual(['Workspace', 'Modules', 'Account'])
+    expect(heads.some((h) => h.element.closest('a'))).toBe(false)
   })
 })
