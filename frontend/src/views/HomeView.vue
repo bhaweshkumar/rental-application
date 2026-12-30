@@ -57,7 +57,7 @@ const stepPath = (id: string, step: string) => `/app/deals/${encodeURIComponent(
     </section>
   </template>
 
-  <div class="table-wrap"><LocalMetricsPanel /></div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Local metrics scroll area"><LocalMetricsPanel /></div>
 </template>
 
 <style scoped>

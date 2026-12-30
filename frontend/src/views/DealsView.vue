@@ -428,7 +428,7 @@ async function setArchived(id: string, name: string, value: boolean) {
         <EmptyState v-if="sec.items.length === 0 && starredOnly" :title="`No starred evaluations in ${statusLabel(sec.status)}.`" />
         <EmptyState v-else-if="sec.items.length === 0 && newOnly" :title="`No new leads in ${statusLabel(sec.status)}.`" />
         <EmptyState v-else-if="sec.items.length === 0" :title="`No evaluations in ${statusLabel(sec.status)}.`" />
-        <div v-else class="table-wrap"><DataTable :value="sec.items" data-key="id" :pt="{ table: { 'aria-label': `${statusLabel(sec.status)} evaluations` } }">
+        <div v-else class="table-wrap" tabindex="0" role="region" :aria-label="`${statusLabel(sec.status)} evaluations scroll area`"><DataTable :value="sec.items" data-key="id" :pt="{ table: { 'aria-label': `${statusLabel(sec.status)} evaluations` } }">
           <Column field="name" header="Evaluation" sortable>
             <template #body="{ data: item }">
               <strong>{{ item.name }}</strong>

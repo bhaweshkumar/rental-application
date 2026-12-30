@@ -37,6 +37,8 @@ describe('Convert a closed deal to a property (REQ-3103)', () => {
     expect(convertBtn(w, 'b').exists()).toBe(false)
     expect(convertBtn(w, 'c').exists()).toBe(false)
     expect(w.find('[data-testid=section-closed] .table-wrap').exists()).toBe(true) // scroll clip so the table never widens the page
+    const wrap = w.find('[data-testid=section-closed] .table-wrap')
+    expect(wrap.attributes()).toMatchObject({ tabindex: '0', role: 'region', 'aria-label': 'Closed evaluations scroll area' }) // keyboard-scrollable, distinct name per section
     expect(convertBtn(w, 'a').attributes('aria-label')).toBe('Convert to property: N-a') // accessible name starts with the visible label (WCAG 2.5.3)
   })
 
