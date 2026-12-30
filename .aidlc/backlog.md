@@ -26,6 +26,6 @@ Only the coordinator edits this file. States: todo, assigned, in-review, changes
 | F5 | Integrations UI polish (secrets: needs sign-off) | needs-human | - | aidlc/F5 | Track F (secrets; waits for sign-off) |
 | F6 | Webhook backend hardening (secrets: needs sign-off) | needs-human | - | aidlc/F6 | Track F (secrets; waits for sign-off) |
 | F9 | Money/Pct fields reject bool (StrictFloat) across Flip/Wholesale/Str/Multifamily/Expense/Financing inputs; check generated client types and frontend payloads first | closed | F1 | aidlc/F9 | from F1 review |
-| M1A | Leasing hub backend endpoints | assigned | - | aidlc/M1A | Track M, M1 |
+| M1A | Leasing hub backend endpoints | closed | - | aidlc/M1A | Track M, M1 |
 | M1B | Leasing hub screen and nav | closed | - | aidlc/M1B | Track M, M1 |
-| M1C | Leasing hub journey, scan, docs | todo | M1A, M1B | aidlc/M1C | Track M, M1 |
+| M1C | Leasing hub journey, scan, docs | assigned | M1A, M1B | aidlc/M1C | Track M, M1 |
