@@ -62,12 +62,17 @@ const linkName = (item: NavEntry) =>
   item.id === 'deals' && leads.unread > 0 ? `Deals, ${leads.unread} new ${leads.unread === 1 ? 'lead' : 'leads'}` : undefined
 const menuOpen = ref(false)
 watch(() => route.fullPath, () => (menuOpen.value = false))
-// Entering a section from elsewhere reopens it; moving inside a closed section leaves it closed.
+// Entering a section from elsewhere reopens it; moving inside a closed section, or the first load of a page, leaves it closed.
+let loaded = route.matched.length > 0
+let seenSection = route.meta.section
 watch(
-  () => route.meta.section,
-  (now, prev) => {
+  () => route.fullPath,
+  () => {
+    const now = route.meta.section
     const parent = entries.find((e) => e.children && now && e.section === now)
-    if (parent && now !== prev) openSection(parent.id)
+    if (loaded && parent && now !== seenSection) openSection(parent.id)
+    seenSection = now
+    loaded = loaded || route.matched.length > 0
   },
 )
 

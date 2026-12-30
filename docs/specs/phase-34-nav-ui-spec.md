@@ -78,7 +78,7 @@ The sidebar (`frontend/src/components/AppShell.vue`) opens a section's sub-menu 
 - Acceptance criteria:
   - Group labels are not links and do not affect `aria-current`.
   - No layout shift of content at or below 768px.
-  - Axe has no violations at 320px and 1280px on `/app` and `/app/deals`, expanded and collapsed.
+  - Axe has no violations in the shell chrome (top bar and sidebar) at 320px and 1280px on `/app` and `/app/deals`, expanded and collapsed. Page content is covered by the existing route sweeps.
 
 ### REQ-1106: Keyboard and accessibility
 

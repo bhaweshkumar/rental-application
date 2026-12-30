@@ -59,6 +59,7 @@ test('keyboard Tab reaches the navigation items in order', async ({ page }) => {
   await page.goto('/app')
   await page.keyboard.press('Tab') // skip link
   for (let i = 0; i < 4; i++) await page.keyboard.press('Tab') // top bar: search, + New, notifications, account
+  await page.keyboard.press('Tab') // sidebar collapse toggle (Phase 34)
   for (const name of ['Home', 'Deals']) {
     await page.keyboard.press('Tab')
     await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name })).toBeFocused()

@@ -265,3 +265,19 @@ describe('breadcrumb separators (Phase 34 REQ-1107)', () => {
     }
   })
 })
+
+describe('closed section on first load (Phase 34 REQ-1103)', () => {
+  it('stays closed when the first route resolves after mount', async () => {
+    localStorage.clear()
+    localStorage.setItem('rental.nav', JSON.stringify({ collapsed: false, closed: ['deals'] }))
+    loadNavState()
+    vi.mocked(getLeadNotifications).mockResolvedValue({ unread: 0 })
+    const router = createRouter({ history: createMemoryHistory(), routes: routes.map((r) => ('component' in r ? { ...r, component: Stub } : r)) as RouteRecordRaw[] })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const w = mount(AppShell, { global: { plugins: [router, pinia, PrimeVue] } })
+    await router.push('/app/deals')
+    await flushPromises()
+    expect(w.find('ul.sub').exists()).toBe(false)
+  })
+})
