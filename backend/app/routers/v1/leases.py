@@ -1,8 +1,8 @@
 """Lease routes (Phase 32, REQ-3201 to 3204). Record only, not a legal lease. Owner-scoped via the repository."""
 from datetime import date, datetime
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ValidationError, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from sqlmodel import Session
@@ -133,6 +133,29 @@ def list_leases(unit_id: str, db: Session = Depends(get_db), user: User | LocalP
     rows = repo.list_leases(db, user_id=owner, unit_id=unit_id)
     changes = repo.rent_changes_for(db, lease_ids=[r.id for r in rows])  # one query, not one per lease
     return _envelope({"items": [lease_out(r, today, changes) for r in rows]})
+
+
+@router.get("/leases")
+def hub_list(status: Literal["active", "ended", "all"] = "active", expiring_within: Optional[int] = None,
+             q: Optional[str] = Query(default=None, max_length=100), limit: int = Query(default=50, ge=1, le=100),
+             offset: int = Query(default=0, ge=0), db: Session = Depends(get_db), user: User | LocalPrincipal = Depends(get_current_user)) -> dict:
+    if expiring_within not in (None, 30, 60, 90):
+        raise HTTPException(status_code=422, detail="expiring_within must be 30, 60, or 90")
+    owner = owner_of(db, user)
+    today = _today()
+    q = (q or "").strip()
+    rows, total = repo.hub_page(db, user_id=owner, today=today, status=status, expiring_within=expiring_within, q=q or None,
+                                limit=limit, offset=offset)
+    changes = repo.rent_changes_for(db, lease_ids=[r[0].id for r in rows])
+    items = [lease_out(le, today, changes) | {"unit": {"id": u.id, "name": u.label},
+             "property": {"id": p.id, "name": p.name, "address": p.address, "archived": p.archived}} for le, u, p in rows]
+    return _envelope({"items": items, "total": total, "limit": limit, "offset": offset})
+
+
+# Declared before any /leases/{lease_id} route so "summary" is not captured as an id.
+@router.get("/leases/summary")
+def hub_summary(db: Session = Depends(get_db), user: User | LocalPrincipal = Depends(get_current_user)) -> dict:
+    return _envelope(repo.summary(db, user_id=owner_of(db, user), today=_today()))
 
 
 @router.patch("/leases/{lease_id}")
