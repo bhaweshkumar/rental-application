@@ -27,6 +27,7 @@ from app.models.schemas.deals import (
     DecisionCreate,
 )
 from app.repositories.deal_repo import (
+    DealArchivedError,
     IdempotencyConflictError,
     RevisionConflictError,
     deal_repo,
@@ -145,6 +146,10 @@ def _activity_dict(event: ActivityEvent) -> dict:
     }
 
 
+def _archived_error() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "EVALUATION_ARCHIVED"})
+
+
 def _raise_revision_conflict(exc: RevisionConflictError) -> None:
     raise HTTPException(
         status_code=status.HTTP_409_CONFLICT,
@@ -247,6 +252,9 @@ def create_deal_with_analysis(
         if existing is None:
             raise HTTPException(status_code=409, detail="Operation conflict") from None
         return existing
+    except DealArchivedError:
+        db.rollback()
+        raise _archived_error()
     except IdempotencyConflictError:
         db.rollback()
         existing = replay()
@@ -351,6 +359,9 @@ def save_revision_analysis(
         if existing is None:
             raise HTTPException(status_code=409, detail="Operation conflict") from None
         return existing
+    except DealArchivedError:
+        db.rollback()
+        raise _archived_error()
     except IdempotencyConflictError:
         db.rollback()
         existing = replay()
@@ -434,9 +445,6 @@ def update_deal(
 ) -> dict:
     owner_id = _deal_owner_id(db, current_user)
     reject_if_evaluation(db, deal_id, owner_id)
-    current = deal_repo.get_by_id_for_user(db, deal_id=deal_id, user_id=owner_id)
-    if current is not None and current.archived:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "EVALUATION_ARCHIVED"})
     updates = {}
     if request.address is not None:
         updates["address"] = request.address
@@ -451,7 +459,10 @@ def update_deal(
             user_id=owner_id,
             expected_revision=request.expected_revision,
             updates=updates,
+            reject_archived=True,
         )
+    except DealArchivedError:
+        raise _archived_error()
     except RevisionConflictError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -553,6 +564,8 @@ def record_decision(
             )
         db.commit()
         db.refresh(snapshot)
+    except DealArchivedError:
+        raise _archived_error()
     except RevisionConflictError as exc:
         _raise_revision_conflict(exc)
     except IdempotencyConflictError as exc:
@@ -640,6 +653,7 @@ def _record_legacy_decision(
             deal_id=deal_id,
             user_id=user_id,
             expected_revision=request.expected_revision,
+            reject_archived=True,
         )
         snapshot = DealVerdict(
             id=operation_id,
@@ -683,6 +697,8 @@ def save_analysis(
         )
         db.commit()
         db.refresh(snapshot)
+    except DealArchivedError:
+        raise _archived_error()
     except RevisionConflictError as exc:
         _raise_revision_conflict(exc)
     except IdempotencyConflictError as exc:
