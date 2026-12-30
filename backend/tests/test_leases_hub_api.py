@@ -221,3 +221,23 @@ def test_query_count_bounded(client, engine):
         lid = lease(client, unit(client, p, f"U{i}"), days=i)
         client.patch(f"{LS}/{lid}", json={"monthly_rent": 1234})
     assert _count_queries(client, engine, f"{LS}?status=all") == few
+
+
+def test_fresh_install_no_user_row_empty_list(client):
+    r = client.get(LS)  # no property created, so no local user row yet
+    assert r.status_code == 200
+    d = r.json()["data"]
+    assert (d["items"], d["total"], d["limit"], d["offset"]) == ([], 0, 50, 0)
+
+
+def test_fresh_install_no_user_row_summary_zeros(client):
+    r = client.get(f"{LS}/summary")
+    assert r.status_code == 200
+    d = r.json()["data"]
+    assert d and all(v == 0 for v in d.values())
+
+
+def test_expiring_within_422_is_validation_envelope(client):
+    r = client.get(LS, params={"expiring_within": 45})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert client.get(LS, params={"expiring_within": "30"}).status_code == 200
