@@ -31,7 +31,7 @@ function backendBounds(f: FieldDef) {
     min: opt(group1(/\bge=(-?[\d_.e+]+)/, args)),
     max: opt(group1(/\ble=([\d_.e+]+)/, args)),
     integer: type === 'int',
-    maxLength: opt(group1(/max_length=(\d+)/, args)),
+    maxLength: opt(group1(/max_length=(\d+)/, args) || group1(/non_blank_str\((\d+)\)/, args)),
   }
 }
 
