@@ -17,7 +17,7 @@ Only the coordinator edits this file. States: todo, assigned, in-review, changes
 | H6 | Reports, navigation, shell, sub-menus, command palette | closed | - | aidlc/H6 |  |
 | H7 | E2E walkthrough of every Deals and Settings route | closed | H1,H2,H3,H4,H6 | aidlc/H7 |  |
 | H8 | Sub-menu highlight and HomeView link encoding | closed | H6 | aidlc/H8 | from H6 review |
-| F1 | Shared backend validators for blank strings and bool-as-number | assigned | - | aidlc/F1 | Track F |
+| F1 | Shared backend validators for blank strings and bool-as-number | closed | - | aidlc/F1 | Track F |
 | F2 | Archived-deal guard on deprecated /deals routes and atomic archived check | assigned | - | aidlc/F2 | Track F |
 | F3 | Frontend nav and shell polish from Phase 34 review | closed | - | aidlc/F3 | Track F |
 | F4 | Page-level a11y and 320px overflow with data present | assigned | - | aidlc/F4 | Track F |
@@ -25,3 +25,4 @@ Only the coordinator edits this file. States: todo, assigned, in-review, changes
 | F8 | Test debt from hardening reviews | assigned | - | aidlc/F8 | Track F |
 | F5 | Integrations UI polish (secrets: needs sign-off) | needs-human | - | aidlc/F5 | Track F (secrets; waits for sign-off) |
 | F6 | Webhook backend hardening (secrets: needs sign-off) | needs-human | - | aidlc/F6 | Track F (secrets; waits for sign-off) |
+| F9 | Money/Pct fields reject bool (StrictFloat) across Flip/Wholesale/Str/Multifamily/Expense/Financing inputs; check generated client types and frontend payloads first | todo | F1 | aidlc/F9 | from F1 review |
