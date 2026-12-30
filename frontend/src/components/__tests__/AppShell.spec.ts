@@ -207,9 +207,10 @@ describe('collapsible sidebar and sub-menus (Phase 34)', () => {
     expect(rent.text()).toContain('Rent & Ledger')
     expect(rent.text()).toContain('Coming soon')
     expect(w.find('ul.sub').exists()).toBe(false)
-    await primary(w).trigger('keydown', { key: 'Escape' })
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
     expect(primary(w).classes()).toContain('tip-dismissed')
-    await deals.trigger('mouseover')
+    await primary(w).trigger('mouseleave')
     expect(primary(w).classes()).not.toContain('tip-dismissed')
   })
 

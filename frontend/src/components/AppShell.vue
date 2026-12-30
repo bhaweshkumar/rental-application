@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import CommandPalette from '@/components/CommandPalette.vue'
@@ -24,14 +24,26 @@ const GROUPS = [
 const groups = GROUPS.map((g) => ({ ...g, items: entries.filter((e) => e.group === g.id) })).filter((g) => g.items.length > 0)
 
 // The rail is a desktop layout; the mobile drawer always shows the full menu.
-const mobile = ref(false)
+const mobile = ref(window.matchMedia?.('(max-width: 768px)').matches ?? false)
 const rail = computed(() => collapsed.value && !mobile.value)
 const tipOff = ref(false)
+const navEl = ref<HTMLElement | null>(null)
+// A focused nav control can vanish when the rail collapses; keep keyboard users in the nav.
+watch(
+  rail,
+  async () => {
+    const had = navEl.value?.contains(document.activeElement) ?? false
+    await nextTick()
+    if (had && !navEl.value?.contains(document.activeElement)) navEl.value?.querySelector<HTMLElement>('.rail-toggle')?.focus()
+  },
+  { flush: 'pre' },
+)
+// Escape dismisses rail tooltips wherever focus is (WCAG 1.4.13), including hover-only ones.
+const onDocKey = (e: KeyboardEvent) => e.key === 'Escape' && (tipOff.value = true)
 let mq: MediaQueryList | undefined
 const NAV_KEYS = ['ArrowDown', 'ArrowUp', 'Home', 'End']
-// Escape dismisses rail tooltips; arrows, Home and End move focus between the visible nav controls.
+// Arrows, Home and End move focus between the visible nav controls.
 function onNavKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') tipOff.value = true
   if (!NAV_KEYS.includes(e.key)) return
   const items = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('a.nav-item, button')]
   const i = items.indexOf(e.target as HTMLElement)
@@ -51,10 +63,12 @@ onMounted(() => {
   mq = window.matchMedia?.('(max-width: 768px)')
   syncMobile()
   mq?.addEventListener('change', syncMobile)
+  document.addEventListener('keydown', onDocKey)
 })
 onBeforeUnmount(() => {
   leads.stop()
   mq?.removeEventListener('change', syncMobile)
+  document.removeEventListener('keydown', onDocKey)
 })
 const badge = computed(() => (leads.unread > 99 ? '99+' : String(leads.unread)))
 // Only the Deals section link carries the unread-lead badge and its accessible name.
@@ -111,9 +125,10 @@ const crumbs = computed<Crumb[]>(() => {
       id="primary-nav"
       class="nav"
       :class="{ open: menuOpen, 'tip-dismissed': tipOff }"
+      ref="navEl"
       aria-label="Primary"
       @keydown="onNavKey"
-      @mouseover="tipOff = false"
+      @mouseleave="tipOff = false"
       @focusin="tipOff = false"
     >
       <button
@@ -273,6 +288,7 @@ a.nav-item:hover {
 }
 .section-toggle,
 .rail-toggle {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;

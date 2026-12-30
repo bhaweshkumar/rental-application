@@ -60,7 +60,8 @@ export function useShortcuts() {
     }
     // Cmd/Ctrl+B (REQ-1106) is also a modifier chord; it must not steal the key from a field or dialog.
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b') {
-      if (typing(e.target) || dialogOpen()) return
+      // Not on key repeat, and not behind an open dialog or a menu/listbox popup (e.g. PrimeVue Select, Menu).
+      if (e.repeat || e.defaultPrevented || typing(e.target) || dialogOpen() || document.querySelector('[role="menu"], [role="listbox"]')) return
       e.preventDefault()
       toggleSidebar()
       return

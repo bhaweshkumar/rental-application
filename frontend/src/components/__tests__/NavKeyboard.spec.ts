@@ -103,3 +103,38 @@ describe('arrow-key navigation inside the nav (REQ-1106)', () => {
     expect(e.defaultPrevented).toBe(false)
   })
 })
+
+describe('review fixes (Phase 34)', () => {
+  it('moves focus to the rail toggle when a focused nav link disappears on collapse', async () => {
+    const link = [...document.querySelectorAll<HTMLElement>('#primary-nav a.sub-item')].find((a) => a.textContent?.includes('Pipeline'))!
+    link.focus()
+    press('b', { ctrlKey: true }, link)
+    await flushPromises()
+    expect(document.activeElement).toBe(document.querySelector('[data-testid="sidebar-toggle"]'))
+  })
+
+  it('ignores a held key and an open menu or listbox popup', () => {
+    press('b', { ctrlKey: true, repeat: true })
+    expect(collapsed.value).toBe(false)
+    const m = document.createElement('div')
+    m.setAttribute('role', 'listbox')
+    document.body.append(m)
+    press('b', { ctrlKey: true })
+    expect(collapsed.value).toBe(false)
+  })
+
+  it('Escape anywhere dismisses rail tooltips; leaving the nav re-enables them', async () => {
+    press('b', { ctrlKey: true })
+    await flushPromises()
+    const nav = document.getElementById('primary-nav')!
+    press('Escape')
+    await flushPromises()
+    expect(nav.classList.contains('tip-dismissed')).toBe(true)
+    nav.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    await flushPromises()
+    expect(nav.classList.contains('tip-dismissed')).toBe(true)
+    nav.dispatchEvent(new MouseEvent('mouseleave'))
+    await flushPromises()
+    expect(nav.classList.contains('tip-dismissed')).toBe(false)
+  })
+})
