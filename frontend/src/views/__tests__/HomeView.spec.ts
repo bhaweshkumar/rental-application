@@ -27,5 +27,7 @@ describe('HomeView links', () => {
     await flushPromises()
     const hrefs = w.findAll('a').map((a) => a.attributes('href'))
     expect(hrefs).toContain('/app/deals/a%2Fb%20c%3Fx/income')
+    expect(w.find('.table-wrap').attributes()).toMatchObject({ tabindex: '0', role: 'region', 'aria-label': 'Local metrics scroll area' })
+    expect(w.find('.table-wrap').exists()).toBe(true) // metrics table scrolls inside its own clip
   })
 })

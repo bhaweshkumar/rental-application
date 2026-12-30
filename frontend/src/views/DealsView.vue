@@ -428,7 +428,7 @@ async function setArchived(id: string, name: string, value: boolean) {
         <EmptyState v-if="sec.items.length === 0 && starredOnly" :title="`No starred evaluations in ${statusLabel(sec.status)}.`" />
         <EmptyState v-else-if="sec.items.length === 0 && newOnly" :title="`No new leads in ${statusLabel(sec.status)}.`" />
         <EmptyState v-else-if="sec.items.length === 0" :title="`No evaluations in ${statusLabel(sec.status)}.`" />
-        <DataTable v-else :value="sec.items" data-key="id" :pt="{ table: { 'aria-label': `${statusLabel(sec.status)} evaluations` } }">
+        <div v-else class="table-wrap" tabindex="0" role="region" :aria-label="`${statusLabel(sec.status)} evaluations scroll area`"><DataTable :value="sec.items" data-key="id" :pt="{ table: { 'aria-label': `${statusLabel(sec.status)} evaluations` } }">
           <Column field="name" header="Evaluation" sortable>
             <template #body="{ data: item }">
               <strong>{{ item.name }}</strong>
@@ -494,7 +494,7 @@ async function setArchived(id: string, name: string, value: boolean) {
                 size="small"
                 severity="secondary"
                 :data-testid="`convert-${item.id}`"
-                :aria-label="`Convert ${item.name} to a property`"
+                :aria-label="`Convert to property: ${item.name}`"
                 :disabled="busyId !== null"
                 @click="convert(item)"
               />
@@ -509,7 +509,7 @@ async function setArchived(id: string, name: string, value: boolean) {
               />
             </template>
           </Column>
-        </DataTable>
+        </DataTable></div>
       </section>
       </div>
     </template>
@@ -518,6 +518,7 @@ async function setArchived(id: string, name: string, value: boolean) {
 
 <style scoped>
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.table-wrap { position: relative; max-width: 100%; overflow-x: auto; } /* relative: keeps sr-only text inside the scroll clip */
 .row-link {
   text-decoration: none;
   font-weight: 500;

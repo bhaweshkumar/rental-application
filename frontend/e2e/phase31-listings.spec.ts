@@ -18,7 +18,7 @@ test('convert a closed deal, create and end a listing, check history', async ({ 
   expect(closed.ok()).toBe(true)
 
   await page.goto('/app/deals')
-  await page.getByRole('button', { name: `Convert ${name} to a property` }).click()
+  await page.getByRole('button', { name: `Convert to property: ${name}` }).click()
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Unit 1' })).toBeVisible()
   await axe(page)
@@ -45,7 +45,7 @@ test('convert a closed deal, create and end a listing, check history', async ({ 
 
   // A second conversion opens the same property instead of creating another.
   await page.goto('/app/deals')
-  await page.getByRole('button', { name: `Convert ${name} to a property` }).click()
+  await page.getByRole('button', { name: `Convert to property: ${name}` }).click()
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
   const list = await (await request.get('/api/v1/properties')).json()
   expect(list.data.items.filter((p: { deal_id: string | null }) => p.deal_id === id)).toHaveLength(1)
