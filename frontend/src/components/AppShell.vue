@@ -180,6 +180,7 @@ const crumbs = computed<Crumb[]>(() => {
       <nav class="crumbs" aria-label="Breadcrumb">
         <ol>
           <li v-for="(crumb, i) in crumbs" :key="i">
+            <NavIcon v-if="i > 0" name="chevron" class="crumb-sep" />
             <RouterLink v-if="'to' in crumb" :to="crumb.to">{{ crumb.label }}</RouterLink>
             <span v-else aria-current="page">{{ crumb.label }}</span>
           </li>
@@ -434,9 +435,12 @@ a.nav-item:hover {
   padding: 0;
   font-size: var(--text-sm);
 }
-.crumbs li + li::before {
-  content: '/';
-  margin-right: var(--space-2);
+.crumbs li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.crumb-sep {
   color: var(--color-text-muted);
 }
 .crumbs a {

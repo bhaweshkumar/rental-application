@@ -57,12 +57,18 @@ function choose(s: StrategyInfo) {
   font: inherit;
   cursor: pointer;
 }
+.strategy-picker button:not([aria-disabled='true']):hover {
+  box-shadow: var(--shadow-card-hover);
+}
 .strategy-picker button[aria-checked='true'] {
   border-color: var(--p-primary-color);
   background: var(--p-primary-50);
   color: var(--p-primary-color);
   box-shadow: inset 0 0 0 var(--border-width) var(--p-primary-color);
   font-weight: 600;
+}
+.strategy-picker button[aria-checked='true']:hover {
+  box-shadow: inset 0 0 0 var(--border-width) var(--p-primary-color), var(--shadow-card-hover);
 }
 .strategy-picker button[aria-disabled='true'] {
   color: var(--color-text-muted);

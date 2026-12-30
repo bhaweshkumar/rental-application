@@ -252,3 +252,16 @@ describe('collapsible sidebar and sub-menus (Phase 34)', () => {
     expect(heads.some((h) => h.element.closest('a'))).toBe(false)
   })
 })
+
+describe('breadcrumb separators (Phase 34 REQ-1107)', () => {
+  it('uses decorative chevron icons between crumbs, none before the first', async () => {
+    const w = await shell('/app/deals/compare')
+    const items = w.findAll('nav[aria-label="Breadcrumb"] li')
+    expect(items.length).toBeGreaterThan(1)
+    expect(items[0]!.find('svg').exists()).toBe(false)
+    for (const li of items.slice(1)) {
+      const sep = li.get('svg.crumb-sep')
+      expect(sep.attributes('aria-hidden')).toBe('true')
+    }
+  })
+})
