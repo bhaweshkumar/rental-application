@@ -61,3 +61,13 @@ describe('useNavState (REQ-1101, REQ-1103)', () => {
     expect(closed.value).toEqual([])
   })
 })
+
+describe('cross-tab sync', () => {
+  it('reloads when another tab writes rental.nav', () => {
+    const v = JSON.stringify({ collapsed: true, closed: ['deals'] })
+    localStorage.setItem(NAV_KEY, v)
+    window.dispatchEvent(new StorageEvent('storage', { key: NAV_KEY, newValue: v }))
+    expect(collapsed.value).toBe(true)
+    expect(closed.value).toEqual(['deals'])
+  })
+})

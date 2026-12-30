@@ -31,5 +31,18 @@ describe('SnapshotView route reuse', () => {
     const vm = w.vm as unknown as { analysis: { created_at: string } | null; loading: boolean }
     expect(vm.analysis?.created_at).toBe('NEW')
     expect(vm.loading).toBe(false)
+    w.unmount()
+  })
+
+  it('keeps the old record on screen, with no Loading flash, while the next one loads', async () => {
+    route.params.recordId = 'r1'
+    vi.mocked(getAnalysis).mockResolvedValueOnce(rec('A') as never)
+    const w = mountIt()
+    await flushPromises()
+    vi.mocked(getAnalysis).mockImplementationOnce(() => new Promise(() => {}))
+    route.params.recordId = 'r3'
+    await flushPromises()
+    expect(w.text()).not.toContain('Loading')
+    expect(w.text()).toContain('Recorded')
   })
 })

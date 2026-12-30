@@ -58,3 +58,8 @@ export function openSection(id: string) {
   closed.value = closed.value.filter((x) => x !== id)
   save()
 }
+
+// Another tab saved new nav state: follow it.
+window.addEventListener('storage', (e) => {
+  if (e.key === NAV_KEY || e.key === null) loadNavState()
+})

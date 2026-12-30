@@ -61,6 +61,23 @@ describe('sidebar chord (REQ-1106)', () => {
     expect(collapsed.value).toBe(false)
   })
 
+  it('does not flip saved state on a mobile viewport', async () => {
+    const mm = vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener() {}, removeEventListener() {} } as never)
+    press('b', { ctrlKey: true })
+    expect(collapsed.value).toBe(false)
+    mm.mockRestore()
+  })
+
+  it('shortcut help is a ModalDialog that closes on Escape', async () => {
+    helpOpen.value = true
+    await flushPromises()
+    const dlg = document.querySelector('[data-testid="shortcut-help"] [role="dialog"], [role="dialog"]')!
+    expect(dlg.textContent).toContain('Keyboard shortcuts')
+    dlg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(helpOpen.value).toBe(false)
+  })
+
   it('is listed in the shortcut help', async () => {
     helpOpen.value = true
     await flushPromises()

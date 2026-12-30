@@ -169,7 +169,7 @@ const crumbs = computed<Crumb[]>(() => {
                 :class="{ open: isOpen(item.id) }"
                 :aria-label="`${item.label} pages`"
                 :aria-expanded="isOpen(item.id)"
-                :aria-controls="`nav-sub-${item.id}`"
+                :aria-controls="isOpen(item.id) ? `nav-sub-${item.id}` : undefined"
                 @click="toggleSection(item.id)"
               >
                 <NavIcon name="chevron" class="chevron" />
