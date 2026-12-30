@@ -30,6 +30,16 @@ describe('ReportsView (REQ-1502)', () => {
     expect(listMock).toHaveBeenCalledTimes(1)
   })
 
+  it('H7-D1: the scrollable table wrapper is a focusable, labeled region', async () => {
+    list([item({})])
+    const w = mount(ReportsView as never)
+    await flushPromises()
+    const wrap = w.get('.table-wrap')
+    expect(wrap.attributes('tabindex')).toBe('0')
+    expect(wrap.attributes('role')).toBe('region')
+    expect(wrap.attributes('aria-label')).toBe('Reports list scroll area')
+  })
+
   it('empty list shows an empty state linking to New analysis', async () => {
     list([])
     const w = mount(ReportsView as never)

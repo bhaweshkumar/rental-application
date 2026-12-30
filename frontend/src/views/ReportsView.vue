@@ -38,7 +38,7 @@ onMounted(load)
   <EmptyState v-else-if="!items.length" data-testid="reports-empty" title="You have no deals yet.">
     <template #action><RouterLink to="/app/deals/new">New analysis</RouterLink></template>
   </EmptyState>
-  <div v-else class="table-wrap">
+  <div v-else class="table-wrap" tabindex="0" role="region" aria-label="Reports list scroll area">
     <table data-testid="reports-table">
       <caption class="sr-only">Deals and their last saved analysis</caption>
       <thead>
@@ -65,7 +65,7 @@ onMounted(load)
 <style scoped>
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 /* The wrapper scrolls on its own, so the page never scrolls sideways. */
-.table-wrap { overflow-x: auto; }
+.table-wrap { max-width: 100%; overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: var(--space-3); border-bottom: var(--border); }
 thead th { background: var(--p-surface-50); font-size: var(--text-sm); }

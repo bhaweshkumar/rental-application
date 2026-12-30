@@ -39,7 +39,6 @@ test.describe('route sweep', () => {
   for (const width of [320, 1280]) {
     for (const [name, path] of routes) {
       test(`${name} at ${width}px`, async ({ page }) => {
-        test.fixme(name === 'reports' && width === 320, 'H7-D1: .table-wrap on /app/reports is scrollable but not focusable (axe scrollable-region-focusable)')
         await page.setViewportSize({ width, height: 900 })
         await page.goto(path === 'REPORT' ? `/app/reports/${id}` : path.startsWith('ID/') ? `/app/deals/${id}/${path.slice(3)}` : path)
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
