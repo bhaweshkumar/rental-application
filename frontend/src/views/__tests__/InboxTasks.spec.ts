@@ -15,8 +15,9 @@ vi.mock('@/api/client', async (orig) => ({
   snoozeTask: vi.fn<typeof import('@/api/client').snoozeTask>(),
   listDealTasks: vi.fn<typeof import('@/api/client').listDealTasks>(),
   createDealTask: vi.fn<typeof import('@/api/client').createDealTask>(),
+  updateTask: vi.fn<typeof import('@/api/client').updateTask>(),
 }))
-import { completeTask, createDealTask, getInbox, listDealTasks, snoozeTask } from '@/api/client'
+import { completeTask, createDealTask, getInbox, listDealTasks, snoozeTask, updateTask } from '@/api/client'
 
 const t = (id: string, title: string, due = '2026-12-28'): InboxTask => ({ id, title, due_on: due, deal_id: 'd1', deal_label: 'Oak House', snoozed_until: null })
 const box = (p: Partial<Inbox> = {}): Inbox => ({ overdue: [], due_today: [], upcoming: [], snoozed: [], leads: { unread: 0 }, ...p })
@@ -101,6 +102,17 @@ describe('TasksPanel (REQ-2715)', () => {
     await flushPromises()
     expect(createDealTask).toHaveBeenCalledWith('d1', { title: 'Second', due_on: null })
     expect(w.findAll('li')).toHaveLength(2)
+  })
+
+  it('edit saves the new title and due date through updateTask', async () => {
+    vi.mocked(listDealTasks).mockResolvedValue({ items: [task] })
+    vi.mocked(updateTask).mockResolvedValue({ ...task, title: 'Call lender' })
+    const w = await mountView(TasksPanel, { dealId: 'd1' })
+    await w.get('[data-action=edit]').trigger('click')
+    await w.get('form.edit input[maxlength]').setValue('Call lender')
+    await w.get('form.edit').trigger('submit')
+    await flushPromises()
+    expect(updateTask).toHaveBeenCalledWith('x', { title: 'Call lender', due_on: null })
   })
 
   it('an empty title shows a message and sends nothing', async () => {
