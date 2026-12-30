@@ -15,8 +15,8 @@ STEPS = ("property", "income", "expenses", "financing", "value_add", "flip", "wh
 Step = Literal["property", "income", "expenses", "financing", "value_add", "flip", "wholesale", "str", "multifamily", "analysis", "decision"]
 
 # Finite only; 1e12 cap keeps sums finite and JSON-storable.
-Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
-Pct = Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
+Money = Annotated[StrictFloat, Field(ge=0, le=1e12)]
+Pct = Annotated[StrictFloat, Field(ge=0, le=100)]
 IntPct = Annotated[int, Field(ge=0, le=100)]
 # Mortgage-only: a zero loan is reported as incomplete by the existing missing-field rules.
 LtvPct = Annotated[int, Field(ge=1, le=100)]
