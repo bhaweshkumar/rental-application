@@ -154,4 +154,19 @@ describe('LeasingView (REQ-3503)', () => {
     const empty = w.get('[data-testid="leasing-empty"]')
     expect(empty.get('a').attributes('href')).toBe('/app/listings')
   })
+
+  it('shows visible "Showing N of M" and a narrow-filters note only when truncated', async () => {
+    vi.mocked(listLeases).mockResolvedValue({ items: [row({ id: 'a' }), row({ id: 'b' })], total: 120, limit: 50, offset: 0 })
+    const w = await mountView()
+    const count = w.get('[data-testid="leasing-count"]')
+    expect(count.text()).toBe('Showing 2 of 120 leases')
+    expect(count.classes()).not.toContain('sr-only')
+    expect(w.get('[data-testid="leasing-truncated"]').text()).toMatch(/narrow the filters or search/i)
+  })
+
+  it('shows no truncation note when all rows are shown', async () => {
+    const w = await mountView()
+    expect(w.get('[data-testid="leasing-count"]').text()).toBe('Showing 1 of 1 leases')
+    expect(w.find('[data-testid="leasing-truncated"]').exists()).toBe(false)
+  })
 })

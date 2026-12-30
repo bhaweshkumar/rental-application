@@ -91,13 +91,13 @@ function remaining(l: HubLease) {
 
   <form class="filters" role="search" aria-label="Filter leases" @submit.prevent>
     <label for="leasing-status">Status</label>
-    <select id="leasing-status" v-model="status">
+    <select id="leasing-status" v-model="status" class="ui-select">
       <option value="active">Active</option>
       <option value="ended">Ended</option>
       <option value="all">All</option>
     </select>
     <label for="leasing-expiring">Expiring</label>
-    <select id="leasing-expiring" v-model="expiring">
+    <select id="leasing-expiring" v-model="expiring" class="ui-select">
       <option value="">Any time</option>
       <option value="30">Within 30 days</option>
       <option value="60">Within 60 days</option>
@@ -115,7 +115,10 @@ function remaining(l: HubLease) {
   <EmptyState v-else-if="!items.length" data-testid="leasing-empty" title="No leases match.">
     <template #action><RouterLink :to="{ name: 'module-listings' }">Go to Listings</RouterLink></template>
   </EmptyState>
-  <div v-else class="table-wrap" tabindex="0" role="region" aria-label="Leases list scroll area">
+  <template v-else>
+  <p data-testid="leasing-count">Showing {{ items.length }} of {{ total }} leases</p>
+  <p v-if="total > items.length" data-testid="leasing-truncated">Only the first {{ items.length }} leases are listed. Narrow the filters or search to see the rest.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Leases list scroll area">
     <table data-testid="leasing-table">
       <caption class="sr-only">Leases, {{ total }} in total</caption>
       <thead>
@@ -136,6 +139,7 @@ function remaining(l: HubLease) {
       </tbody>
     </table>
   </div>
+  </template>
 </template>
 
 <style scoped>
