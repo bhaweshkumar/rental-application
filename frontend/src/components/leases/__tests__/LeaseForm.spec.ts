@@ -51,6 +51,16 @@ describe('LeaseForm (REQ-3205)', () => {
     expect(createLease).toHaveBeenCalledTimes(1)
   })
 
+  it.each(['.5', '5.'])('accepts plain decimal %s', async (v) => {
+    const w = mnt()
+    await fill(w)
+    await set(w, 'lease-rent', v)
+    await set(w, 'lease-deposit', v)
+    await w.get('form').trigger('submit')
+    expect(w.text()).not.toContain('Monthly rent must')
+    expect(w.text()).not.toContain('Deposit must')
+  })
+
   it.each(['0x10', '1e3', '0b11', 'Infinity'])('rejects non-decimal money %s', async (v) => {
     const w = mnt()
     await fill(w)

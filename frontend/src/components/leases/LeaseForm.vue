@@ -27,7 +27,7 @@ const saving = ref(false)
 const formError = ref('')
 
 // plain decimals only: Number() alone accepts '0x10', '1e3' and 'Infinity'
-const num = (s: string) => (/^\d+(\.\d+)?$/.test(s.trim()) ? Number(s) : NaN)
+const num = (s: string) => (/^(\d+\.?\d*|\.\d+)$/.test(s.trim()) ? Number(s) : NaN)
 const errors = () => ({
   name: form.name.trim() && form.name.trim().length <= 200 ? '' : 'Tenant name is required, at most 200 characters.',
   email: form.email.trim().length <= 254 ? '' : 'Email must be at most 254 characters.',

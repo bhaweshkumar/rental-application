@@ -137,11 +137,7 @@ async function leaseSaved(saved: Lease) {
   if (created) setStatus('leased')
   leases.value = [saved, ...leases.value.filter((l) => l.id !== saved.id)]
   void focusTitle()
-  try {
-    await loadListings()
-  } catch {
-    // the lease is saved; keep the local state rather than report a failed write
-  }
+  await refreshListings()
 }
 
 async function leaseConflict() {

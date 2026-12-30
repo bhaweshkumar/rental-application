@@ -270,6 +270,20 @@ describe('Lease section (REQ-3205)', () => {
     expect(document.activeElement).toBe(w.get('h1').element)
   })
 
+  it('shows no stale active listing when the listing reload fails after a lease create', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit({ status: 'listed' })))
+    vi.mocked(listUnitListings).mockResolvedValueOnce({ items: [listing()] }).mockRejectedValue(new ApiError(0, 'NETWORK', 'down'))
+    vi.mocked(createLease).mockResolvedValue(lease())
+    const w = await open()
+    expect(w.text()).toContain('Active listing')
+    await w.get('[data-testid=new-lease]').trigger('click')
+    await fillLease(w)
+    await w.get('[data-testid=lease-form]').trigger('submit')
+    await flushPromises()
+    expect(w.text()).not.toContain('Active listing')
+    expect(w.find('[data-testid=unit-retry]').exists()).toBe(true)
+  })
+
   it('a 409 on create refreshes the page', async () => {
     vi.mocked(getProperty).mockResolvedValue(prop(unit()))
     vi.mocked(listUnitListings).mockResolvedValue({ items: [] })
