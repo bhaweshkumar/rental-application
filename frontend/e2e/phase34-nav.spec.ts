@@ -68,7 +68,7 @@ test.describe('sidebar rail and sub-menus', () => {
 
 test.describe('axe and overflow, expanded and collapsed', () => {
   for (const width of [320, 1280]) {
-    for (const path of ['/app', '/app/deals']) {
+    for (const path of ['/app', '/app/deals', '/app/leasing']) {
       for (const collapsed of [false, true]) {
         test(`${path} at ${width}px ${collapsed ? 'collapsed' : 'expanded'}`, async ({ page }) => {
           await page.setViewportSize({ width, height: 800 })

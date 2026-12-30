@@ -4,6 +4,8 @@
 
 Approved (2026-12-28)
 
+Related: the portfolio-wide Leasing hub is specified in [Phase 35 Leasing hub](phase-35-leasing-hub-spec.md).
+
 ## Problem and Goals
 
 Phase 31 records properties, units, and listings. A unit that is rented has no record of who rents it, for how long, or at what rent. Phase 32 adds a lease record on a unit, as the first step toward rent and maintenance modules. Estimates and records support decisions; this is not legal advice or a legal lease document.

@@ -10,6 +10,7 @@
 - [plans/](plans/README.md): implementation plans traced to specs.
   - [plans/templates/](plans/templates/plan-template.md): plan template.
   - [Platform roadmap reconciliation](plans/2026-12-25-platform-roadmap.md): draft; conflict audit for the platform package.
+- Phase 35 [Leasing hub](specs/phase-35-leasing-hub-spec.md) ([plan](plans/2026-12-29-phase-35-leasing-hub.md)): portfolio view of all leases with summary, filters, and search at `/app/leasing`.
 - [research/](research/detailed-research-document.md): market research and reference material.
 - [archive/](archive/development-plan-underwriting-engine.md): superseded documents, kept for history.
 
