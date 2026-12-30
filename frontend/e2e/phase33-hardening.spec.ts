@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 // Phase 33 hardening (H7): route sweep (axe at 320 and 1280, no page-level horizontal scroll) for Deals and Settings
 // screens that lacked it, plus journeys for the screens H2-H4 only code-read. See docs/audits/2026-12-29-H7-e2e.md.
@@ -16,6 +16,18 @@ const FILLED = {
   rent_ready_repairs: 1500,
 }
 
+// Deals created by a test are archived afterwards so reruns do not pile up active deals.
+const created: string[] = []
+async function newDeal(request: APIRequestContext, name: string, address: string) {
+  const id = (await (await request.post('/api/v1/evaluations', { data: { name, address } })).json()).data.id as string
+  created.push(id)
+  return id
+}
+
+test.afterEach(async ({ request }) => {
+  for (const id of created.splice(0)) await request.post(`/api/v1/evaluations/${id}/archive`)
+})
+
 async function scan(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze()
@@ -30,9 +42,14 @@ async function scan(page: Page) {
 
 test.describe('route sweep', () => {
   let id = ''
+
   test.beforeAll(async ({ request }) => {
     id = (await (await request.post('/api/v1/evaluations', { data: { name: 'H7 sweep', address: '9 Oak St' } })).json()).data.id
     expect((await request.put(`/api/v1/evaluations/${id}`, { data: { expected_revision: 1, inputs: FILLED } })).ok()).toBeTruthy()
+  })
+
+  test.afterAll(async ({ request }) => {
+    await request.post(`/api/v1/evaluations/${id}/archive`)
   })
 
   const routes: Array<[string, string]> = [
@@ -68,19 +85,23 @@ test.describe('route sweep', () => {
 
 test('tasks panel: add, edit, complete from a deal step', async ({ page, request }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const id = (await (await request.post('/api/v1/evaluations', { data: { name: 'H7 tasks', address: '2 Task St' } })).json()).data.id
+  const id = await newDeal(request, 'H7 tasks', '2 Task St')
   await page.goto(`/app/deals/${id}/property`)
   await page.getByLabel('Task title').fill('Call lender')
   await page.getByLabel('Task title').press('Enter')
   await expect(page.getByTestId('tasks-panel').getByText('Call lender')).toBeVisible()
   await page.getByRole('button', { name: 'Edit Call lender' }).click()
+  await page.getByLabel('Title', { exact: true }).fill('Call lender today')
   await page.getByRole('button', { name: 'Save Call lender' }).click()
-  await page.getByRole('button', { name: 'Complete Call lender' }).click()
-  await expect(page.getByTestId('tasks-panel').getByRole('button', { name: 'Complete Call lender' })).toHaveCount(0)
+  await expect(page.getByTestId('tasks-panel').getByText('Call lender today')).toBeVisible()
+  await page.reload()
+  await expect(page.getByTestId('tasks-panel').getByText('Call lender today')).toBeVisible()
+  await page.getByRole('button', { name: 'Complete Call lender today' }).click()
+  await expect(page.getByTestId('tasks-panel').getByRole('button', { name: 'Complete Call lender today' })).toHaveCount(0)
 })
 
 test('ARV comps hint links to Comps from the value-add step', async ({ page, request }) => {
-  const id = (await (await request.post('/api/v1/evaluations', { data: { name: 'H7 arv', address: '3 Arv St' } })).json()).data.id
+  const id = await newDeal(request, 'H7 arv', '3 Arv St')
   await page.goto(`/app/deals/${id}/value_add`)
   await page.getByTestId('arv-comps-link').click()
   await expect(page).toHaveURL(new RegExp(`/app/deals/${id}/comps$`))
@@ -89,7 +110,7 @@ test('ARV comps hint links to Comps from the value-add step', async ({ page, req
 
 test('inspection checklist is operable by keyboard', async ({ page, request }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const id = (await (await request.post('/api/v1/evaluations', { data: { name: 'H7 inspect', address: '4 Insp St' } })).json()).data.id
+  const id = await newDeal(request, 'H7 inspect', '4 Insp St')
   await page.goto(`/app/deals/${id}/inspection`)
   const start = page.getByRole('button', { name: 'Start inspection checklist' })
   await start.focus()
@@ -112,9 +133,10 @@ test('settings: shortcuts toggle persists across reload; integrations non-provid
   await page.getByTestId('shortcuts-toggle').click() // restore
 })
 
-test('deal settings: unknown deal and missing deal routes show a defined state, not a blank page', async ({ page }) => {
+test('unknown deal id: step shows the not-found alert, report shows the not-found heading', async ({ page }) => {
   await page.goto('/app/deals/00000000-0000-0000-0000-000000000000/income')
-  await expect(page.getByRole('heading', { level: 1 }).or(page.getByRole('alert')).first()).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('Evaluation not found.')
   await page.goto('/app/reports/00000000-0000-0000-0000-000000000000')
-  await expect(page.getByRole('heading', { level: 1 }).or(page.getByRole('alert')).first()).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Report not found' })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('This deal or analysis is unavailable.')
 })
