@@ -304,3 +304,64 @@ def test_archive_unit_loses_race_to_create_lease_409(client, prop, unit, monkeyp
     r = client.post(f"{U}/{unit}/archive")
     assert r.status_code == 409 and r.json()["error"]["code"] == "ACTIVE_LEASE"
     assert client.get(f"{P}/{prop}").json()["data"]["units"][0]["archived"] is False
+
+
+def test_create_losing_concurrent_create_reports_lease_active(client, unit, engine, monkeypatch):
+    """F7: another create commits after our checks; the unit flip loses, but the real cause is an active lease."""
+    from sqlalchemy import update
+    from app.models.db.unit import Unit
+    from app.services import lease_service
+    real = lease_service.lease_repo.active_lease
+    def racy(db, **kw):
+        out = real(db, **kw)
+        if out is None:  # a second connection commits the winning create; our session keeps its stale reads
+            with Session(engine) as other:
+                other.add(Lease(unit_id=unit, user_id=_owner(other), tenant_name="Bob", start_on=TODAY, end_on=date(2027, 12, 1), monthly_rent=1))
+                other.exec(update(Unit).where(Unit.id == unit).values(status="leased"))
+                other.commit()
+        return out
+    monkeypatch.setattr(lease_service.lease_repo, "active_lease", racy)
+    r = mk(client, unit)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "LEASE_ACTIVE"
+
+
+def _owner(db):
+    from app.models.db.property import Property
+    return db.exec(select(Property.user_id)).first()
+
+
+def test_integrity_error_branch_real_index_yields_lease_active(client, unit, engine, monkeypatch):
+    """Unit still vacant but an active lease exists and the pre-check misses it: only the unique index can stop it."""
+    from sqlalchemy import update
+    from app.models.db.unit import Unit
+    from app.services import lease_service
+    mk(client, unit)
+    with Session(engine) as s:
+        s.exec(update(Unit).where(Unit.id == unit).values(status="vacant"))
+        s.commit()
+    real = lease_service.lease_repo.active_lease
+    calls = []
+    def blind_once(db, **kw):
+        calls.append(1)
+        return None if len(calls) == 1 else real(db, **kw)
+    monkeypatch.setattr(lease_service.lease_repo, "active_lease", blind_once)
+    r = mk(client, unit, tenant_name="Bob")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "LEASE_ACTIVE" and len(calls) == 2
+    assert len(client.get(f"{U}/{unit}/leases").json()["data"]["items"]) == 1
+
+
+def test_patch_ended_lease_with_invalid_body_is_409_not_422(client, unit):
+    lid = mk(client, unit).json()["data"]["id"]
+    client.post(f"{LS}/{lid}/end", json={"reason": "completed"})
+    r = client.patch(f"{LS}/{lid}", json={"monthly_rent": -5})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "LEASE_NOT_ACTIVE"
+    lid2 = mk(client, unit).json()["data"]["id"]
+    assert client.patch(f"{LS}/{lid2}", json={"monthly_rent": -5}).status_code == 422
+
+
+def test_max_length_applies_after_strip(client, unit):
+    r = mk(client, unit, tenant_name=" " + "x" * 200 + " ", tenant_email=" " + "e" * 254 + " ", tenant_phone=" " + "1" * 40 + " ", notes=" " + "n" * 2000 + " ")
+    assert r.status_code == 201
+    lid = r.json()["data"]["id"]
+    assert client.patch(f"{LS}/{lid}", json={"tenant_name": " " + "y" * 200 + " ", "tenant_phone": " " + "2" * 40 + " "}).status_code == 200
+    assert mk(client, unit, tenant_name="x" * 201).status_code in (409, 422)

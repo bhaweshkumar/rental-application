@@ -282,6 +282,19 @@ describe('Lease section (REQ-3205)', () => {
     expect(vi.mocked(getProperty).mock.calls.length).toBe(2)
   })
 
+  it('ending a lease marks the unit Vacant and clears the active lease', async () => {
+    vi.mocked(getProperty).mockResolvedValue(prop(unit({ status: 'leased' })))
+    vi.mocked(listUnitListings).mockResolvedValue({ items: [] })
+    vi.mocked(listUnitLeases).mockResolvedValueOnce({ items: [lease()] }).mockResolvedValue({ items: [lease({ status: 'ended', ended_on: '2027-01-02', end_reason: 'completed' })] })
+    vi.mocked(endLease).mockResolvedValue(lease({ status: 'ended' }))
+    const w = await open()
+    await w.get('[data-testid=end-lease]').trigger('click')
+    document.body.querySelector<HTMLButtonElement>('[data-testid=end-lease-confirm]')!.click()
+    await flushPromises()
+    expect(w.get('[data-testid=unit-status]').text()).toBe('Vacant')
+    expect(w.find('[data-testid=active-lease]').exists()).toBe(false)
+  })
+
   it('ending a lease sends the reason, shows Vacant and does not report a failed reload as a failed write', async () => {
     vi.mocked(getProperty).mockResolvedValue(prop(unit({ status: 'leased' })))
     vi.mocked(listUnitListings).mockResolvedValueOnce({ items: [] }).mockRejectedValue(new ApiError(0, 'NETWORK', 'down'))

@@ -38,6 +38,30 @@ describe('LeaseForm (REQ-3205)', () => {
     expect(createLease).not.toHaveBeenCalled()
   })
 
+  it('length limits apply to the trimmed email and phone', async () => {
+    vi.mocked(createLease).mockResolvedValue({ id: 'l1' } as Lease)
+    const w = mnt()
+    await fill(w)
+    await set(w, 'lease-email', ` ${'a'.repeat(254)} `)
+    await set(w, 'lease-phone', ` ${'1'.repeat(40)} `)
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).not.toContain('at most 254')
+    expect(w.text()).not.toContain('at most 40')
+    expect(createLease).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['0x10', '1e3', '0b11', 'Infinity'])('rejects non-decimal money %s', async (v) => {
+    const w = mnt()
+    await fill(w)
+    await set(w, 'lease-rent', v)
+    await set(w, 'lease-deposit', v)
+    await w.get('form').trigger('submit')
+    expect(w.text()).toContain('Monthly rent must')
+    expect(w.text()).toContain('Deposit must')
+    expect(createLease).not.toHaveBeenCalled()
+  })
+
   it('month-to-month sends no end date; values are trimmed', async () => {
     vi.mocked(createLease).mockResolvedValue({ id: 'l1' } as Lease)
     const w = mnt()

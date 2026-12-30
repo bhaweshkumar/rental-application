@@ -2,8 +2,9 @@
 from datetime import date, datetime
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from fastapi import APIRouter, Body, Depends, HTTPException, status
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, ValidationError, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from sqlmodel import Session
 
 from app.auth.dependencies import LocalPrincipal, get_current_user
@@ -18,7 +19,7 @@ from app.services.property_service import InvalidInput, NotFound
 
 router = APIRouter(tags=["leases"])
 
-Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Rent = Annotated[float, Field(gt=0, le=1e12, allow_inf_nan=False)]
 Deposit = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
 
@@ -32,7 +33,7 @@ def _blank_to_none(v: Optional[str]) -> Optional[str]:
 
 
 class LeaseCreate(_Body):
-    tenant_name: Text = Field(max_length=200)
+    tenant_name: Text
     tenant_email: Optional[str] = Field(default=None, max_length=254)
     tenant_phone: Optional[str] = Field(default=None, max_length=40)
     start_on: date
@@ -42,7 +43,7 @@ class LeaseCreate(_Body):
     security_deposit: Deposit = 0
     notes: Optional[str] = Field(default=None, max_length=2000)
 
-    _t = field_validator("tenant_email", "tenant_phone", "notes")(_blank_to_none)
+    _t = field_validator("tenant_email", "tenant_phone", "notes", mode="before")(_blank_to_none)
 
     @model_validator(mode="after")
     def _term(self):
@@ -54,7 +55,7 @@ class LeaseCreate(_Body):
 
 
 class LeasePatch(_Body):
-    tenant_name: Optional[Text] = Field(default=None, max_length=200)
+    tenant_name: Optional[Text] = None
     tenant_email: Optional[str] = Field(default=None, max_length=254)
     tenant_phone: Optional[str] = Field(default=None, max_length=40)
     start_on: Optional[date] = None
@@ -64,7 +65,7 @@ class LeasePatch(_Body):
     security_deposit: Optional[Deposit] = None
     notes: Optional[str] = Field(default=None, max_length=2000)
 
-    _t = field_validator("tenant_email", "tenant_phone", "notes")(_blank_to_none)
+    _t = field_validator("tenant_email", "tenant_phone", "notes", mode="before")(_blank_to_none)
 
     @model_validator(mode="after")
     def _not_null(self):
@@ -135,9 +136,16 @@ def list_leases(unit_id: str, db: Session = Depends(get_db), user: User | LocalP
 
 
 @router.patch("/leases/{lease_id}")
-def patch_lease(lease_id: str, body: LeasePatch, db: Session = Depends(get_db), user: User | LocalPrincipal = Depends(get_current_user)) -> dict:
+def patch_lease(lease_id: str, raw: dict = Body(...), db: Session = Depends(get_db), user: User | LocalPrincipal = Depends(get_current_user)) -> dict:
     owner = owner_of(db, user)
     today = _today()
+    current = repo.get_lease(db, user_id=owner, lease_id=lease_id)
+    if current is not None and current.status != "active":
+        raise _errors(svc.LeaseNotActive(lease_id))  # an ended lease is 409 whatever the body says
+    try:
+        body = LeasePatch.model_validate(raw)
+    except ValidationError as exc:
+        raise RequestValidationError(exc.errors(include_context=False))
     try:
         row = svc.update_lease(db, user_id=owner, lease_id=lease_id, fields=body.model_dump(exclude_unset=True), today=today)
     except _HANDLED as exc:
