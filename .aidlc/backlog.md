@@ -21,7 +21,7 @@ Only the coordinator edits this file. States: todo, assigned, in-review, changes
 | F2 | Archived-deal guard on deprecated /deals routes and atomic archived check | assigned | - | aidlc/F2 | Track F |
 | F3 | Frontend nav and shell polish from Phase 34 review | closed | - | aidlc/F3 | Track F |
 | F4 | Page-level a11y and 320px overflow with data present | assigned | - | aidlc/F4 | Track F |
-| F7 | Lease follow-ups from L2 and L4 reviews | assigned | - | aidlc/F7 | Track F |
+| F7 | Lease follow-ups from L2 and L4 reviews | changes | - | aidlc/F7 | Track F |
 | F8 | Test debt from hardening reviews | assigned | - | aidlc/F8 | Track F |
 | F5 | Integrations UI polish (secrets: needs sign-off) | needs-human | - | aidlc/F5 | Track F (secrets; waits for sign-off) |
 | F6 | Webhook backend hardening (secrets: needs sign-off) | needs-human | - | aidlc/F6 | Track F (secrets; waits for sign-off) |
