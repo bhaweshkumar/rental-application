@@ -16,6 +16,10 @@ from app.services.calc.analysis_history import SUPPORTED_SNAPSHOT_SCHEMA_VERSION
 from .base import BaseRepository
 
 
+class DealArchivedError(Exception):
+    """A conditional write matched an archived deal (409 EVALUATION_ARCHIVED)."""
+
+
 class LeadArchivedError(Exception):
     """Marking an archived lead seen is rejected."""
 
@@ -88,6 +92,7 @@ class DealRepository(BaseRepository[Deal]):
         deal_id: str,
         user_id: str,
         expected_revision: int,
+        reject_archived: bool = False,
     ) -> None:
         """Check ownership and revision with a conditional write, not a read-only check."""
         result = db.execute(
@@ -97,6 +102,7 @@ class DealRepository(BaseRepository[Deal]):
                 Deal.user_id == user_id,
                 Deal.status != DealStatus.deleted,
                 Deal.revision == expected_revision,
+                *([Deal.archived == False] if reject_archived else []),  # noqa: E712
             )
             .values(revision=Deal.revision)
             .execution_options(synchronize_session=False)
@@ -104,16 +110,18 @@ class DealRepository(BaseRepository[Deal]):
         if result.rowcount == 1:
             return
 
-        current_revision = db.execute(
-            select(Deal.revision).where(
+        row = db.execute(
+            select(Deal.revision, Deal.archived).where(
                 Deal.id == deal_id,
                 Deal.user_id == user_id,
                 Deal.status != DealStatus.deleted,
             )
-        ).scalar_one_or_none()
-        if current_revision is None:
+        ).first()
+        if row is None:
             raise ValueError("Deal not found")
-        raise RevisionConflictError(deal_id, expected_revision, current_revision)
+        if reject_archived and row.archived:
+            raise DealArchivedError(deal_id)
+        raise RevisionConflictError(deal_id, expected_revision, row.revision)
 
     @classmethod
     def _activity_id(cls, event_type: ActivityEventType, source_record_id: str) -> str:
@@ -213,6 +221,7 @@ class DealRepository(BaseRepository[Deal]):
                 deal_id=deal_id,
                 user_id=user_id,
                 expected_revision=expected_revision,
+                reject_archived=True,
             )
             snapshot = AnalysisSnapshot(
                 id=operation_id,
@@ -362,6 +371,7 @@ class DealRepository(BaseRepository[Deal]):
                 deal_id=deal_id,
                 user_id=user_id,
                 expected_revision=expected_revision,
+                reject_archived=True,
             )
             analysis = self.get_analysis_snapshot(
                 db,
@@ -745,6 +755,7 @@ class DealRepository(BaseRepository[Deal]):
         expected_revision: int,
         updates: dict,
         bump_revision: bool = True,
+        reject_archived: bool = False,
     ) -> Deal:
         updates = dict(updates)
         if {"id", "user_id", "revision"}.intersection(updates):
@@ -776,24 +787,27 @@ class DealRepository(BaseRepository[Deal]):
                     Deal.user_id == user_id,
                     Deal.status != DealStatus.deleted,
                     Deal.revision == expected_revision,
+                    *([Deal.archived == False] if reject_archived else []),  # noqa: E712
                 )
                 .values(**values)
                 .execution_options(synchronize_session=False)
             )
             if result.rowcount != 1:
-                current_revision = db.execute(
-                    select(Deal.revision).where(
+                row = db.execute(
+                    select(Deal.revision, Deal.archived).where(
                         Deal.id == deal_id,
                         Deal.user_id == user_id,
                         Deal.status != DealStatus.deleted,
                     )
-                ).scalar_one_or_none()
-                if current_revision is None:
+                ).first()
+                if row is None:
                     raise ValueError("Deal not found")
+                if reject_archived and row.archived:
+                    raise DealArchivedError(deal_id)
                 raise RevisionConflictError(
                     deal_id,
                     expected_revision,
-                    current_revision,
+                    row.revision,
                 )
             db.flush()
         db.commit()

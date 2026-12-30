@@ -70,3 +70,43 @@ def test_archived_plain_deal_put_returns_409(client, h):
     r = client.put(f"/api/v1/deals/{did}", headers=h, json={"expected_revision": 1, "address": "10 Pine St"})
     assert r.status_code == 409
     assert r.json()["error"]["detail"][0]["code"] == "EVALUATION_ARCHIVED"
+
+
+def _archived_plain_deal(client, h) -> str:
+    did = client.post("/api/v1/deals", headers=h, json={"address": "9 Pine St", "asset_type": "sfh", "deal_data": {}}).json()["data"]["id"]
+    assert client.post(f"/api/v1/deals/{did}/archive", headers=h).status_code == 200
+    return did
+
+
+def test_archived_deal_deprecated_save_and_decide_return_409(client, h):
+    did = _archived_plain_deal(client, h)
+    rs = [
+        client.post(f"/api/v1/deals/{did}/analyses", headers=h, json={
+            "expected_revision": 1, "operation_id": str(uuid.uuid4()),
+            "payload": {"schema_version": 1, "inputs": {}, "assumptions": {}, "results": {}, "availability": {}, "warnings": [], "missing_fields": []}}),
+        client.post(f"/api/v1/deals/{did}/decisions", headers=h, json={
+            "decision_type": "investigate_further", "expected_revision": 1, "snapshot_payload": {}, "operation_id": str(uuid.uuid4())}),
+    ]
+    for r in rs:
+        assert r.status_code == 409, r.text
+        assert r.json()["error"]["detail"][0]["code"] == "EVALUATION_ARCHIVED"
+
+
+def test_repo_archived_check_is_atomic_with_the_write(client, h, db):
+    """No prior read: the conditional write itself refuses an archived deal (closes the read/update race)."""
+    from app.repositories.deal_repo import DealArchivedError, deal_repo
+
+    did = _archived_plain_deal(client, h)
+    deal = deal_repo.get_by_id_for_user(db, deal_id=did, user_id=_owner(db, did))
+    with pytest.raises(DealArchivedError):
+        deal_repo.update_assessment_with_revision(
+            db, deal_id=did, user_id=deal.user_id, expected_revision=deal.revision,
+            updates={"address": "x"}, reject_archived=True)
+    with pytest.raises(DealArchivedError):
+        deal_repo._assert_deal_revision(
+            db, deal_id=did, user_id=deal.user_id, expected_revision=deal.revision, reject_archived=True)
+
+
+def _owner(db, did):
+    from app.models.db.deal import Deal
+    return db.get(Deal, did).user_id
