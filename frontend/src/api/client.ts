@@ -686,3 +686,28 @@ export const listUnitLeases = (unitId: string) => request<{ items: Lease[] }>('G
 export const createLease = (unitId: string, body: LeaseInput) => request<Lease>('POST', `${unit(unitId)}/leases`, body)
 export const updateLease = (id: string, body: Partial<LeaseInput>) => request<Lease>('PATCH', lease(id), body)
 export const endLease = (id: string, reason: LeaseEndReason) => request<Lease>('POST', `${lease(id)}/end`, { reason })
+
+// Phase 35 leasing hub (backend/app/routers/v1/leases.py).
+export interface HubLease extends Lease {
+  unit: { id: string; name: string }
+  property: { id: string; name: string; address: string | null; archived: boolean }
+}
+export interface LeasesSummary {
+  active: number
+  month_to_month: number
+  expiring_30: number
+  expiring_60: number
+  expiring_90: number
+  expired_active: number
+  vacant_units: number
+  monthly_rent_total: number // USD per month
+  deposits_held_total: number // USD one-time
+}
+export interface LeaseListParams { status?: 'active' | 'ended' | 'all'; expiring_within?: 30 | 60 | 90; q?: string; limit?: number; offset?: number }
+export const getLeasesSummary = () => request<LeasesSummary>('GET', '/leases/summary')
+export const listLeases = (p: LeaseListParams = {}) => {
+  const qs = new URLSearchParams()
+  for (const [k, v] of Object.entries(p)) if (v !== undefined && v !== '') qs.set(k, String(v))
+  const s = qs.toString()
+  return request<{ items: HubLease[]; total: number; limit: number; offset: number }>('GET', `/leases${s ? `?${s}` : ''}`)
+}
