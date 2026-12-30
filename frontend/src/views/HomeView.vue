@@ -57,10 +57,11 @@ const stepPath = (id: string, step: string) => `/app/deals/${encodeURIComponent(
     </section>
   </template>
 
-  <LocalMetricsPanel />
+  <div class="table-wrap"><LocalMetricsPanel /></div>
 </template>
 
 <style scoped>
+.table-wrap { position: relative; max-width: 100%; overflow-x: auto; } /* the metrics table scrolls here, not the page */
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .counts { margin: 0 0 var(--space-4); }
 .counts > div { padding: var(--space-4) var(--card-padding); border: var(--border); border-radius: var(--radius-card); background: var(--color-surface); }

@@ -36,7 +36,8 @@ describe('Convert a closed deal to a property (REQ-3103)', () => {
     expect(convertBtn(w, 'a').exists()).toBe(true)
     expect(convertBtn(w, 'b').exists()).toBe(false)
     expect(convertBtn(w, 'c').exists()).toBe(false)
-    expect(convertBtn(w, 'a').attributes('aria-label')).toBe('Convert N-a to a property')
+    expect(w.find('[data-testid=section-closed] .table-wrap').exists()).toBe(true) // scroll clip so the table never widens the page
+    expect(convertBtn(w, 'a').attributes('aria-label')).toBe('Convert to property: N-a') // accessible name starts with the visible label (WCAG 2.5.3)
   })
 
   it('converts and opens the new property', async () => {

@@ -6,16 +6,15 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const toggle = (page: Page) => page.getByTestId('sidebar-toggle')
 const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' })
 
-// Scoped to the shell chrome (top bar and sidebar). Page content is covered by the route sweeps and depends on data other specs create.
 async function scan(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const { violations } = await new AxeBuilder({ page }).include('header').include('#primary-nav').withTags(TAGS).analyze()
+  const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze()
   expect(violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([])
+  // Page-level overflow: tables inside their own scroll clip may extend past the viewport, the document may not.
   const wide = await page.evaluate(() =>
-    [...document.querySelectorAll('header *, #primary-nav *')]
-      .filter((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > document.documentElement.clientWidth)
-      .slice(0, 5)
-      .map((el) => `${el.tagName}.${el.className}`),
+    document.documentElement.scrollWidth > document.documentElement.clientWidth
+      ? [...document.querySelectorAll('body *')].filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth).slice(0, 5).map((el) => `${el.tagName}.${el.className}`)
+      : [],
   )
   expect(wide).toEqual([])
 }
